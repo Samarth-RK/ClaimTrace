@@ -229,13 +229,20 @@ spec's omitted-source philosophy (§8.3) — instead of dropping the entire clai
 
 All 12 UT-RNK tests remained green after the hardening; no test changes were needed.
 
-### Noted deviation (intentional, non-blocking)
-- **UT-RNK-11 mechanism.** Spec §16.3 phrases UT-RNK-11 as "relevance 11.0 →
-  ValidationError → retry"; the Phase 3 prompt directed a **clamp-to-[0,10]-and-log**
-  approach instead. This implementation follows the prompt (clamp). The observable
-  acceptance condition — every output `relevance_score ∈ [0, 10]` — is satisfied either
-  way, and clamping is strictly more robust (a single bad score no longer risks pushing
-  the whole claim to UNVERIFIABLE). Recorded here so the choice is auditable.
+### Settled design decision — out-of-range relevance handling (UT-RNK-11)
+Spec §16.3 phrases UT-RNK-11 as "relevance 11.0 → ValidationError → retry", while spec
+§8.3 simply requires `relevance_score ∈ [0,10]` enforced by Pydantic, and the Phase 3
+prompt directed a **clamp-to-[0,10]-and-log** approach. These are reconciled in favour of
+**clamping**, which is the chosen, locked design for this agent because:
+- it satisfies the only observable acceptance condition (every output `relevance_score ∈
+  [0,10]`), which UT-RNK-11 asserts directly;
+- it is strictly more robust than raise-then-retry — a single malformed score from the
+  LLM can no longer cascade the whole claim to UNVERIFIABLE;
+- "retry" at the relevance layer would duplicate the retry already owned by
+  `call_llm_with_retry` (which handles JSON-parse/provider failures), keeping the single
+  retry-policy seam intact (NFR-8a).
+
+This is not an open deviation — it is the agent's intended, test-locked behaviour.
 
 ---
 
@@ -251,14 +258,15 @@ All 12 UT-RNK tests remained green after the hardening; no test changes were nee
   but is not yet in `orchestrator.py`'s per-claim pipeline — that happens at Phase 4/6
   (Rule 7: no agent enters `asyncio.gather` until its unit tests pass, which they now do).
 
-## 13. Cross-Phase Heads-Up (for Phase 6, not a Phase 3 issue)
+## 13. Cross-Phase Reconciliation (RESOLVED during this audit)
 
-`CLAUDE.md` → "Key metric definitions" currently states
-`support_score = support_count / 5  # ALWAYS divide by 5`, whereas spec **§8.7 Step 1**
-defines `support_score = support_count / n if n else 0.0` (divide by the actual top-n
-count). These differ when `n < 5`. This belongs to the **VerdictSynthesizer (Phase 6)**
-and does **not** affect Phase 3, but it must be reconciled (spec wins per Rule 1) before
-implementing §8.7. Flagged here so it is not lost.
+`CLAUDE.md` → "Key metric definitions" previously stated
+`support_score = support_count / 5  # ALWAYS divide by 5`, which contradicted spec
+**§8.7 Step 1**: `support_score = support_count / n if n else 0.0` (divide by the actual
+top-n count). The two differ only when `n < 5`. Per Rule 1 (spec wins), **CLAUDE.md was
+corrected to the `/n` form** so the VerdictSynthesizer (Phase 6) inherits a single,
+spec-accurate definition. No code is affected (the synthesizer is not yet implemented);
+this was a documentation-consistency fix made now to prevent a Phase 6 trap.
 
 ---
 

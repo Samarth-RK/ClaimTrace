@@ -28,7 +28,7 @@ Permanent verification and handoff document for Phase 2 (Evidence Retrieval). Co
 Step-by-step commands for manually verifying every Phase 2 check locally, including UT-ERA tests, AC-8/tz checks, interactive behavioural tests, and a live Serper smoke test.
 
 **Phase 3 audit artifact:** `docs/Phase3/PHASE3.md`
-Permanent verification and handoff document for Phase 3 (Evidence Ranking). Contains: scope, 6-step pipeline, deterministic scoring contracts, hallucination guard, test coverage map, AC-4/5/20/21 status, CI results, audit findings (graceful-degradation hardenings), known limitations, a Phase 6 cross-phase heads-up, and regression checks.
+Permanent verification and handoff document for Phase 3 (Evidence Ranking). Contains: scope, 6-step pipeline, deterministic scoring contracts, hallucination guard, test coverage map, AC-4/5/20/21 status, CI results, audit findings (graceful-degradation hardenings + the §8.7 `/n` divisor reconciliation), known limitations, and regression checks.
 
 **Phase 3 manual test guide:** `docs/Phase3/phase3_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 3 check locally, including UT-RNK tests, AC-4/5/20/21 checks, interactive deterministic-scoring snippets, and a full mocked-LLM agent run.
@@ -285,9 +285,10 @@ Priority:  DISPUTED > MISLEADING_CONTEXT > FALSE > VERIFIED > UNVERIFIABLE
 
 ## Key metric definitions (deterministic, no LLM)
 ```python
-n = len(top5_sources)
-support_score       = support_count / 5       # ALWAYS divide by 5
-contradiction_score = contradict_count / 5    # ALWAYS divide by 5
+# Authoritative source: spec §8.7 Step 1. Divide by the ACTUAL top-n count, not a fixed 5.
+n = len(top5_sources)                                        # 0–5
+support_score       = support_count / n if n else 0.0       # §8.7 — divide by n
+contradiction_score = contradict_count / n if n else 0.0    # §8.7 — divide by n
 context_risk        = 1.0 if context_gap else 0.0
 avg_credibility     = mean(s.composite_score for s in top5) if n else 0.0
 agreement_factor    = (1.0 if contradict_count == 0
@@ -295,6 +296,8 @@ agreement_factor    = (1.0 if contradict_count == 0
                        else 0.6)
 confidence          = round((avg_credibility / 10.0) * agreement_factor, 2)
 # avg_credibility = mean of composite_score (not credibility_score)
+# NOTE: when n == 5 these match a /5 divisor; they only differ when fewer than 5
+#       sources survive ranking. The /n form (spec §8.7) is authoritative.
 ```
 
 ---
@@ -549,3 +552,5 @@ Run these at the start of every new session before touching any code:
 - Render Free Tier is the deployment target — cold-start mitigation via keep-alive ping (§13.5)
 - All `RawSource.published_at` values are timezone-aware UTC (Phase 2 parsers normalise naive dateutil output) so Phase 3 recency math (§9.2) never mixes naive/aware datetimes
 - Brave is OPTIONAL — `BRAVE_API_KEY` blank disables the fallback; Serper-only is a valid V1 config (FR-14, NFR-8)
+- `support_score` / `contradiction_score` divide by the ACTUAL top-n count (`/ n if n else 0.0`), per spec §8.7 Step 1 — NOT by a fixed 5. They coincide only when n == 5. (Reconciled in the Phase 3 audit; see `docs/Phase3/PHASE3.md` §13.)
+- EvidenceRankingAgent CLAMPS out-of-range LLM `relevance_score` into [0,10] (and defaults bad roles to NEUTRAL, omitted sources to relevance 0); it does NOT raise/retry at the relevance layer — the single retry seam is `call_llm_with_retry` (§8.3, NFR-8a)
