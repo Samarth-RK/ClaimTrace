@@ -115,7 +115,7 @@ claimtrace/
 ---
 
 ## Current build phase
-**PHASE: 0 — Contracts + Provider Layer — COMPLETE**
+**PHASE: 1 — Claim Extraction — COMPLETE**
 
 ---
 
@@ -461,7 +461,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | Phase | Name | Status | Gate Tests Passed | Branch | Notes |
 |-------|------|--------|-------------------|--------|-------|
 | 0 | Contracts | ✅ COMPLETE | UT-MDL-01…06 + domain_tiers + recency (19/19 pass) | phase0 | models.py, main.py, /health 200, /ready 200, providers, domain_tiers, recency, import-linter PASS, CI all 7 jobs green |
-| 1 | Claim Extraction | ⬜ NOT STARTED | UT-CEA-01…10, AC-3, AC-6, AC-19 | phase1 | |
+| 1 | Claim Extraction | ✅ COMPLETE | UT-CEA-01…10, AC-3, AC-6, AC-19 | phase1 | extract_claims() with regex pre-filter, langdetect gate, verbatim_span guard |
 | 2 | Evidence Retrieval | ⬜ NOT STARTED | UT-ERA-01…07, AC-8 | phase2 | |
 | 3 | Evidence Ranking | ⬜ NOT STARTED | UT-RNK-01…12, AC-4, AC-5, AC-20, AC-21 | phase3 | |
 | 4 | Context + Parallel Orchestrator | ⬜ NOT STARTED | UT-CAA-01…06, AC-7 | phase4 | |
@@ -478,8 +478,8 @@ Status values:
 - ⬜ NOT STARTED — no relevant files or branch
 
 ## Current Working Phase
-**Active phase:** Phase 1 — Claim Extraction
-**Next action:** Implement `app/agents/claim_extraction.py` with regex pre-filter, langdetect gate, LLM extraction call, and verbatim_span validation per §8.1. Add prompt in `app/prompts/claim_extraction.py` returning `list[LLMMessage]`.
+**Active phase:** Phase 2 — Evidence Retrieval
+**Next action:** Implement `app/utils/serper.py`, `app/utils/brave.py`, and `app/agents/evidence_retrieval.py` per §8.2.
 **Blocking issue (if any):** None
 
 ## Key File Locations

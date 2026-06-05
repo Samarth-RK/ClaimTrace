@@ -1,0 +1,372 @@
+Prompt — Phase 1: Claim Extraction
+You are implementing Phase 1 of ClaimTrace — the Claim Extraction agent.
+
+Before writing any code:
+1. Read CLAUDE.md to confirm Phase 0 is complete
+2. Run: python -m pytest tests/unit/ -q to confirm Phase 0 tests still pass
+3. Run: git status to confirm you are on main with a clean working tree
+
+If Phase 0 gate tests are not passing, stop and fix them before proceeding.
+
+---
+
+## What Phase 1 Delivers
+
+Artifact: app/agents/claim_extraction.py + tests/unit/test_extraction.py
+
+Gate (must pass before this phase is considered complete):
+- UT-CEA-01 through UT-CEA-10 all pass
+- AC-3: verbatim_span found in 100% of extracted claims across all fixture texts
+- AC-6: 0 claims with unfound verbatim_span survive to pipeline
+- AC-19: non-English fixture text returns language_not_supported without invoking LLM
+
+---
+
+## Implementation
+
+### app/agents/claim_extraction.py
+
+Spec ref: §8.1 ClaimExtractionAgent
+
+Rules that must hold in this file:
+- First import must be: from app.models import ...
+- NO imports from google.generativeai or anthropic (import-linter will catch violations)
+- LLM is called via app.utils.llm.call_llm_with_retry() only
+- The LLM provider is injected by the orchestrator — this agent accepts an LLMProvider argument, never calls get_llm_provider() itself
+
+Implement the following function as the agent's public interface:
+
+```python
+async def extract_claims(
+    highlighted_text: str,
+    provider: LLMProvider,
+) -> list[Claim] | Literal["language_not_supported"]
+```
+
+Implement in this exact order:
+
+**Step 1 — Regex pre-filter (deterministic, no LLM)**
+Spec ref: §8.1 Deterministic
+
+Split the input into sentences (split on ". ", "! ", "? " — simple split is fine, no NLTK needed).
+Remove any sentence that contains any of these tokens (case-insensitive, whole-word match):
+  should, believe, feel, will, predict, think, hope, expect, opinion, suggest, argue, claim that
+
+If ALL sentences are filtered out, return an empty list immediately. Do not call the LLM.
+
+**Step 2 — Language detection gate (deterministic, no LLM)**
+Spec ref: §8.1 Deterministic, FR-9 note, §10 failure cases
+
+Call app.utils.text.is_english(highlighted_text, threshold=0.9).
+If it returns False, return the string literal "language_not_supported" immediately. Do not call the LLM.
+
+**Step 3 — LLM extraction call**
+Spec ref: §8.1 LLM Task
+
+Build the prompt using the templates below. Call call_llm_with_retry() with parse_json=True.
+
+System prompt:
+"""
+You are a claim extraction specialist. Your task is to identify falsifiable factual claims in the provided text.
+
+A falsifiable factual claim is a statement that:
+- Asserts a specific fact that can be verified against evidence
+- Contains concrete entities, quantities, dates, or relationships
+- Is NOT an opinion, prediction, normative statement, or expression of belief
+
+You must return a JSON array only — no markdown, no preamble, no explanation.
+Each element must have exactly these fields:
+{
+  "text": "the extracted claim as a complete sentence",
+  "type": one of ["economic", "scientific", "historical", "political", "medical", "other"],
+  "verbatim_span": "a substring that appears WORD-FOR-WORD in the original input text"
+}
+
+Rules:
+- Maximum 6 claims. If more than 6 falsifiable claims exist, select the 6 most specific (most concrete entities, quantities, dates).
+- Exclude opinions, predictions, normative statements, and expressions of belief.
+- verbatim_span must be an exact substring of the input — not paraphrased, not reconstructed.
+- If no falsifiable claims exist, return an empty array: []
+"""
+
+User prompt:
+"""
+Extract all falsifiable factual claims from this text:
+
+<text>
+{filtered_text}
+</text>
+
+Return JSON array only.
+"""
+
+Where {filtered_text} is the text after Step 1 pre-filtering (opinion sentences removed).
+
+**Step 4 — Hallucination guard: verbatim_span validation**
+Spec ref: §8.1 Hallucination Guard, FR-12
+
+After parsing the LLM JSON response:
+- For each returned claim, call: original_text.find(claim["verbatim_span"])
+- If find() returns -1 (span not found in the ORIGINAL highlighted_text, not the filtered text): silently drop that claim — do not include it in the output, do not raise an error
+- Log a warning with the claim text and the invalid span (use the structured logger)
+
+**Step 5 — Pydantic validation and max-6 enforcement**
+- Parse each surviving claim into a Claim model (from app.models)
+- Set verifiable=True for all claims
+- Generate a UUID for each claim's id field
+- If more than 6 claims survive all validation, keep the first 6 only (earliest position in input as tiebreaker — already handled by the LLM prompt, but enforce the cap here as a hard guard)
+
+**Step 6 — Return**
+Return list[Claim]. Return an empty list if no claims survive. Never raise an exception to the caller — catch all exceptions internally, log them, and return an empty list.
+
+Full implementation skeleton:
+
+```python
+# app/agents/claim_extraction.py
+# Spec ref: §8.1 ClaimExtractionAgent
+# FR-9, FR-10, FR-11, FR-12
+
+import logging
+import re
+import uuid
+from typing import Literal
+
+from app.models import Claim, ClaimType, LLMMessage, LLMProvider
+from app.utils.llm import call_llm_with_retry, LLMParseError
+from app.utils.text import is_english
+
+logger = logging.getLogger(__name__)
+
+# §8.1 Deterministic: opinion/prediction markers (whole-word, case-insensitive)
+_OPINION_MARKERS = re.compile(
+    r'\b(should|believe|feel|will|predict|think|hope|expect|opinion|suggest|argue|claim that)\b',
+    re.IGNORECASE
+)
+
+_SYSTEM_PROMPT = """..."""  # full system prompt from Step 3 above
+
+async def extract_claims(
+    highlighted_text: str,
+    provider: LLMProvider,
+) -> list[Claim] | Literal["language_not_supported"]:
+    # Step 1: regex pre-filter
+    # Step 2: language detection
+    # Step 3: LLM call
+    # Step 4: verbatim_span validation
+    # Step 5: Pydantic + max-6
+    # Step 6: return
+    ...
+```
+
+Implement all 6 steps in full. No placeholders or TODOs.
+
+---
+
+### tests/unit/test_extraction.py
+
+Spec ref: §16.3 ClaimExtractionAgent — UT-CEA-01 through UT-CEA-10
+
+All tests mock the LLM via a fixture that patches call_llm_with_retry. No real API calls. No network.
+
+Implement the following 10 tests exactly:
+
+```python
+# tests/unit/test_extraction.py
+import pytest
+from unittest.mock import AsyncMock, patch
+from app.agents.claim_extraction import extract_claims
+from app.models import ClaimType, LLMProvider, LLMResponse
+
+# Fixture: a mock LLMProvider (never actually called in pre-filter/language tests)
+@pytest.fixture
+def mock_provider():
+    provider = AsyncMock(spec=LLMProvider)
+    return provider
+
+def make_llm_response(json_text: str) -> LLMResponse:
+    return LLMResponse(text=json_text, input_tokens=100, output_tokens=50, model="gemini-2.0-flash")
+
+# UT-CEA-01: 5-sentence text with 3 falsifiable claims and 2 opinions → 3 claims
+@pytest.mark.asyncio
+async def test_cea_01_three_claims_two_opinions(mock_provider):
+    text = (
+        "The unemployment rate fell to 3.7% in October 2023. "
+        "I think the economy is doing well. "
+        "Global CO2 levels reached 421 ppm in 2023. "
+        "We should invest more in renewables. "
+        "The Fed raised interest rates 11 times between 2022 and 2023."
+    )
+    mock_response_json = '[{"text":"The unemployment rate fell to 3.7% in October 2023.","type":"economic","verbatim_span":"unemployment rate fell to 3.7% in October 2023"},{"text":"Global CO2 levels reached 421 ppm in 2023.","type":"scientific","verbatim_span":"CO2 levels reached 421 ppm in 2023"},{"text":"The Fed raised interest rates 11 times between 2022 and 2023.","type":"economic","verbatim_span":"Fed raised interest rates 11 times between 2022 and 2023"}]'
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = make_llm_response(mock_response_json)
+        result = await extract_claims(text, mock_provider)
+    assert len(result) == 3
+    assert all(c.verifiable for c in result)
+
+# UT-CEA-02: text with 8 falsifiable claims → max 6 returned
+@pytest.mark.asyncio
+async def test_cea_02_max_six_claims(mock_provider):
+    text = "Claim one fact. Claim two fact. Claim three fact. Claim four fact. Claim five fact. Claim six fact. Claim seven fact. Claim eight fact."
+    # Mock LLM returns 8 claims with valid spans
+    eight_claims = [
+        {"text": f"Claim {i} fact.", "type": "other", "verbatim_span": f"Claim {i} fact"}
+        for i in range(1, 9)
+    ]
+    import json
+    # But we need verbatim_spans that actually exist in text
+    spans = [f"Claim {i} fact" for i in range(1, 9)]
+    eight_claims = [{"text": f"Claim {i} fact.", "type": "other", "verbatim_span": spans[i-1]} for i in range(1, 9)]
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = make_llm_response(json.dumps(eight_claims))
+        result = await extract_claims(text, mock_provider)
+    assert len(result) == 6
+
+# UT-CEA-03: opinion-only text → empty list; LLM NOT called
+@pytest.mark.asyncio
+async def test_cea_03_opinion_only_no_llm_call(mock_provider):
+    text = "I think we should invest more. I believe this will happen. I hope things improve."
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        result = await extract_claims(text, mock_provider)
+    assert result == []
+    mock_llm.assert_not_called()
+
+# UT-CEA-04: mock LLM returns verbatim_span not present in input → all claims dropped
+@pytest.mark.asyncio
+async def test_cea_04_invalid_verbatim_span_dropped(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+    bad_span_response = '[{"text":"The unemployment rate fell.","type":"economic","verbatim_span":"THIS SPAN DOES NOT EXIST IN THE TEXT"}]'
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = make_llm_response(bad_span_response)
+        result = await extract_claims(text, mock_provider)
+    assert len(result) == 0
+
+# UT-CEA-05: mock LLM returns valid verbatim_spans → all pass str.find check
+@pytest.mark.asyncio
+async def test_cea_05_valid_verbatim_spans(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023. Global CO2 levels reached 421 ppm."
+    valid_response = '[{"text":"The unemployment rate fell to 3.7% in October 2023.","type":"economic","verbatim_span":"unemployment rate fell to 3.7%"},{"text":"Global CO2 levels reached 421 ppm.","type":"scientific","verbatim_span":"CO2 levels reached 421 ppm"}]'
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = make_llm_response(valid_response)
+        result = await extract_claims(text, mock_provider)
+    assert len(result) == 2
+    for claim in result:
+        assert text.find(claim.verbatim_span) != -1
+
+# UT-CEA-06: non-English text (French) → language_not_supported; LLM NOT called
+@pytest.mark.asyncio
+async def test_cea_06_non_english_language_not_supported(mock_provider):
+    french_text = "Le taux de chômage a chuté à 3,7% en octobre 2023. Les niveaux de CO2 ont atteint 421 ppm."
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        result = await extract_claims(french_text, mock_provider)
+    assert result == "language_not_supported"
+    mock_llm.assert_not_called()
+
+# UT-CEA-07: text exactly 2,000 characters → processes normally (no length rejection here — that's FR-3 in content.js)
+@pytest.mark.asyncio
+async def test_cea_07_two_thousand_chars(mock_provider):
+    # 2000 chars of valid English factual text
+    base = "The unemployment rate fell to 3.7% in October 2023. "
+    text = (base * 40)[:2000]
+    valid_response = '[{"text":"The unemployment rate fell to 3.7% in October 2023.","type":"economic","verbatim_span":"unemployment rate fell to 3.7%"}]'
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = make_llm_response(valid_response)
+        result = await extract_claims(text, mock_provider)
+    assert isinstance(result, list)
+
+# UT-CEA-08: economic claim → Claim.type == ClaimType.ECONOMIC
+@pytest.mark.asyncio
+async def test_cea_08_economic_type(mock_provider):
+    text = "US GDP grew by 2.4% in the second quarter of 2023."
+    response = '[{"text":"US GDP grew by 2.4% in the second quarter of 2023.","type":"economic","verbatim_span":"GDP grew by 2.4% in the second quarter of 2023"}]'
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = make_llm_response(response)
+        result = await extract_claims(text, mock_provider)
+    assert len(result) == 1
+    assert result[0].type == ClaimType.ECONOMIC
+
+# UT-CEA-09: historical claim → Claim.type == ClaimType.HISTORICAL
+@pytest.mark.asyncio
+async def test_cea_09_historical_type(mock_provider):
+    text = "World War II ended in 1945 with the surrender of Nazi Germany and Imperial Japan."
+    response = '[{"text":"World War II ended in 1945 with the surrender of Nazi Germany and Imperial Japan.","type":"historical","verbatim_span":"World War II ended in 1945"}]'
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = make_llm_response(response)
+        result = await extract_claims(text, mock_provider)
+    assert len(result) == 1
+    assert result[0].type == ClaimType.HISTORICAL
+
+# UT-CEA-10: mock LLM returns malformed JSON → 1 retry triggered; graceful empty list on second failure
+@pytest.mark.asyncio
+async def test_cea_10_malformed_json_graceful_degradation(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.side_effect = LLMParseError("JSON parse failed after retry")
+        result = await extract_claims(text, mock_provider)
+    assert result == []
+```
+
+---
+
+## Verify Phase 1 Gate
+
+Run these commands after implementation:
+
+```bash
+# Run all unit tests (Phase 0 + Phase 1)
+python -m pytest tests/unit/ -v
+
+# Confirm verbatim_span 100% pass rate (AC-3, AC-6)
+python -m pytest tests/unit/test_extraction.py -v -k "cea_04 or cea_05"
+
+# Confirm non-English returns language_not_supported without LLM call (AC-19)
+python -m pytest tests/unit/test_extraction.py -v -k "cea_06"
+
+# Confirm opinion-only returns empty without LLM call (supports AC-3 by ensuring no bad claims enter)
+python -m pytest tests/unit/test_extraction.py -v -k "cea_03"
+
+# Confirm import-linter still passes (no vendor SDK imported in agents)
+lint-imports --config .importlinter
+
+# Quick smoke test: import the agent
+python -c "from app.agents.claim_extraction import extract_claims; print('✅ agent imports OK')"
+```
+
+All 10 UT-CEA tests must pass. Zero failures permitted before proceeding to Phase 2.
+
+---
+
+## Update CLAUDE.md
+
+After all gate checks pass, update the Phase 1 row in CLAUDE.md:
+| 1 | Claim Extraction | ✅ COMPLETE | UT-CEA-01…10, AC-3, AC-6, AC-19 | phase1 | extract_claims() with regex pre-filter, langdetect gate, verbatim_span guard |
+
+Update "Current Working Phase" to:
+**Active phase:** Phase 2 — Evidence Retrieval
+**Next action:** Implement app/utils/serper.py, app/utils/brave.py, and agents/evidence_retrieval.py per §8.2
+
+---
+
+## Commit and Push
+
+```bash
+git add -A
+git commit -m "Phase 1: Claim Extraction — extract_claims(), regex pre-filter, langdetect gate, verbatim_span guard
+
+Phase 1 gate results:
+- UT-CEA-01…10: ALL PASS
+- AC-3: verbatim_span found in 100% of extracted claims
+- AC-6: 0 claims with invalid spans survive
+- AC-19: non-English returns language_not_supported, no LLM call
+- import-linter: PASS
+
+Spec ref: ClaimTrace SRS v3.0 §8.1, FR-9, FR-10, FR-11, FR-12"
+
+git push origin main
+git checkout -b phase1
+git push origin phase1
+git checkout main
+```
+
+Print when done:
+✅ Phase 1 Complete — branch phase1 pushed
+Next: Phase 2 — Evidence Retrieval (app/utils/serper.py, app/utils/brave.py, agents/evidence_retrieval.py)
