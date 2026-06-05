@@ -81,7 +81,9 @@ async def extract_claims(
 
         # Step 2: language detection gate (§8.1 Deterministic, FR-9)
         # Skip langdetect for very short texts (< 40 chars) — spec §8.1
-        if len(highlighted_text) >= 40 and not is_english(highlighted_text, threshold=0.9):
+        if len(highlighted_text) >= 40 and not is_english(
+            highlighted_text, threshold=0.9
+        ):
             return "language_not_supported"
 
         # Step 3: LLM extraction call
@@ -95,14 +97,18 @@ async def extract_claims(
                 parse_json=True,
             )
         except LLMParseError:
-            logger.warning("claim_extraction: LLM parse failed after retry — returning []")
+            logger.warning(
+                "claim_extraction: LLM parse failed after retry — returning []"
+            )
             return []
 
         # Step 4: verbatim_span hallucination guard (§8.1, FR-12)
         try:
             raw_claims = json.loads(response.content)
         except json.JSONDecodeError:
-            logger.warning("claim_extraction: unexpected JSON decode error on stripped content")
+            logger.warning(
+                "claim_extraction: unexpected JSON decode error on stripped content"
+            )
             return []
 
         if not isinstance(raw_claims, list):

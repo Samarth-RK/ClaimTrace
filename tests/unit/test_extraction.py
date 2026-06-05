@@ -45,7 +45,9 @@ async def test_cea_01_three_claims_two_opinions(mock_provider):
         '{"text":"The Fed raised interest rates 11 times between 2022 and 2023.",'
         '"type":"economic","verbatim_span":"Fed raised interest rates 11 times between 2022 and 2023"}]'
     )
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.return_value = make_llm_response(mock_response_json)
         result = await extract_claims(text, mock_provider)
     assert len(result) == 3
@@ -58,10 +60,16 @@ async def test_cea_02_max_six_claims(mock_provider):
     words = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
     text = " ".join(f"Claim {w} fact." for w in words)
     eight_claims = [
-        {"text": f"Claim {w} fact.", "type": "other", "verbatim_span": f"Claim {w} fact"}
+        {
+            "text": f"Claim {w} fact.",
+            "type": "other",
+            "verbatim_span": f"Claim {w} fact",
+        }
         for w in words
     ]
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.return_value = make_llm_response(json.dumps(eight_claims))
         result = await extract_claims(text, mock_provider)
     assert len(result) == 6
@@ -71,7 +79,9 @@ async def test_cea_02_max_six_claims(mock_provider):
 @pytest.mark.asyncio
 async def test_cea_03_opinion_only_no_llm_call(mock_provider):
     text = "I think we should invest more. I believe this will happen. I hope things improve."
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         result = await extract_claims(text, mock_provider)
     assert result == []
     mock_llm.assert_not_called()
@@ -85,7 +95,9 @@ async def test_cea_04_invalid_verbatim_span_dropped(mock_provider):
         '[{"text":"The unemployment rate fell.",'
         '"type":"economic","verbatim_span":"THIS SPAN DOES NOT EXIST IN THE TEXT"}]'
     )
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.return_value = make_llm_response(bad_span_response)
         result = await extract_claims(text, mock_provider)
     assert len(result) == 0
@@ -101,7 +113,9 @@ async def test_cea_05_valid_verbatim_spans(mock_provider):
         '{"text":"Global CO2 levels reached 421 ppm.",'
         '"type":"scientific","verbatim_span":"CO2 levels reached 421 ppm"}]'
     )
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.return_value = make_llm_response(valid_response)
         result = await extract_claims(text, mock_provider)
     assert len(result) == 2
@@ -116,7 +130,9 @@ async def test_cea_06_non_english_language_not_supported(mock_provider):
         "Le taux de chômage a chuté à 3,7% en octobre 2023. "
         "Les niveaux de CO2 ont atteint 421 ppm en 2023."
     )
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         result = await extract_claims(french_text, mock_provider)
     assert result == "language_not_supported"
     mock_llm.assert_not_called()
@@ -131,7 +147,9 @@ async def test_cea_07_two_thousand_chars(mock_provider):
         '[{"text":"The unemployment rate fell to 3.7% in October 2023.",'
         '"type":"economic","verbatim_span":"unemployment rate fell to 3.7%"}]'
     )
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.return_value = make_llm_response(valid_response)
         result = await extract_claims(text, mock_provider)
     assert isinstance(result, list)
@@ -145,7 +163,9 @@ async def test_cea_08_economic_type(mock_provider):
         '[{"text":"US GDP grew by 2.4% in the second quarter of 2023.",'
         '"type":"economic","verbatim_span":"GDP grew by 2.4% in the second quarter of 2023"}]'
     )
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.return_value = make_llm_response(response)
         result = await extract_claims(text, mock_provider)
     assert len(result) == 1
@@ -160,7 +180,9 @@ async def test_cea_09_historical_type(mock_provider):
         '[{"text":"World War II ended in 1945 with the surrender of Nazi Germany and Imperial Japan.",'
         '"type":"historical","verbatim_span":"World War II ended in 1945"}]'
     )
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.return_value = make_llm_response(response)
         result = await extract_claims(text, mock_provider)
     assert len(result) == 1
@@ -171,7 +193,9 @@ async def test_cea_09_historical_type(mock_provider):
 @pytest.mark.asyncio
 async def test_cea_10_malformed_json_graceful_degradation(mock_provider):
     text = "The unemployment rate fell to 3.7% in October 2023."
-    with patch("app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
         mock_llm.side_effect = LLMParseError("JSON parse failed after retry")
         result = await extract_claims(text, mock_provider)
     assert result == []
