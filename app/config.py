@@ -23,7 +23,7 @@ def startup_validation() -> dict:
         "BRAVE_API_KEY": os.getenv("BRAVE_API_KEY", ""),
         "ALLOWED_EXTENSION_ORIGIN": os.getenv("ALLOWED_EXTENSION_ORIGIN", ""),
         "RATE_LIMIT_PER_HOUR": int(os.getenv("RATE_LIMIT_PER_HOUR", "20")),
-        "CACHE_MAX_ENTRIES": int(os.getenv("CACHE_MAX_ENTRIES", "500")),
+        "CACHE_MAX_ENTRIES": int(os.getenv("CACHE_MAX_ENTRIES", "512")),
         "CACHE_TTL_SECONDS": int(os.getenv("CACHE_TTL_SECONDS", "14400")),
         "LOG_LEVEL": os.getenv("LOG_LEVEL", "INFO"),
         "SENTRY_DSN": os.getenv("SENTRY_DSN", ""),
