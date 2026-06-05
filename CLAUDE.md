@@ -9,6 +9,9 @@ via Serper/Brave → ranks sources → detects gaps and conflicts → synthesise
 **Authoritative spec:** `docs/ClaimTrace_Final_Engineering_Specification_v3.0.md`
 Read the relevant section before implementing anything. Spec wins over this file.
 
+**Phase 0 audit artifact:** `docs/PHASE0.md`
+Permanent verification and handoff document for Phase 0. Contains: full scope, requirements map, manual verification checklist, test coverage map, architecture decisions, known limitations, and regression checks.
+
 ---
 
 ## Stack
