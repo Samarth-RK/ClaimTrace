@@ -469,7 +469,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | 0 | Contracts | ✅ COMPLETE | UT-MDL-01…06 + domain_tiers + recency (19/19 pass) | phase0 | models.py, main.py, /health 200, /ready 200, providers, domain_tiers, recency, import-linter PASS, CI all 7 jobs green |
 | 1 | Claim Extraction | ✅ COMPLETE | UT-CEA-01…10, AC-3, AC-6, AC-19 | phase1 | extract_claims() with regex pre-filter, langdetect gate, verbatim_span guard |
 | 2 | Evidence Retrieval | ✅ COMPLETE | UT-ERA-01…08, AC-8 | phase2 | serper.py + brave.py + retrieve_evidence(); fallback, dedup, tracking-strip, published_at parsing all implemented |
-| 3 | Evidence Ranking | ⬜ NOT STARTED | UT-RNK-01…12, AC-4, AC-5, AC-20, AC-21 | phase3 | |
+| 3 | Evidence Ranking | ✅ COMPLETE | UT-RNK-01…12, AC-4, AC-5, AC-20, AC-21 | phase3 | rank_evidence() with deterministic credibility + recency scoring, LLM relevance + role, URL hallucination guard, top-5 selection |
 | 4 | Context + Parallel Orchestrator | ⬜ NOT STARTED | UT-CAA-01…06, AC-7 | phase4 | |
 | 4.5 | Intra-Claim Conflict | ⬜ NOT STARTED | UT-ICA-01…06 | phase4-5 | |
 | 5 | Cross-Reference | ⬜ NOT STARTED | UT-CRA-01…05 | phase5 | |
@@ -484,8 +484,8 @@ Status values:
 - ⬜ NOT STARTED — no relevant files or branch
 
 ## Current Working Phase
-**Active phase:** Phase 3 — Evidence Ranking
-**Next action:** Implement `app/agents/evidence_ranking.py` per §8.3 (domain_tiers.py and recency.py already complete from Phase 0).
+**Active phase:** Phase 4 — Context Analysis + Parallel Orchestrator
+**Next action:** Implement `app/agents/context_analysis.py` and `app/orchestrator.py` with asyncio.gather per-claim parallelism and hard 8s timeout per §8.4 and §12.
 **Blocking issue (if any):** None
 
 ## Key File Locations
