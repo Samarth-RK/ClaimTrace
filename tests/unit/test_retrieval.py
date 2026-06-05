@@ -1,0 +1,254 @@
+# §16.3 EvidenceRetrievalAgent — UT-ERA-01 through UT-ERA-08
+import json
+
+import pytest
+from unittest.mock import AsyncMock, patch
+
+from app.agents.evidence_retrieval import retrieve_evidence
+from app.models import Claim, ClaimType, LLMProvider, LLMResponse
+from app.utils.serper import SerperRateLimitError
+
+
+def make_claim(**overrides):
+    base = dict(
+        id="claim-1",
+        text="The unemployment rate fell to 3.7% in October 2023.",
+        type=ClaimType.ECONOMIC,
+        verifiable=True,
+        verbatim_span="unemployment rate fell to 3.7%",
+    )
+    base.update(overrides)
+    return Claim(**base)
+
+
+def make_serper_result(
+    i: int, snippet: str = "This is a valid snippet with enough characters."
+):
+    return {
+        "link": f"https://reuters.com/article/{i}",
+        "title": f"Reuters article {i}",
+        "snippet": snippet,
+        "date": None,
+    }
+
+
+QUERY_RESPONSE = json.dumps(
+    [
+        "unemployment rate October 2023",
+        "unemployment rate site:bls.gov",
+        "unemployment rate research study 2023",
+    ]
+)
+
+
+@pytest.fixture
+def mock_provider():
+    return AsyncMock(spec=LLMProvider)
+
+
+def make_llm_response(content: str) -> LLMResponse:
+    return LLMResponse(
+        content=content,
+        provider="mock",
+        model="gemini-2.0-flash",
+        input_tokens=50,
+        output_tokens=20,
+    )
+
+
+# UT-ERA-01: Serper returns 25 results → len(sources) >= 20
+@pytest.mark.asyncio
+async def test_era_01_returns_20_plus_sources(mock_provider):
+    serper_results = [make_serper_result(i) for i in range(25)]
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.return_value = serper_results
+        result = await retrieve_evidence(make_claim(), mock_provider, "fake-serper-key")
+    assert len(result) >= 20
+
+
+# UT-ERA-02: 5 duplicate URLs → deduplicated output has no duplicate URLs
+@pytest.mark.asyncio
+async def test_era_02_deduplication(mock_provider):
+    serper_results = [make_serper_result(i % 5) for i in range(5)]
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.return_value = serper_results
+        result = await retrieve_evidence(make_claim(), mock_provider, "fake-serper-key")
+    urls = [str(s.url) for s in result]
+    assert len(urls) == len(set(urls))
+
+
+# UT-ERA-03: results with short/empty snippets → removed from output
+@pytest.mark.asyncio
+async def test_era_03_empty_snippets_removed(mock_provider):
+    results_with_bad_snippets = [
+        make_serper_result(1, snippet=""),
+        make_serper_result(2, snippet="Too short"),
+        make_serper_result(
+            3,
+            snippet="This is a valid snippet with enough characters to pass the filter.",
+        ),
+        make_serper_result(
+            4,
+            snippet="Another valid snippet that has enough characters to not be dropped.",
+        ),
+    ]
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.return_value = results_with_bad_snippets
+        result = await retrieve_evidence(make_claim(), mock_provider, "fake-serper-key")
+    assert all(len(s.snippet) >= 20 for s in result)
+
+
+# UT-ERA-04: Serper returns 429 → brave_search called (AC-8)
+@pytest.mark.asyncio
+async def test_era_04_serper_429_triggers_brave(mock_provider):
+    brave_data = [
+        {
+            "url": f"https://bbc.com/article/{i}",
+            "title": f"BBC {i}",
+            "description": "Valid snippet with enough characters here for Brave result.",
+        }
+        for i in range(5)
+    ]
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+        patch(
+            "app.agents.evidence_retrieval.search_brave", new_callable=AsyncMock
+        ) as mock_brave,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.side_effect = SerperRateLimitError("429")
+        mock_brave.return_value = brave_data
+        await retrieve_evidence(
+            make_claim(),
+            mock_provider,
+            "fake-serper-key",
+            brave_api_key="fake-brave-key",
+        )
+    assert mock_brave.called
+
+
+# UT-ERA-05: Serper 429 + Brave 500 → empty list; no exception raised
+@pytest.mark.asyncio
+async def test_era_05_both_apis_fail_returns_empty(mock_provider):
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+        patch(
+            "app.agents.evidence_retrieval.search_brave", new_callable=AsyncMock
+        ) as mock_brave,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.side_effect = SerperRateLimitError("429")
+        mock_brave.side_effect = Exception("Brave 500")
+        result = await retrieve_evidence(
+            make_claim(),
+            mock_provider,
+            "fake-serper-key",
+            brave_api_key="fake-brave-key",
+        )
+    assert result == []
+
+
+# UT-ERA-06: tracking params stripped from URLs
+@pytest.mark.asyncio
+async def test_era_06_tracking_params_stripped(mock_provider):
+    dirty_results = [
+        {
+            "link": "https://reuters.com/article/1?utm_source=google&utm_medium=cpc&ref=homepage",
+            "title": "Reuters article",
+            "snippet": "Valid snippet with enough characters to pass the minimum length filter.",
+            "date": None,
+        }
+    ]
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.return_value = dirty_results
+        result = await retrieve_evidence(make_claim(), mock_provider, "fake-serper-key")
+    for source in result:
+        url_str = str(source.url)
+        assert "utm_source" not in url_str
+        assert "utm_medium" not in url_str
+        assert "ref=" not in url_str
+
+
+# UT-ERA-07: LLM generates 3 queries → Serper called exactly 3 times
+@pytest.mark.asyncio
+async def test_era_07_serper_called_three_times(mock_provider):
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.return_value = [make_serper_result(i) for i in range(10)]
+        await retrieve_evidence(make_claim(), mock_provider, "fake-serper-key")
+    assert mock_serper.call_count == 3
+
+
+# UT-ERA-08: result with date metadata → published_at populated on RawSource
+@pytest.mark.asyncio
+async def test_era_08_published_at_parsed(mock_provider):
+    dated_results = [
+        {
+            "link": "https://reuters.com/article/1",
+            "title": "Reuters article",
+            "snippet": "Valid snippet with enough characters to pass the minimum length filter check.",
+            "date": "Oct 15, 2023",
+        }
+    ]
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.return_value = dated_results
+        result = await retrieve_evidence(make_claim(), mock_provider, "fake-serper-key")
+    assert len(result) >= 1
+    assert result[0].published_at is not None
