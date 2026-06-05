@@ -163,14 +163,33 @@ async def _rank_evidence_inner(
             type(exc).__name__,
         )
 
+    # A non-list payload (e.g. LLM returned a JSON object) degrades to all-NEUTRAL
+    # rather than losing the whole claim (§8.3: omitted sources → NEUTRAL, relevance 0).
+    if not isinstance(llm_items, list):
+        logger.warning(
+            "rank_evidence: LLM returned non-list payload for claim %s — defaulting to NEUTRAL",
+            claim.id,
+        )
+        llm_items = []
+
     # Step 4 — Hallucination guard + clamp + role validation (§8.3, AC-5)
     llm_by_url: dict[str, dict] = {}
     for item in llm_items:
+        if not isinstance(item, dict):
+            logger.warning("rank_evidence: skipping non-dict LLM item: %r", item)
+            continue
         url_str = item.get("url", "")
         if url_str not in valid_urls:
             logger.warning("rank_evidence: hallucinated URL rejected: %s", url_str)
             continue
-        raw_rel = float(item.get("relevance_score", 0.0))
+        try:
+            raw_rel = float(item.get("relevance_score", 0.0))
+        except (TypeError, ValueError):
+            logger.warning(
+                "rank_evidence: non-numeric relevance_score for %s — defaulting to 0.0",
+                url_str,
+            )
+            raw_rel = 0.0
         if not (0.0 <= raw_rel <= 10.0):
             logger.warning(
                 "rank_evidence: relevance_score %.1f out of range for %s — clamping",

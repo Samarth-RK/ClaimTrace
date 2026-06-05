@@ -21,6 +21,18 @@ Permanent verification and handoff document for Phase 1 (Claim Extraction). Cont
 **Phase 1 manual test guide:** `docs/Phase1/phase1_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 1 check locally, including UT-CEA tests, AC-3/AC-6/AC-19 checks, interactive behavioural tests, and a live API smoke test.
 
+**Phase 2 audit artifact:** `docs/Phase2/PHASE2.md`
+Permanent verification and handoff document for Phase 2 (Evidence Retrieval). Contains: scope, 6-step pipeline, Serper/Brave wrapper contracts, failure modes, test coverage map, AC-8 status, CI results, audit findings (tz-aware fix), known limitations, and regression checks.
+
+**Phase 2 manual test guide:** `docs/Phase2/phase2_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 2 check locally, including UT-ERA tests, AC-8/tz checks, interactive behavioural tests, and a live Serper smoke test.
+
+**Phase 3 audit artifact:** `docs/Phase3/PHASE3.md`
+Permanent verification and handoff document for Phase 3 (Evidence Ranking). Contains: scope, 6-step pipeline, deterministic scoring contracts, hallucination guard, test coverage map, AC-4/5/20/21 status, CI results, audit findings (graceful-degradation hardenings), known limitations, a Phase 6 cross-phase heads-up, and regression checks.
+
+**Phase 3 manual test guide:** `docs/Phase3/phase3_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 3 check locally, including UT-RNK tests, AC-4/5/20/21 checks, interactive deterministic-scoring snippets, and a full mocked-LLM agent run.
+
 ---
 
 ## Stack
