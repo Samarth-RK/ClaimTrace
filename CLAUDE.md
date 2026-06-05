@@ -9,11 +9,17 @@ via Serper/Brave → ranks sources → detects gaps and conflicts → synthesise
 **Authoritative spec:** `docs/ClaimTrace_Final_Engineering_Specification_v3.0.md`
 Read the relevant section before implementing anything. Spec wins over this file.
 
-**Phase 0 audit artifact:** `docs/PHASE0.md`
+**Phase 0 audit artifact:** `docs/Phase0/PHASE0.md`
 Permanent verification and handoff document for Phase 0. Contains: full scope, requirements map, manual verification checklist, test coverage map, architecture decisions, known limitations, and regression checks.
 
-**Phase 0 manual test guide:** `docs/phase0_manual_test_guide.md`
+**Phase 0 manual test guide:** `docs/Phase0/phase0_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 0 check locally, including venv setup, endpoint tests, unit tests, lint, import-linter, and type check.
+
+**Phase 1 audit artifact:** `docs/Phase1/PHASE1.md`
+Permanent verification and handoff document for Phase 1 (Claim Extraction). Contains: scope, 6-step pipeline, failure modes, test coverage map, AC status, CI results, known limitations, and regression checks.
+
+**Phase 1 manual test guide:** `docs/Phase1/phase1_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 1 check locally, including UT-CEA tests, AC-3/AC-6/AC-19 checks, interactive behavioural tests, and a live API smoke test.
 
 ---
 
