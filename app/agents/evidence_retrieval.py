@@ -12,7 +12,7 @@ from app.utils.brave import (
     parse_brave_results,
     search_brave,
 )
-from app.utils.llm import LLMParseError, call_llm_with_retry
+from app.utils.llm import call_llm_with_retry
 from app.utils.serper import (
     SerperRateLimitError,
     SerperServerError,
@@ -64,17 +64,6 @@ def _normalize_url_for_dedup(url: str) -> str:
     from app.utils.serper import strip_tracking_params  # noqa: PLC0415
 
     return strip_tracking_params(url).lower().rstrip("/")
-
-
-async def _run_serper_query(query: str, api_key: str) -> list[dict]:
-    """Run a single Serper query; return [] on any error (FR-14)."""
-    try:
-        return await search_serper(query, api_key)
-    except (SerperRateLimitError, SerperServerError):
-        raise
-    except Exception as exc:
-        logger.warning("evidence_retrieval: serper query failed: %s", exc)
-        return []
 
 
 async def _run_brave_query(query: str, api_key: str) -> list[dict]:
@@ -186,7 +175,8 @@ async def _generate_queries(claim: Claim, provider: LLMProvider) -> list[str]:
         parsed = json.loads(response.content)
         if isinstance(parsed, list) and len(parsed) >= 3:
             return [str(q) for q in parsed[:3]]
-    except (LLMParseError, json.JSONDecodeError, Exception) as exc:
+    except Exception as exc:
+        # LLMParseError, JSONDecodeError, or provider failure → deterministic fallback
         logger.warning(
             "evidence_retrieval: query generation failed, using fallback: %s", exc
         )

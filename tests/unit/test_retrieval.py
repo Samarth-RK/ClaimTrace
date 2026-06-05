@@ -252,3 +252,6 @@ async def test_era_08_published_at_parsed(mock_provider):
         result = await retrieve_evidence(make_claim(), mock_provider, "fake-serper-key")
     assert len(result) >= 1
     assert result[0].published_at is not None
+    # published_at must be timezone-aware so Phase 3 recency math (§9.2) never
+    # mixes naive/aware datetimes against the tz-aware retrieved_at.
+    assert result[0].published_at.tzinfo is not None

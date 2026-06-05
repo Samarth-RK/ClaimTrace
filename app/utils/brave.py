@@ -2,7 +2,7 @@
 # FR-14: activated when BRAVE_API_KEY is set and Serper fails (429/5xx).
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import httpx
@@ -96,12 +96,17 @@ def parse_brave_results(
         if parsed_url.scheme not in ("http", "https"):
             continue
 
-        # Parse published_at from page_age or age field if present
+        # Parse published_at from page_age or age field if present.
+        # Normalise to tz-aware UTC so downstream recency math (§9.2) never
+        # mixes naive and aware datetimes.
         published_at = None
         raw_date = result.get("page_age") or result.get("age")
         if raw_date:
             try:
-                published_at = dateutil_parser.parse(str(raw_date))
+                parsed_date = dateutil_parser.parse(str(raw_date))
+                if parsed_date.tzinfo is None:
+                    parsed_date = parsed_date.replace(tzinfo=timezone.utc)
+                published_at = parsed_date
             except Exception:
                 published_at = None
 

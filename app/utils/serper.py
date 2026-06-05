@@ -2,7 +2,7 @@
 # FR-13, FR-14: 3 queries per claim; 20-30 results; retry + Brave fallback.
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlencode, urlparse, urlunparse, parse_qs
 
 import httpx
@@ -123,12 +123,17 @@ def parse_serper_results(
         if parsed_url.scheme not in ("http", "https"):
             continue
 
-        # Parse published_at from Serper date string if present
+        # Parse published_at from Serper date string if present.
+        # Normalise to tz-aware UTC so downstream recency math (§9.2) never
+        # mixes naive and aware datetimes.
         published_at = None
         raw_date = result.get("date")
         if raw_date:
             try:
-                published_at = dateutil_parser.parse(raw_date)
+                parsed_date = dateutil_parser.parse(raw_date)
+                if parsed_date.tzinfo is None:
+                    parsed_date = parsed_date.replace(tzinfo=timezone.utc)
+                published_at = parsed_date
             except Exception:
                 published_at = None
 

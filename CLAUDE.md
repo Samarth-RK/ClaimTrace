@@ -535,3 +535,5 @@ Run these at the start of every new session before touching any code:
 - CrossReferenceAgent runs ONLY when claims_processed ≥ 2 (FR-23)
 - DISPUTED has highest priority in the verdict rule priority order (§9.3)
 - Render Free Tier is the deployment target — cold-start mitigation via keep-alive ping (§13.5)
+- All `RawSource.published_at` values are timezone-aware UTC (Phase 2 parsers normalise naive dateutil output) so Phase 3 recency math (§9.2) never mixes naive/aware datetimes
+- Brave is OPTIONAL — `BRAVE_API_KEY` blank disables the fallback; Serper-only is a valid V1 config (FR-14, NFR-8)
