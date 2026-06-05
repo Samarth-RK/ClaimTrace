@@ -63,7 +63,7 @@ _TIER_2: dict[str, float] = {
     "oup.com": 8.5,
     "jstor.org": 8.5,
     "arxiv.org": 7.5,  # preprints, not peer-reviewed
-    "ssrn.com": 7.0,   # preprints
+    "ssrn.com": 7.0,  # preprints
     # Major wire services / established press (7.0–8.5 → 7.75)
     "reuters.com": 7.75,
     "apnews.com": 7.75,
@@ -173,7 +173,9 @@ _DOMAIN_SCORES: dict[str, float] = {
 }
 
 # Known second-level domain labels under ccTLDs (for compound TLD detection)
-_KNOWN_SLD = frozenset({"co", "com", "org", "net", "gov", "edu", "ac", "sch", "plc", "me", "ltd", "nhs"})
+_KNOWN_SLD = frozenset(
+    {"co", "com", "org", "net", "gov", "edu", "ac", "sch", "plc", "me", "ltd", "nhs"}
+)
 
 
 def normalize_domain(url: str) -> str:

@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 # HTML stripping
 # ---------------------------------------------------------------------------
 
+
 class _HTMLStripper(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -34,6 +35,7 @@ def strip_html(text: str) -> str:
 # Normalisation
 # ---------------------------------------------------------------------------
 
+
 def normalize_text(text: str) -> str:
     """Strip leading/trailing whitespace and collapse internal whitespace to single spaces."""
     return re.sub(r"\s+", " ", text).strip()
@@ -43,6 +45,7 @@ def normalize_text(text: str) -> str:
 # Hashing (NFR-12 — highlighted text is never stored, only its hash)
 # ---------------------------------------------------------------------------
 
+
 def compute_sha256(text: str) -> str:
     """Return hex SHA-256 of the input string (UTF-8 encoded)."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -51,6 +54,7 @@ def compute_sha256(text: str) -> str:
 # ---------------------------------------------------------------------------
 # Language detection
 # ---------------------------------------------------------------------------
+
 
 def detect_language(text: str) -> tuple[str, float]:
     """Return (lang_code, confidence) using langdetect.

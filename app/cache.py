@@ -13,7 +13,11 @@ _CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "14400"))
 
 
 class LRUCache:
-    def __init__(self, max_entries: int = _CACHE_MAX_ENTRIES, ttl_seconds: int = _CACHE_TTL_SECONDS) -> None:
+    def __init__(
+        self,
+        max_entries: int = _CACHE_MAX_ENTRIES,
+        ttl_seconds: int = _CACHE_TTL_SECONDS,
+    ) -> None:
         self._max = max_entries
         self._ttl = float(ttl_seconds)
         self._store: OrderedDict[str, tuple[float, VerificationResult]] = OrderedDict()

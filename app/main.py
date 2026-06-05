@@ -12,11 +12,11 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 load_dotenv()
 
-from app.config import startup_validation
-from app.logging_setup import configure_logging
-from app.metrics import get_metrics
-from app.models import VerifyRequest
-from app.ratelimit import RateLimitMiddleware
+from app.config import startup_validation  # noqa: E402
+from app.logging_setup import configure_logging  # noqa: E402
+from app.metrics import get_metrics  # noqa: E402
+from app.models import VerifyRequest  # noqa: E402
+from app.ratelimit import RateLimitMiddleware  # noqa: E402
 
 _startup_config: dict | None = None
 _startup_error: str | None = None
@@ -25,6 +25,7 @@ _startup_error: str | None = None
 # ---------------------------------------------------------------------------
 # Lifespan: startup validation + structured logging init
 # ---------------------------------------------------------------------------
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -63,6 +64,7 @@ app.add_middleware(RateLimitMiddleware, rate_per_hour=_rate_limit)
 # Request-ID middleware: injects UUID into request state + X-Request-ID header
 # ---------------------------------------------------------------------------
 
+
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         request_id = str(uuid.uuid4())
@@ -78,6 +80,7 @@ app.add_middleware(RequestIDMiddleware)
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
+
 
 @app.get("/health")
 async def health():
@@ -99,7 +102,9 @@ async def ready():
 @app.get("/metrics")
 async def metrics():
     """§6.4 — Prometheus text exposition (NFR-22). Not CORS-exposed to extension."""
-    return PlainTextResponse(content=get_metrics(), media_type="text/plain; version=0.0.4")
+    return PlainTextResponse(
+        content=get_metrics(), media_type="text/plain; version=0.0.4"
+    )
 
 
 @app.post("/api/verify")

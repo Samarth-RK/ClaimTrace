@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 # §7.1 Claim
 # ---------------------------------------------------------------------------
 
+
 class ClaimType(str, Enum):
     ECONOMIC = "economic"
     SCIENTIFIC = "scientific"
@@ -34,6 +35,7 @@ class Claim(BaseModel):
 # §7.2 RawSource
 # ---------------------------------------------------------------------------
 
+
 class RawSource(BaseModel):
     url: str  # validated as HTTP(S) URL; using str for flexibility with Pydantic HttpUrl serialisation
     title: str = Field(max_length=500)
@@ -46,6 +48,7 @@ class RawSource(BaseModel):
 # ---------------------------------------------------------------------------
 # §7.3 RankedSource
 # ---------------------------------------------------------------------------
+
 
 class SourceRole(str, Enum):
     SUPPORTING = "SUPPORTING"
@@ -68,6 +71,7 @@ class RankedSource(RawSource):
 # §7.4 IntraConflictResult
 # ---------------------------------------------------------------------------
 
+
 class SourcePair(BaseModel):
     source_a_url: str
     source_b_url: str
@@ -85,6 +89,7 @@ class IntraConflictResult(BaseModel):
 # §7.5 ConflictPair (inter-claim)
 # ---------------------------------------------------------------------------
 
+
 class ConflictPair(BaseModel):
     claim_a_id: str
     claim_b_id: str
@@ -97,6 +102,7 @@ class ConflictPair(BaseModel):
 # ---------------------------------------------------------------------------
 # §7.6 EvidenceMetrics
 # ---------------------------------------------------------------------------
+
 
 class EvidenceMetrics(BaseModel):
     claim_id: str
@@ -113,6 +119,7 @@ class EvidenceMetrics(BaseModel):
 # ---------------------------------------------------------------------------
 # §7.7 ClaimVerdict
 # ---------------------------------------------------------------------------
+
 
 class Verdict(str, Enum):
     VERIFIED = "VERIFIED"
@@ -149,6 +156,7 @@ class ClaimVerdict(BaseModel):
 # §7.8 VerificationResult
 # ---------------------------------------------------------------------------
 
+
 class VerificationResult(BaseModel):
     request_id: str
     source_url: str
@@ -164,6 +172,7 @@ class VerificationResult(BaseModel):
 # §7.10 LLM Abstraction (vendor-independent)
 # Vendor SDKs imported ONLY in app/utils/providers/ — NFR-13a
 # ---------------------------------------------------------------------------
+
 
 class LLMRole(str, Enum):
     SYSTEM = "system"
@@ -203,6 +212,7 @@ class LLMProvider(Protocol):
 # ---------------------------------------------------------------------------
 # Request/response models for API layer
 # ---------------------------------------------------------------------------
+
 
 class VerifyRequest(BaseModel):
     highlighted_text: str = Field(min_length=20, max_length=2000)

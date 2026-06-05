@@ -58,7 +58,9 @@ async def call_llm_with_retry(
             )
         except Exception as exc:
             if attempt == 0:
-                logger.warning("LLM provider error on attempt 1, retrying: %s", type(exc).__name__)
+                logger.warning(
+                    "LLM provider error on attempt 1, retrying: %s", type(exc).__name__
+                )
                 await asyncio.sleep(0.25)  # 250 ms backoff (NFR-8a)
                 continue
             raise
@@ -71,7 +73,9 @@ async def call_llm_with_retry(
             json.loads(stripped)
         except json.JSONDecodeError as exc:
             if attempt == 0:
-                logger.warning("JSON parse failed on attempt 1, retrying at temperature=0")
+                logger.warning(
+                    "JSON parse failed on attempt 1, retrying at temperature=0"
+                )
                 continue
             raise LLMParseError(f"JSON parse failed after retry: {exc}") from exc
 

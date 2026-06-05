@@ -27,7 +27,9 @@ class _TokenBucket:
         while True:
             async with self._lock:
                 now = time.monotonic()
-                self._timestamps = [t for t in self._timestamps if now - t < self._window]
+                self._timestamps = [
+                    t for t in self._timestamps if now - t < self._window
+                ]
                 if len(self._timestamps) < self._rpm:
                     self._timestamps.append(now)
                     return

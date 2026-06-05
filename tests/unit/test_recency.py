@@ -1,7 +1,11 @@
 # Spec ref: §9.2 Recency Penalty System — Phase 0 deterministic tests
 from datetime import datetime, timedelta, timezone
 from app.models import ClaimType
-from app.utils.recency import get_recency_score, get_weight_vector, compute_composite_score
+from app.utils.recency import (
+    get_recency_score,
+    get_weight_vector,
+    compute_composite_score,
+)
 
 now = datetime.now(timezone.utc)
 

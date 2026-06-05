@@ -17,7 +17,8 @@ class AnthropicProvider:
         max_tokens: int,
         json_mode: bool = False,
     ) -> LLMResponse:
-        import anthropic  # noqa: PLC0415 — only provider import allowed here
+        import anthropic  # noqa: PLC0415, F401 — only provider import allowed here; unused until §22.1 is implemented
+
         raise NotImplementedError(
             "AnthropicProvider stub: complete generate() to activate — see §22.1. "
             "The anthropic SDK is importable but the method body is intentionally unimplemented in V1."

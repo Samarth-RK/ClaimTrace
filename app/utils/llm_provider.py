@@ -16,10 +16,12 @@ def get_llm_provider() -> LLMProvider:
 
     if provider_name == "gemini":
         from app.utils.providers.gemini_provider import GeminiProvider  # noqa: PLC0415
+
         return GeminiProvider()
 
     if provider_name == "anthropic":
         from app.utils.providers.anthropic_provider import AnthropicProvider  # noqa: PLC0415
+
         return AnthropicProvider()
 
     raise ValueError(
