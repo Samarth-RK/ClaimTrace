@@ -1,0 +1,520 @@
+# ClaimTrace — Claude Code Instructions
+
+## What this project is
+ClaimTrace is a Chrome MV3 extension + FastAPI backend that verifies factual claims in real time.
+A user highlights text → backend decomposes it into ≤6 falsifiable claims → retrieves evidence
+via Serper/Brave → ranks sources → detects gaps and conflicts → synthesises a verdict
+(VERIFIED / FALSE / DISPUTED / MISLEADING_CONTEXT / UNVERIFIABLE) → renders a sidebar.
+
+**Authoritative spec:** `docs/ClaimTrace_Final_Engineering_Specification_v3.0.md`
+Read the relevant section before implementing anything. Spec wins over this file.
+
+---
+
+## Stack
+- **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2, httpx (async)
+- **LLM (default):** Google Gemini 2.0 Flash, `google-generativeai` SDK — **free tier**
+- **LLM (future):** Anthropic Claude Sonnet 4 (stub in V1; upgrade via §22.1 of spec)
+- **LLM abstraction:** `LLMProvider` protocol + `get_llm_provider()` factory — all agents use ONLY this
+- **Search:** Serper API (primary, free signup credits), Brave Search (optional free-tier fallback)
+- **Cost:** $0 — entire V1 stack runs on free tiers (Gemini, Serper/Brave, Render); see spec §15.0
+- **Frontend:** React 18, TypeScript, Vite (MV3-compatible)
+- **Extension:** Chrome MV3, content.js + background.js (vanilla JS)
+- **Hosting:** Render free tier
+- **Test:** pytest + pytest-asyncio, vitest, Puppeteer (E2E only)
+- **Lint/type:** ruff, mypy (strict), eslint, tsc, import-linter
+
+---
+
+## Commands
+
+### Python backend
+```bash
+uv pip install -r requirements.txt   # or: pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+pytest tests/unit -v
+pytest tests/integration -v
+pytest tests/unit tests/integration --cov=app --cov-report=term-missing --cov-fail-under=85
+ruff check app/ tests/
+ruff format --check app/ tests/
+mypy app/ --strict
+import-linter --config .importlinter   # enforce no vendor SDK outside providers/
+```
+
+### Chrome extension
+```bash
+cd extension && npm install
+npm run dev       # watch
+npm run build     # production
+npx tsc --noEmit
+npx eslint src/ --ext .ts,.tsx
+```
+
+### Health checks
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8000/ready
+```
+
+---
+
+## Project folder structure
+```
+claimtrace/
+├─ app/
+│  ├─ main.py
+│  ├─ models.py            # ALL Pydantic models + LLM abstraction models — written first
+│  ├─ orchestrator.py      # asyncio.gather pipeline; injects LLMProvider into agents
+│  ├─ config.py            # env loading + startup validation
+│  ├─ cache.py
+│  ├─ ratelimit.py
+│  ├─ logging_setup.py
+│  ├─ metrics.py
+│  ├─ agents/              # NO vendor SDK imports allowed here
+│  │  ├─ claim_extraction.py
+│  │  ├─ evidence_retrieval.py
+│  │  ├─ evidence_ranking.py
+│  │  ├─ context_analysis.py
+│  │  ├─ intra_claim_conflict.py
+│  │  ├─ cross_reference.py
+│  │  └─ verdict_synthesizer.py
+│  ├─ utils/
+│  │  ├─ llm.py            # call_llm_with_retry() — provider-agnostic, retry, parse
+│  │  ├─ llm_provider.py   # get_llm_provider() factory
+│  │  ├─ providers/        # ONLY place vendor SDKs are imported
+│  │  │  ├─ gemini_provider.py    # GeminiProvider (default)
+│  │  │  └─ anthropic_provider.py # AnthropicProvider (stub)
+│  │  ├─ serper.py
+│  │  ├─ brave.py
+│  │  ├─ domain_tiers.py
+│  │  ├─ recency.py
+│  │  └─ text.py
+│  └─ prompts/             # returns list[LLMMessage] — NO vendor formatting
+├─ extension/
+├─ tests/
+│  ├─ unit/
+│  │  └─ test_llm_provider.py   # UT-LLM-01..12
+│  └─ fixtures/
+├─ .importlinter           # import boundary enforcement
+├─ render.yaml             # Render free tier config
+├─ requirements.txt
+├─ .env.example
+└─ CLAUDE.md
+```
+
+---
+
+## Current build phase
+**PHASE: 0 — Contracts + Provider Layer — COMPLETE**
+
+---
+
+## THE MOST IMPORTANT RULE — Provider abstraction
+
+**All agents, orchestrators, prompts, and routes call ONLY the abstraction layer.**
+The abstraction layer is `app/utils/llm.py` + `app/utils/llm_provider.py`.
+Vendor SDKs (`google.generativeai`, `anthropic`, etc.) may ONLY be imported inside
+`app/utils/providers/gemini_provider.py` and `app/utils/providers/anthropic_provider.py`.
+
+The import-linter enforces this. Any import violation fails CI.
+
+**Correct pattern (in every agent):**
+```python
+from app.models import LLMProvider
+from app.utils.llm import call_llm_with_retry
+
+class ClaimExtractionAgent:
+    def __init__(self, provider: LLMProvider):
+        self.provider = provider          # injected by orchestrator
+
+    async def run(self, text: str):
+        messages = build_extraction_messages(text)
+        response = await call_llm_with_retry(
+            provider=self.provider,
+            messages=messages,
+            temperature=0.2,
+            json_mode=True,
+        )
+        # parse response.content ...
+```
+
+**Wrong (NEVER do this in agents):**
+```python
+import google.generativeai as genai          # FORBIDDEN in agents
+from anthropic import AsyncAnthropic         # FORBIDDEN in agents
+client = genai.GenerativeModel(...)          # FORBIDDEN in agents
+```
+
+**How to switch providers:**
+```bash
+# In .env or Render dashboard — no code changes needed
+LLM_PROVIDER=gemini       # default, free
+LLM_PROVIDER=anthropic    # after implementing stub (spec §22.1)
+```
+
+---
+
+## Non-negotiable rules
+
+### Rule 1 — Spec first
+Read the relevant spec section before writing any code.
+Agents: §8. Models: §7. Verdict logic: §9. Tests: §16.
+
+### Rule 2 — models.py is always written first
+Every inter-agent data exchange uses a Pydantic v2 model from `models.py`.
+If an agent needs a new field, update `models.py` first.
+`models.py` includes `LLMMessage`, `LLMResponse`, `LLMProvider` Protocol (§7.10).
+
+### Rule 3 — Spec reference in every function
+```python
+# §8.3 FR-17 — domain credibility is deterministic, LLM cannot override
+def get_credibility_score(domain: str) -> tuple[float, bool]: ...
+```
+
+### Rule 4 — Deterministic before LLM
+Domain credibility, recency penalty, composite score, confidence, verdict rules =
+pure functions, zero LLM calls. No exceptions.
+
+### Rule 5 — LLM calls always mocked in unit/integration tests
+Use fixture JSON files from `tests/fixtures/`. Never call real APIs in unit tests.
+
+### Rule 6 — Every agent handles every failure case
+Timeout → conservative default. LLM parse fail → retry once at temp 0 → UNVERIFIABLE.
+Never let an exception propagate from agent to orchestrator uncaught.
+
+### Rule 7 — No agent in orchestrator until unit tests pass
+Do not add to `asyncio.gather` until all UT-XXX tests for that agent pass.
+
+### Rule 8 — No undocumented behaviour
+Every piece of logic traces to an FR, NFR, §8, or §9 reference.
+
+### Rule 9 — Security always
+- Never log `highlighted_text` — log sha256 + length only
+- Never log raw IPs — log salted hash
+- Never put API keys in source
+
+### Rule 10 — Agent output contract
+Return exactly the type specified in §7 and §8. No agent writes to `pipeline_state` directly.
+
+### Rule 11 — No direct vendor imports outside providers/
+`import google.generativeai` → only in `app/utils/providers/gemini_provider.py`.
+`import anthropic` → only in `app/utils/providers/anthropic_provider.py`.
+CI will reject violations via import-linter.
+
+### Rule 12 — Provider-agnostic prompts
+`app/prompts/*.py` returns `list[LLMMessage]` using only `LLMRole.SYSTEM` and `LLMRole.USER`.
+No XML tags, no Anthropic/Gemini-specific formatting.
+
+---
+
+## Pipeline architecture
+```
+POST /api/verify
+    │
+    ▼
+orchestrator.py calls get_llm_provider() → injects provider into all agents
+    │
+    ▼
+ClaimExtractionAgent(provider)         → list[Claim]
+    │
+    ▼ asyncio.gather (all claims parallel)
+EvidenceRetrievalAgent                 → list[RawSource]  (no LLM)
+    ↓
+EvidenceRankingAgent(provider)         → list[RankedSource] top-5 with roles
+    ↓
+ContextAnalysisAgent(provider) ─┐
+IntraConflictAgent(provider)   ─┘   concurrent per claim
+    │
+    ▼ after all claims
+CrossReferenceAgent(provider)          → list[ConflictPair]  (concurrent with judges)
+VerdictSynthesizer(provider):
+  Step 1: deterministic metrics        (no LLM)
+  Step 2: Primary Judge via provider   (LLM)
+  Step 3: Conflict Arbiter (conditional, via provider)
+    │
+    ▼
+VerificationResult → sidebar
+```
+
+Six agents. Fixed. Do not add, remove, or merge agents.
+
+---
+
+## Verdict rules (deterministic)
+```
+VERIFIED:            support_score ≥ 0.6  AND  contradiction_score < 0.2
+                     AND  intra_conflict_severity < 0.5  AND  context_risk = 0.0
+                     AND  avg_credibility ≥ 6.0
+FALSE:               contradiction_score ≥ 0.6  AND  support_score < 0.2
+                     AND  avg_credibility ≥ 5.0
+DISPUTED:            intra_conflict_severity ≥ 0.5  OR  any ConflictPair.severity ≥ 0.6
+MISLEADING_CONTEXT:  context_risk = 1.0  AND  NOT (contradiction_score ≥ 0.6)
+UNVERIFIABLE:        source_count < 2  OR  avg_credibility < 4.0  OR  failure
+Priority:  DISPUTED > MISLEADING_CONTEXT > FALSE > VERIFIED > UNVERIFIABLE
+```
+
+---
+
+## Key metric definitions (deterministic, no LLM)
+```python
+n = len(top5_sources)
+support_score       = support_count / 5       # ALWAYS divide by 5
+contradiction_score = contradict_count / 5    # ALWAYS divide by 5
+context_risk        = 1.0 if context_gap else 0.0
+avg_credibility     = mean(s.composite_score for s in top5) if n else 0.0
+agreement_factor    = (1.0 if contradict_count == 0
+                       else 0.3 if contradiction_score > 0.5
+                       else 0.6)
+confidence          = round((avg_credibility / 10.0) * agreement_factor, 2)
+# avg_credibility = mean of composite_score (not credibility_score)
+```
+
+---
+
+## Composite score formula
+```python
+# Default (economic, political, scientific, medical, other)
+composite = cred*0.50 + rel*0.30 + rec*0.20
+# HISTORICAL only
+composite = cred*0.65 + rel*0.35  # rec weight = 0.00
+```
+
+---
+
+## LLM call conventions
+```python
+# Always go through call_llm_with_retry
+from app.utils.llm import call_llm_with_retry
+from app.models import LLMMessage, LLMRole
+
+messages = [
+    LLMMessage(role=LLMRole.SYSTEM, content="...system prompt..."),
+    LLMMessage(role=LLMRole.USER,   content="...user prompt..."),
+]
+response = await call_llm_with_retry(
+    provider=self.provider,
+    messages=messages,
+    temperature=0.2,        # extraction / relevance / context / conflict: 0.2
+    max_tokens=1024,        # verdict: 0.0
+    json_mode=True,         # any time you want JSON output
+)
+# response.content is already markdown-fence-stripped
+# response.provider tells you which backend was used
+```
+
+**Temperature guide:**
+- Extraction, relevance, context, conflict agents: 0.2 (first attempt)
+- Verdict judge, arbiter: 0.0
+- Any retry: ALWAYS 0.0
+
+**Gemini rate limiting:** The GeminiProvider token bucket (14 RPM) queues excess calls.
+Do not add per-agent sleeps or workarounds — the provider handles it automatically.
+
+---
+
+## RankedSource.summary — how to populate
+Required field, no default. In EvidenceRankingAgent, after building each RankedSource:
+```python
+ranked_source.summary = raw_source.snippet[:500]
+```
+Do this in the deterministic post-processing step before top-5 selection.
+
+---
+
+## Environment variables (.env for local dev — never commit)
+```
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=AIza...
+SERPER_API_KEY=...
+BRAVE_API_KEY=         # optional — leave blank, Brave fallback disabled
+ALLOWED_EXTENSION_ORIGIN=chrome-extension://YOUR_EXTENSION_ID
+RATE_LIMIT_PER_HOUR=20
+CACHE_MAX_ENTRIES=512
+CACHE_TTL_SECONDS=14400
+LOG_LEVEL=INFO
+```
+
+---
+
+## Deployment: Render free tier
+- Config: `render.yaml` in repo root
+- Auto-deploy: on push to main branch
+- Health check: `/health`
+- Readiness check: `/ready`
+- Cold starts: ~25–30 s after 15 min inactivity
+- Mitigation: UptimeRobot free tier pings `/health` every 5 min
+- **No Railway. No Dockerfile required for Render (but keep Dockerfile for local parity).**
+
+Set env vars in Render dashboard (Settings → Environment):
+`GEMINI_API_KEY`, `SERPER_API_KEY`, `ALLOWED_EXTENSION_ORIGIN`, `LLM_PROVIDER=gemini`
+
+---
+
+## Testing conventions
+
+### Fixture files (tests/fixtures/)
+```
+llm_extraction_3claims.json          # mock LLMResponse.content for extraction
+llm_extraction_empty.json
+llm_extraction_malformed.json
+llm_relevance_scores.json
+llm_context_gap_found.json
+llm_context_gap_none.json
+llm_intra_conflict_found.json
+llm_intra_conflict_none.json
+llm_cross_ref_found.json
+llm_verdict_verified.json
+llm_gemini_rate_limit_429.json       # Gemini 429 response for retry tests
+serper_25_results.json
+serper_429.json
+brave_25_results.json
+```
+
+### Mocking pattern
+Mock at `app.utils.providers.gemini_provider.GeminiProvider.generate`, not at the
+agent level. This tests the full retry/parse pipeline in `llm.py`.
+
+```python
+@pytest.mark.asyncio
+async def test_extraction_3_claims(load_fixture, sample_provider):
+    fixture = load_fixture("llm_extraction_3claims.json")
+    mock_response = LLMResponse(**fixture)
+    with patch.object(sample_provider, "generate",
+                      new_callable=AsyncMock, return_value=mock_response):
+        agent = ClaimExtractionAgent(provider=sample_provider)
+        result = await agent.run("Some text with 3 claims...")
+    assert len(result) == 3
+```
+
+`conftest.py` must provide:
+- `load_fixture(filename)` — loads from tests/fixtures/
+- `sample_provider()` — returns a `GeminiProvider` instance configured for mocking
+- `sample_claim()`, `sample_raw_sources(n)`, `sample_ranked_sources(n)`
+
+---
+
+## Commit conventions
+```
+feat(phase-N): <what>     # new phase work
+test(phase-N): <tests>    # tests
+fix: <what>               # bug fix
+spec: <what>              # spec update (before feat)
+chore: <tooling>
+provider: <what>          # provider implementation or abstraction change
+```
+Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
+
+---
+
+## Phase gate checklist
+1. `pytest tests/unit -v` — all phase unit tests green
+2. `mypy app/ --strict` — zero errors
+3. `ruff check app/` — zero errors
+4. `import-linter --config .importlinter` — zero violations
+5. Update "Current build phase" in this file
+6. Commit with gate confirmation in message
+
+---
+
+## Do NOT do these things
+- Do not import `google.generativeai` outside `providers/gemini_provider.py`
+- Do not import `anthropic` outside `providers/anthropic_provider.py`
+- Do not call `GeminiProvider.generate()` directly from agents — use `call_llm_with_retry`
+- Do not add per-agent rate-limit sleeps — the provider handles it
+- Do not call `genai.configure()` outside `GeminiProvider.__init__`
+- Do not hardcode the model string outside the provider class
+- Do not add `host_permissions` to manifest.json
+- Do not write to `pipeline_state` from inside an agent
+- Do not add a 7th agent
+- Do not use `json.loads` on raw LLM output — `call_llm_with_retry` strips fences first
+- Do not import from `agents/` in `models.py`
+- Do not mock at the agent level in unit tests — mock `provider.generate`
+- Do not skip the `verbatim_span` str.find() check
+- Do not store `highlighted_text` in any log line
+- Do not use Railway — deployment is Render
+- Do not add Gemini-specific XML tags to prompt files
+
+---
+---
+
+# ClaimTrace — Session State
+
+> Auto-maintained progress snapshot. Read this first every session, then update it as phases advance.
+
+## Spec Reference
+- SRS version in force: v3.0 (`docs/ClaimTrace_Final_Engineering_Specification_v3.0.md`)
+- Stack: Gemini 2.0 Flash (default LLM, swappable via `LLM_PROVIDER`) · FastAPI Python 3.12 · React 18 + Vite · Chrome MV3 · Serper + Brave · Render
+
+## Phase Completion Status
+
+| Phase | Name | Status | Gate Tests Passed | Branch | Notes |
+|-------|------|--------|-------------------|--------|-------|
+| 0 | Contracts | ✅ COMPLETE | UT-MDL-01…06 + domain_tiers + recency (19/19 pass) | phase0 | models.py, main.py, /health 200, providers, domain_tiers, recency, import-linter PASS |
+| 1 | Claim Extraction | ⬜ NOT STARTED | UT-CEA-01…10, AC-3, AC-6, AC-19 | phase1 | |
+| 2 | Evidence Retrieval | ⬜ NOT STARTED | UT-ERA-01…07, AC-8 | phase2 | |
+| 3 | Evidence Ranking | ⬜ NOT STARTED | UT-RNK-01…12, AC-4, AC-5, AC-20, AC-21 | phase3 | |
+| 4 | Context + Parallel Orchestrator | ⬜ NOT STARTED | UT-CAA-01…06, AC-7 | phase4 | |
+| 4.5 | Intra-Claim Conflict | ⬜ NOT STARTED | UT-ICA-01…06 | phase4-5 | |
+| 5 | Cross-Reference | ⬜ NOT STARTED | UT-CRA-01…05 | phase5 | |
+| 6 | Verdict Synthesis + Full API | ⬜ NOT STARTED | AC-1, AC-2, AC-9, AC-10 | phase6 | |
+| 7 | Chrome Extension Core | ⬜ NOT STARTED | AC-13, AC-14, E2E-EXT-01 | phase7 | |
+| 8 | Sidebar UI | ⬜ NOT STARTED | AC-15…19, AC-23 | phase8 | |
+| 9 | Hardening & Ship | ⬜ NOT STARTED | All ACs, §16.10 | phase9 | |
+
+Status values:
+- ✅ COMPLETE — gate tests all pass, branch pushed
+- 🔄 IN PROGRESS — files exist, tests partially passing or branch not yet pushed
+- ⬜ NOT STARTED — no relevant files or branch
+
+## Current Working Phase
+**Active phase:** Phase 1 — Claim Extraction
+**Next action:** Implement `app/agents/claim_extraction.py` with regex pre-filter, langdetect gate, LLM extraction call, and verbatim_span validation per §8.1. Add prompt in `app/prompts/claim_extraction.py` returning `list[LLMMessage]`.
+**Blocking issue (if any):** None
+
+## Key File Locations
+| Purpose | Path |
+|---------|------|
+| Pydantic models (source of truth) | app/models.py |
+| Pipeline orchestrator | app/orchestrator.py |
+| LLM provider abstraction | app/utils/llm_provider.py + app/utils/providers/ |
+| Domain tier lookup | app/utils/domain_tiers.py |
+| Recency penalties | app/utils/recency.py |
+| Search utilities | app/utils/serper.py + app/utils/brave.py |
+| Agents directory | app/agents/ |
+| Unit tests | tests/unit/ |
+| Integration tests | tests/integration/ |
+| Golden dataset | tests/golden_set/claims.json |
+| Extension entry | extension/content.js + extension/manifest.json |
+| Sidebar React app | extension/sidebar/ |
+| Render config | render.yaml |
+| Env template | .env.example |
+
+## Environment Variables Required
+Copy `.env.example` to `.env` and populate before running locally:
+- LLM_PROVIDER=gemini (or anthropic)
+- GEMINI_API_KEY=<your key>
+- SERPER_API_KEY=<your key>
+- BRAVE_API_KEY=<optional>
+- ALLOWED_EXTENSION_ORIGIN=chrome-extension://<id>
+
+## Git Branch Convention
+One branch per phase, pushed after gate tests pass:
+- phase0, phase1, phase2, phase3, phase4, phase4-5, phase5, phase6, phase7, phase8, phase9
+- Feature branches: spec/<feature-name> (spec update commit must precede implementation commits — Dev Rule 2)
+- Main branch is production-ready only after Phase 9 gate passes
+
+## Session Startup Checklist
+Run these at the start of every new session before touching any code:
+1. `cat CLAUDE.md`  (read this file)
+2. `git status && git log --oneline -5`
+3. `python -m pytest tests/unit/ -q 2>&1 | tail -20`  (see what currently passes)
+4. `python -c "from app.models import *" 2>&1`  (verify models importable)
+
+## Important Spec Decisions (do not re-litigate without a spec update)
+- LLM calls are ONLY inside `app/utils/providers/` — agents import ONLY from `app.models` and `app.utils.llm` (import-linter enforces this)
+- Deterministic rule always overrides LLM verdict (§9.3)
+- Confidence score is always deterministic — LLM confidence field is advisory only (§9.4)
+- verbatim_span is validated by exact `str.find()` — claims failing this are SILENTLY DROPPED (FR-12)
+- CrossReferenceAgent runs ONLY when claims_processed ≥ 2 (FR-23)
+- DISPUTED has highest priority in the verdict rule priority order (§9.3)
+- Render Free Tier is the deployment target — cold-start mitigation via keep-alive ping (§13.5)

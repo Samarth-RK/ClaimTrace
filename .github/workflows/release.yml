@@ -1,0 +1,11 @@
+# §19.2 — Release pipeline. Implemented in Phase 9.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Release pipeline — implemented in Phase 9"

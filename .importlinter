@@ -1,0 +1,34 @@
+[importlinter]
+root_package = app
+include_external_packages = True
+
+[importlinter:contract:no-vendor-in-agents]
+name = Vendor LLM SDKs only in providers
+type = forbidden
+source_modules =
+    app.agents
+    app.utils.llm
+    app.orchestrator
+    app.main
+    app.prompts
+forbidden_modules =
+    google
+    anthropic
+
+[importlinter:contract:no-vendor-in-utils]
+name = Vendor LLM SDKs only in providers (utils)
+type = forbidden
+source_modules =
+    app.utils.serper
+    app.utils.brave
+    app.utils.domain_tiers
+    app.utils.recency
+    app.utils.text
+    app.cache
+    app.ratelimit
+    app.logging_setup
+    app.metrics
+    app.config
+forbidden_modules =
+    google
+    anthropic

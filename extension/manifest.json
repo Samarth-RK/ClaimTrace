@@ -1,0 +1,7 @@
+{
+  "_comment": "Phase 7 placeholder — full MV3 manifest implemented in Phase 7 (§12)",
+  "manifest_version": 3,
+  "name": "ClaimTrace",
+  "version": "0.1.0",
+  "description": "Real-time factual claim verification"
+}
