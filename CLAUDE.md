@@ -48,6 +48,12 @@ Permanent verification and handoff document for Phase 4.5 (Intra-Claim Conflict 
 **Phase 4.5 manual test guide:** `docs/Phase4.5/phase4.5_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 4.5 check locally, including UT-ICA tests, IT-05/IT-06, interactive conflict/low-cred/hallucination/timeout snippets, and an orchestrator concurrency proof.
 
+**Phase 5 audit artifact:** `docs/Phase5/PHASE5.md`
+Permanent verification and handoff document for Phase 5 (Cross-Reference). Contains: scope, 5-step pipeline, dedup + hallucination guard, deterministic severity formula, orchestrator wiring (claims ≥ 2 gate), test coverage map (UT-CRA-01…05, IT-12), CI results, known limitations, and regression checks.
+
+**Phase 5 manual test guide:** `docs/Phase5/phase5_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 5 check locally, including UT-CRA tests, IT-12, interactive cross-conflict/no-conflict/dedup/severity/timeout snippets, and an orchestrator single-claim guard proof.
+
 ---
 
 ## Stack
@@ -148,7 +154,7 @@ claimtrace/
 ---
 
 ## Current build phase
-**PHASE: 4.5 — Intra-Claim Conflict — COMPLETE**
+**PHASE: 5 — Cross-Reference — COMPLETE**
 
 ---
 
@@ -502,7 +508,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | 3 | Evidence Ranking | ✅ COMPLETE | UT-RNK-01…12, AC-4, AC-5, AC-20, AC-21 | phase3 | rank_evidence() with deterministic credibility + recency scoring, LLM relevance + role, URL hallucination guard, top-5 selection |
 | 4 | Context Analysis + Parallel Orchestrator | ✅ COMPLETE | UT-CAA-01…06, AC-7, IT-01, IT-02, IT-09 | phase4 | analyse_context() with 500-char truncation + prefix validation; orchestrator.py with asyncio.gather per-claim, hard 8s timeout, failure isolation |
 | 4.5 | Intra-Claim Conflict | ✅ COMPLETE | UT-ICA-01…07, IT-05, IT-06 | phase4-5 | detect_intra_conflict() with cred > 6.0 threshold, URL hallucination guard, conservative timeout default; added to orchestrator asyncio.gather batch alongside context_analysis |
-| 5 | Cross-Reference | ⬜ NOT STARTED | UT-CRA-01…05 | phase5 | |
+| 5 | Cross-Reference | ✅ COMPLETE | UT-CRA-01…05, IT-12 | phase5 | cross_reference() with dedup guard (url_a==url_b rejected), deterministic severity = severity_llm × (mean_cred/10), 2.5s timeout, empty on failure; wired after per-claim gather in orchestrator (claims ≥ 2 gate); cross_conflicts added to pipeline_state |
 | 6 | Verdict Synthesis + Full API | ⬜ NOT STARTED | AC-1, AC-2, AC-9, AC-10 | phase6 | |
 | 7 | Chrome Extension Core | ⬜ NOT STARTED | AC-13, AC-14, E2E-EXT-01 | phase7 | |
 | 8 | Sidebar UI | ⬜ NOT STARTED | AC-15…19, AC-23 | phase8 | |
@@ -514,8 +520,8 @@ Status values:
 - ⬜ NOT STARTED — no relevant files or branch
 
 ## Current Working Phase
-**Active phase:** Phase 5 — Cross-Reference
-**Next action:** Implement `app/agents/cross_reference.py` with inter-claim conflict detection and credibility-weighted severity; add to orchestrator after the per-claim gather block per §8.6
+**Active phase:** Phase 6 — Verdict Synthesis + Full API
+**Next action:** Implement `app/agents/verdict_synthesizer.py` (deterministic EvidenceMetrics → Primary LLM Judge → conditional Conflict Arbiter) and wire `POST /api/verify` route in `app/main.py` to return `VerificationResult`; spec §8.7, §9
 **Blocking issue (if any):** None
 
 ## Key File Locations
@@ -570,4 +576,4 @@ Run these at the start of every new session before touching any code:
 - `support_score` / `contradiction_score` divide by the ACTUAL top-n count (`/ n if n else 0.0`), per spec §8.7 Step 1 — NOT by a fixed 5. They coincide only when n == 5. (Reconciled in the Phase 3 audit; see `docs/Phase3/PHASE3.md` §13.)
 - EvidenceRankingAgent CLAMPS out-of-range LLM `relevance_score` into [0,10] (and defaults bad roles to NEUTRAL, omitted sources to relevance 0); it does NOT raise/retry at the relevance layer — the single retry seam is `call_llm_with_retry` (§8.3, NFR-8a)
 - Agents are module-level `async def` functions (not classes with `.run()`); each takes `provider: LLMProvider`. The orchestrator injects the provider and assembles state — agents never touch `pipeline_state` (§7.9, Rule 10)
-- **Orchestrator intermediate shape (Phase 4):** `run_pipeline()` returns a `pipeline_state` dict whose per-claim data lives under `claim_results: list[dict]` (each `{claim, ranked_sources, context_gap, error}`), NOT the flat `dict[claim_id, …]` layout drawn in §7.9. This is the Phase-4 prompt's prescribed staging shape; tests gate on it. Phase 5 derives CrossReference's `dict[claim_id, list[RankedSource]]` input from `claim_results`; Phase 6 converts `claim_results` → `VerificationResult`. Reconcile to §7.9 keys only if a future phase needs them — do not silently change the existing keys.
+- **Orchestrator intermediate shape (Phase 5):** `run_pipeline()` returns a `pipeline_state` dict whose per-claim data lives under `claim_results: list[dict]` (each `{claim, ranked_sources, context_gap, intra_conflict_result, error}`), plus `cross_conflicts: list[ConflictPair]` at the top level. NOT the flat `dict[claim_id, …]` layout drawn in §7.9. The `cross_reference()` call is guarded by `len(claims) >= 2` (FR-23). Phase 6 converts `claim_results` + `cross_conflicts` → `VerificationResult`. Reconcile to §7.9 keys only if a future phase needs them — do not silently change the existing keys.

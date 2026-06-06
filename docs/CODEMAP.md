@@ -5,7 +5,7 @@
 > Status legend: ✅ implemented · 🧩 partial (grows in later phases) · 🟡 stub · ⬜ placeholder/empty.
 > Keep this in sync when you add, remove, or substantially change a file.
 
-_Last updated: Phase 4.5 complete (Intra-Claim Conflict Detection)._
+_Last updated: Phase 5 complete (Cross-Reference)._
 
 ---
 
@@ -15,7 +15,7 @@ _Last updated: Phase 4.5 complete (Intra-Claim Conflict Detection)._
 |---|---|---|---|
 | `main.py` | §6, §12 | 🧩 | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` is a **501 stub** until Phase 6. CORS pinned to extension origin, request-ID + rate-limit middleware, lifespan startup validation. |
 | `models.py` | §7 | ✅ | **Single source of truth** for all Pydantic v2 contracts + LLM abstraction (`Claim`, `RawSource`, `RankedSource`, `IntraConflictResult`, `ConflictPair`, `EvidenceMetrics`, `ClaimVerdict`, `VerificationResult`, `LLMMessage/Response/Provider`, all enums). Written first; agents import types from here only. |
-| `orchestrator.py` | §5.1, §12, §13 | 🧩 | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context‖intra-conflict), hard 8s/claim timeout, failure isolation. Returns `pipeline_state` dict (`claim_results: list[dict]` each with `context_gap` + `intra_conflict_result`). Phase 5 adds cross-ref; Phase 6 adds verdict + returns `VerificationResult`. |
+| `orchestrator.py` | §5.1, §12, §13 | 🧩 | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context‖intra-conflict), hard 8s/claim timeout, failure isolation → cross_reference (when claims ≥ 2). Returns `pipeline_state` dict (`claim_results: list[dict]`, `cross_conflicts: list[ConflictPair]`). Phase 6 adds verdict + returns `VerificationResult`. |
 | `config.py` | §15.3 | ✅ | `startup_validation()` (required-env check, raises on missing) + `get_config()` (env→dict for orchestrator). |
 | `cache.py` | §13.4 | ✅ | In-process LRU + TTL cache, key = `SHA-256(normalised_text + "\|" + host)`. Not yet wired into the route (Phase 6). |
 | `ratelimit.py` | NFR-10/11 | ✅ | Token-bucket `RateLimitMiddleware`; IPs stored as salted SHA-256 only. |
@@ -31,7 +31,7 @@ _Last updated: Phase 4.5 complete (Intra-Claim Conflict Detection)._
 | `evidence_ranking.py` | §8.3 | ✅ | `rank_evidence(claim, sources, provider)` → top-5 `list[RankedSource]`. Deterministic credibility+recency, LLM relevance+role, URL hallucination guard, composite sort. |
 | `context_analysis.py` | §8.4 | ✅ | `analyse_context(claim, ranked, provider)` → `str \| None`. 500-char truncation, LLM gap detection, `"Context missing:"` prefix guard, 300-char cap, None on any failure. |
 | `intra_claim_conflict.py` | §8.5 | ✅ | `detect_intra_conflict(claim, ranked, provider)` → `IntraConflictResult`. cred > 6.0 pre-filter (deterministic, hardcoded), LLM conflict detection, URL hallucination guard on SourcePair URLs, conservative default on any failure. |
-| `cross_reference.py` | §8.6 | ⬜ | **Phase 5** — not yet created. Runs only when `claims_processed ≥ 2`; returns `list[ConflictPair]`. |
+| `cross_reference.py` | §8.6 | ✅ | `cross_reference(claim_sources, provider)` → `list[ConflictPair]`. Runs only when claims_processed ≥ 2; guard skips LLM if < 2 claims have sources. Dedup guard rejects same-URL pairs; severity_final = severity_llm × (mean_cred/10). 2.5s timeout; empty list on any failure. |
 | `verdict_synthesizer.py` | §8.7 | ⬜ | **Phase 6** — not yet created. Deterministic metrics → Primary Judge → conditional Arbiter. |
 
 ### `app/utils/` — deterministic helpers + LLM seam
@@ -71,7 +71,8 @@ _Last updated: Phase 4.5 complete (Intra-Claim Conflict Detection)._
 | `unit/test_ranking.py` | ✅ | UT-RNK-01…12. |
 | `unit/test_context.py` | ✅ | UT-CAA-01…06 (Phase 4). |
 | `unit/test_intra_conflict.py` | ✅ | UT-ICA-01…07 (Phase 4.5). |
-| `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5) — orchestrator wiring, timeout isolation, concurrent context‖conflict. |
+| `unit/test_cross_reference.py` | ✅ | UT-CRA-01…05 (Phase 5). |
+| `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5); IT-12 (Phase 5 — single-claim → cross_reference not called). |
 | `contract/test_placeholder.py` | ⬜ | Placeholder until contract tests land. |
 | `golden_set/claims.json` | 🧩 | Golden dataset for §16.7 validation (Phase 9). |
 | `e2e/ · performance/ · security/ · fixtures/` | ⬜ | `.gitkeep` placeholders — populated in later phases. |

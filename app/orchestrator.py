@@ -10,6 +10,7 @@ import uuid
 
 from app.models import (
     Claim,
+    ConflictPair,
     IntraConflictResult,
     LLMProvider,
 )
@@ -18,6 +19,7 @@ from app.agents.evidence_retrieval import retrieve_evidence
 from app.agents.evidence_ranking import rank_evidence
 from app.agents.context_analysis import analyse_context
 from app.agents.intra_claim_conflict import detect_intra_conflict
+from app.agents.cross_reference import cross_reference
 from app.config import get_config
 
 logger = logging.getLogger(__name__)
@@ -107,7 +109,7 @@ async def run_pipeline(
     source_url: str,
     provider: LLMProvider,
 ) -> dict:
-    """Main pipeline entry point (Phase 4.5).
+    """Main pipeline entry point (Phase 5).
 
     Returns a pipeline_state dict. In Phase 6 this will be converted to a full
     VerificationResult; for now it returns the raw state.
@@ -117,6 +119,7 @@ async def run_pipeline(
       claims: list[Claim] | "language_not_supported" | [],
       claim_results: list[dict],   # each: {claim, ranked_sources, context_gap,
                                    #         intra_conflict_result, error}
+      cross_conflicts: list[ConflictPair],
       pipeline_duration_ms: int
     """
     start = time.monotonic()
@@ -138,6 +141,7 @@ async def run_pipeline(
             "highlighted_text": highlighted_text,
             "claims": "language_not_supported",
             "claim_results": [],
+            "cross_conflicts": [],
             "pipeline_duration_ms": int((time.monotonic() - start) * 1000),
         }
 
@@ -150,6 +154,7 @@ async def run_pipeline(
             "highlighted_text": highlighted_text,
             "claims": [],
             "claim_results": [],
+            "cross_conflicts": [],
             "pipeline_duration_ms": int((time.monotonic() - start) * 1000),
         }
 
@@ -158,11 +163,20 @@ async def run_pipeline(
     claim_tasks = [_process_single_claim(claim, provider, config) for claim in claims]
     claim_results = await asyncio.gather(*claim_tasks)
 
+    # ── Step 3: Cross-reference (FR-23 — only when claims_processed >= 2) ────
+    # Passes all claim source sets; cross_reference handles empty/sparse sets
+    # internally. Does not block synthesis on failure (§8.6 conservative default).
+    cross_conflicts: list[ConflictPair] = []
+    if len(claims) >= 2:
+        claim_sources = {cr["claim"].id: cr["ranked_sources"] for cr in claim_results}
+        cross_conflicts = await cross_reference(claim_sources, provider)
+
     pipeline_duration_ms = int((time.monotonic() - start) * 1000)
     logger.info(
-        "Pipeline complete request_id=%s claims=%d duration_ms=%d",
+        "Pipeline complete request_id=%s claims=%d cross_conflicts=%d duration_ms=%d",
         request_id,
         len(claims),
+        len(cross_conflicts),
         pipeline_duration_ms,
     )
 
@@ -172,5 +186,6 @@ async def run_pipeline(
         "highlighted_text": highlighted_text,
         "claims": claims,
         "claim_results": list(claim_results),
+        "cross_conflicts": cross_conflicts,
         "pipeline_duration_ms": pipeline_duration_ms,
     }

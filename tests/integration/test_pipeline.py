@@ -1,4 +1,4 @@
-# §16.4 Integration tests — IT-01, IT-02, IT-09
+# §16.4 Integration tests — IT-01, IT-02, IT-09, IT-05, IT-06, IT-12
 # All external calls (LLM + Serper + Brave) are mocked.
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -244,3 +244,44 @@ async def test_it_06_intra_conflict_severity_flows_through(mock_provider):
     intra = result["claim_results"][0]["intra_conflict_result"]
     assert intra.intra_conflict is True
     assert intra.severity == 0.7
+
+
+# IT-12: single-claim request → CrossReferenceAgent NOT called; cross_conflicts is empty
+@pytest.mark.asyncio
+async def test_it_12_single_claim_cross_reference_not_called(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+
+    with (
+        patch(
+            "app.orchestrator.extract_claims", new_callable=AsyncMock
+        ) as mock_extract,
+        patch(
+            "app.orchestrator.retrieve_evidence", new_callable=AsyncMock
+        ) as mock_retrieve,
+        patch("app.orchestrator.rank_evidence", new_callable=AsyncMock) as mock_rank,
+        patch(
+            "app.orchestrator.analyse_context", new_callable=AsyncMock
+        ) as mock_context,
+        patch("app.orchestrator.cross_reference", new_callable=AsyncMock) as mock_xref,
+        patch(
+            "app.orchestrator.get_config",
+            return_value={"SERPER_API_KEY": "key", "BRAVE_API_KEY": None},
+        ),
+    ):
+        mock_extract.return_value = [
+            MagicMock(
+                id="claim-1",
+                text="Claim 1",
+                type=ClaimType.ECONOMIC,
+                verifiable=True,
+                verbatim_span="Claim 1",
+            )
+        ]
+        mock_retrieve.return_value = []
+        mock_rank.return_value = []
+        mock_context.return_value = None
+        result = await run_pipeline(text, "https://example.com", mock_provider)
+
+    # FR-23: CrossReferenceAgent must not be called when claims_processed < 2
+    mock_xref.assert_not_called()
+    assert result["cross_conflicts"] == []
