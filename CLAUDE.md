@@ -9,6 +9,9 @@ via Serper/Brave → ranks sources → detects gaps and conflicts → synthesise
 **Authoritative spec:** `docs/ClaimTrace_Final_Engineering_Specification_v3.0.md`
 Read the relevant section before implementing anything. Spec wins over this file.
 
+**Code map (read at session start):** `docs/CODEMAP.md`
+One-line index of every source file — what it is, its spec ref, and status (implemented / partial / stub / placeholder). Check here first to know what exists where before searching. Keep it updated when files are added or change substantially.
+
 **Phase 0 audit artifact:** `docs/Phase0/PHASE0.md`
 Permanent verification and handoff document for Phase 0. Contains: full scope, requirements map, manual verification checklist, test coverage map, architecture decisions, known limitations, and regression checks.
 
@@ -383,44 +386,44 @@ Set env vars in Render dashboard (Settings → Environment):
 
 ## Testing conventions
 
-### Fixture files (tests/fixtures/)
-```
-llm_extraction_3claims.json          # mock LLMResponse.content for extraction
-llm_extraction_empty.json
-llm_extraction_malformed.json
-llm_relevance_scores.json
-llm_context_gap_found.json
-llm_context_gap_none.json
-llm_intra_conflict_found.json
-llm_intra_conflict_none.json
-llm_cross_ref_found.json
-llm_verdict_verified.json
-llm_gemini_rate_limit_429.json       # Gemini 429 response for retry tests
-serper_25_results.json
-serper_429.json
-brave_25_results.json
-```
+> These reflect the convention actually used across Phases 1–4. Follow this exact
+> pattern in new phases so the suite stays uniform.
 
-### Mocking pattern
-Mock at `app.utils.providers.gemini_provider.GeminiProvider.generate`, not at the
-agent level. This tests the full retry/parse pipeline in `llm.py`.
+### Agents are module-level async functions, not classes
+All agents are plain `async def` functions (`extract_claims`, `retrieve_evidence`,
+`rank_evidence`, `analyse_context`, …), each taking `provider: LLMProvider` as an
+argument. There is no `Agent` class with `.run()`. Tests call the function directly.
+
+### Mocking pattern — patch `call_llm_with_retry` in the agent module
+Each agent imports `call_llm_with_retry` from `app.utils.llm`. Unit tests patch it at
+the **agent module path** and return a `MagicMock` whose `.content` carries the fake
+LLM payload (JSON string for JSON agents, plain text for context). This is the proven
+seam — it exercises the agent's own parse/guard logic while skipping the network.
 
 ```python
+# Real pattern from tests/unit/test_context.py
 @pytest.mark.asyncio
-async def test_extraction_3_claims(load_fixture, sample_provider):
-    fixture = load_fixture("llm_extraction_3claims.json")
-    mock_response = LLMResponse(**fixture)
-    with patch.object(sample_provider, "generate",
-                      new_callable=AsyncMock, return_value=mock_response):
-        agent = ClaimExtractionAgent(provider=sample_provider)
-        result = await agent.run("Some text with 3 claims...")
-    assert len(result) == 3
+async def test_caa_02_complete_context_returns_none(mock_provider):
+    sources = [make_ranked_source(i) for i in range(3)]
+    with patch("app.agents.context_analysis.call_llm_with_retry",
+               new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = MagicMock(content="null")
+        result = await analyse_context(make_claim(), sources, mock_provider)
+    assert result is None
 ```
 
-`conftest.py` must provide:
-- `load_fixture(filename)` — loads from tests/fixtures/
-- `sample_provider()` — returns a `GeminiProvider` instance configured for mocking
-- `sample_claim()`, `sample_raw_sources(n)`, `sample_ranked_sources(n)`
+To exercise the *full* retry/parse pipeline in `llm.py` (rare; only when testing
+`llm.py` itself), patch one level deeper at
+`app.utils.providers.gemini_provider.GeminiProvider.generate` instead.
+
+### Fixtures & factories
+- `conftest.py` provides `load_fixture(filename)` — loads JSON from `tests/fixtures/`.
+- Each test file defines its own local `mock_provider` fixture
+  (`AsyncMock(spec=LLMProvider)`) and small factory helpers
+  (`make_claim()`, `make_ranked_source(...)`). There are **no** shared
+  `sample_*` fixtures and **no** committed `llm_*.json` fixture files yet —
+  add JSON fixtures under `tests/fixtures/` only when a test needs a large/reused
+  payload, otherwise inline `MagicMock(content=...)`.
 
 ---
 
@@ -554,3 +557,5 @@ Run these at the start of every new session before touching any code:
 - Brave is OPTIONAL — `BRAVE_API_KEY` blank disables the fallback; Serper-only is a valid V1 config (FR-14, NFR-8)
 - `support_score` / `contradiction_score` divide by the ACTUAL top-n count (`/ n if n else 0.0`), per spec §8.7 Step 1 — NOT by a fixed 5. They coincide only when n == 5. (Reconciled in the Phase 3 audit; see `docs/Phase3/PHASE3.md` §13.)
 - EvidenceRankingAgent CLAMPS out-of-range LLM `relevance_score` into [0,10] (and defaults bad roles to NEUTRAL, omitted sources to relevance 0); it does NOT raise/retry at the relevance layer — the single retry seam is `call_llm_with_retry` (§8.3, NFR-8a)
+- Agents are module-level `async def` functions (not classes with `.run()`); each takes `provider: LLMProvider`. The orchestrator injects the provider and assembles state — agents never touch `pipeline_state` (§7.9, Rule 10)
+- **Orchestrator intermediate shape (Phase 4):** `run_pipeline()` returns a `pipeline_state` dict whose per-claim data lives under `claim_results: list[dict]` (each `{claim, ranked_sources, context_gap, error}`), NOT the flat `dict[claim_id, …]` layout drawn in §7.9. This is the Phase-4 prompt's prescribed staging shape; tests gate on it. Phase 5 derives CrossReference's `dict[claim_id, list[RankedSource]]` input from `claim_results`; Phase 6 converts `claim_results` → `VerificationResult`. Reconcile to §7.9 keys only if a future phase needs them — do not silently change the existing keys.
