@@ -1,11 +1,155 @@
-# §12 Phase 4 — Pipeline orchestrator. Implemented in Phase 4.
-# §7.9 Pipeline State shape documented here for reference.
-from app.models import LLMProvider, VerificationResult
+# §5.1, §12, §13 — Pipeline coordinator. Wired incrementally across phases.
+# Phase 4: extraction + retrieval + ranking + context (asyncio.gather per-claim)
+# Phase 4.5: adds intra_claim_conflict to the gather batch
+# Phase 5: adds cross_reference after per-claim block
+# Phase 6: adds verdict_synthesizer; returns VerificationResult
+import asyncio
+import logging
+import time
+import uuid
+
+from app.models import (
+    Claim,
+    LLMProvider,
+)
+from app.agents.claim_extraction import extract_claims
+from app.agents.evidence_retrieval import retrieve_evidence
+from app.agents.evidence_ranking import rank_evidence
+from app.agents.context_analysis import analyse_context
+from app.config import get_config
+
+logger = logging.getLogger(__name__)
+
+
+async def _process_single_claim(
+    claim: Claim,
+    provider: LLMProvider,
+    config: dict,
+) -> dict:
+    """Run the per-claim parallel pipeline for one claim.
+
+    Returns a dict with keys: claim, ranked_sources, context_gap, error.
+    On timeout or any failure: returns UNVERIFIABLE signal dict.
+    Spec ref: §13.2 soft-budget timeout ladder, NFR-3, NFR-6
+    """
+    try:
+        async with asyncio.timeout(8.0):  # hard per-claim cap (NFR-3)
+            # Phase 2: retrieval (soft 2.0s budget enforced inside agent)
+            raw_sources = await retrieve_evidence(
+                claim=claim,
+                provider=provider,
+                serper_api_key=config["SERPER_API_KEY"],
+                brave_api_key=config.get("BRAVE_API_KEY"),
+            )
+
+            # Phase 3: ranking (soft 1.5s budget enforced inside agent)
+            ranked_sources = await rank_evidence(
+                claim=claim,
+                sources=raw_sources,
+                provider=provider,
+            )
+
+            # Phase 4: context analysis (soft 1.5s budget enforced inside agent)
+            # Phase 4.5 will add intra_conflict here alongside context
+            context_gap = await analyse_context(
+                claim=claim,
+                ranked_sources=ranked_sources,
+                provider=provider,
+            )
+
+            return {
+                "claim": claim,
+                "ranked_sources": ranked_sources,
+                "context_gap": context_gap,
+                "error": None,
+            }
+
+    except asyncio.TimeoutError:
+        logger.warning("Claim %s timed out after 8s — returning UNVERIFIABLE", claim.id)
+        return {
+            "claim": claim,
+            "ranked_sources": [],
+            "context_gap": None,
+            "error": "timeout",
+        }
+    except Exception as e:
+        logger.error("Claim %s failed with unexpected error: %s", claim.id, e)
+        return {
+            "claim": claim,
+            "ranked_sources": [],
+            "context_gap": None,
+            "error": str(e),
+        }
 
 
 async def run_pipeline(
     highlighted_text: str,
     source_url: str,
     provider: LLMProvider,
-) -> VerificationResult:
-    raise NotImplementedError("Orchestrator implemented in Phase 4 — see §12")
+) -> dict:
+    """Main pipeline entry point for Phase 4.
+
+    Returns a pipeline_state dict. In Phase 6 this will be converted to a full
+    VerificationResult; for now it returns the raw state.
+
+    pipeline_state keys (Phase 4):
+      request_id, source_url, highlighted_text,
+      claims: list[Claim] | "language_not_supported" | [],
+      claim_results: list[dict],
+      pipeline_duration_ms: int
+    """
+    start = time.monotonic()
+    config = get_config()
+    request_id = str(uuid.uuid4())
+
+    logger.info("Pipeline start request_id=%s source_url=%s", request_id, source_url)
+
+    # ── Step 1: Claim extraction (sequential) ─────────────────────────────────
+    extraction_result = await extract_claims(
+        highlighted_text=highlighted_text,
+        provider=provider,
+    )
+
+    if extraction_result == "language_not_supported":
+        return {
+            "request_id": request_id,
+            "source_url": source_url,
+            "highlighted_text": highlighted_text,
+            "claims": "language_not_supported",
+            "claim_results": [],
+            "pipeline_duration_ms": int((time.monotonic() - start) * 1000),
+        }
+
+    claims: list[Claim] = extraction_result
+
+    if not claims:
+        return {
+            "request_id": request_id,
+            "source_url": source_url,
+            "highlighted_text": highlighted_text,
+            "claims": [],
+            "claim_results": [],
+            "pipeline_duration_ms": int((time.monotonic() - start) * 1000),
+        }
+
+    # ── Step 2: Per-claim parallel pipeline ───────────────────────────────────
+    # One claim's failure does not affect others (NFR-6)
+    claim_tasks = [_process_single_claim(claim, provider, config) for claim in claims]
+    claim_results = await asyncio.gather(*claim_tasks)
+
+    pipeline_duration_ms = int((time.monotonic() - start) * 1000)
+    logger.info(
+        "Pipeline complete request_id=%s claims=%d duration_ms=%d",
+        request_id,
+        len(claims),
+        pipeline_duration_ms,
+    )
+
+    return {
+        "request_id": request_id,
+        "source_url": source_url,
+        "highlighted_text": highlighted_text,
+        "claims": claims,
+        "claim_results": list(claim_results),
+        "pipeline_duration_ms": pipeline_duration_ms,
+    }

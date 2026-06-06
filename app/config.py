@@ -60,3 +60,18 @@ def startup_validation() -> dict:
         )
 
     return config
+
+
+def get_config() -> dict:
+    """Return all env vars as a dict. Called by orchestrator."""
+    import os
+
+    return {
+        "LLM_PROVIDER": os.getenv("LLM_PROVIDER", "gemini"),
+        "SERPER_API_KEY": os.getenv("SERPER_API_KEY", ""),
+        "BRAVE_API_KEY": os.getenv("BRAVE_API_KEY"),
+        "ALLOWED_EXTENSION_ORIGIN": os.getenv("ALLOWED_EXTENSION_ORIGIN", ""),
+        "RATE_LIMIT_PER_HOUR": int(os.getenv("RATE_LIMIT_PER_HOUR", "20")),
+        "CACHE_MAX_ENTRIES": int(os.getenv("CACHE_MAX_ENTRIES", "500")),
+        "CACHE_TTL_SECONDS": int(os.getenv("CACHE_TTL_SECONDS", "14400")),
+    }

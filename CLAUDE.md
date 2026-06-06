@@ -133,7 +133,7 @@ claimtrace/
 ---
 
 ## Current build phase
-**PHASE: 2 — Evidence Retrieval — COMPLETE**
+**PHASE: 4 — Context Analysis + Parallel Orchestrator — COMPLETE**
 
 ---
 
@@ -485,7 +485,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | 1 | Claim Extraction | ✅ COMPLETE | UT-CEA-01…10, AC-3, AC-6, AC-19 | phase1 | extract_claims() with regex pre-filter, langdetect gate, verbatim_span guard |
 | 2 | Evidence Retrieval | ✅ COMPLETE | UT-ERA-01…08, AC-8 | phase2 | serper.py + brave.py + retrieve_evidence(); fallback, dedup, tracking-strip, published_at parsing all implemented |
 | 3 | Evidence Ranking | ✅ COMPLETE | UT-RNK-01…12, AC-4, AC-5, AC-20, AC-21 | phase3 | rank_evidence() with deterministic credibility + recency scoring, LLM relevance + role, URL hallucination guard, top-5 selection |
-| 4 | Context + Parallel Orchestrator | ⬜ NOT STARTED | UT-CAA-01…06, AC-7 | phase4 | |
+| 4 | Context Analysis + Parallel Orchestrator | ✅ COMPLETE | UT-CAA-01…06, AC-7, IT-01, IT-02, IT-09 | phase4 | analyse_context() with 500-char truncation + prefix validation; orchestrator.py with asyncio.gather per-claim, hard 8s timeout, failure isolation |
 | 4.5 | Intra-Claim Conflict | ⬜ NOT STARTED | UT-ICA-01…06 | phase4-5 | |
 | 5 | Cross-Reference | ⬜ NOT STARTED | UT-CRA-01…05 | phase5 | |
 | 6 | Verdict Synthesis + Full API | ⬜ NOT STARTED | AC-1, AC-2, AC-9, AC-10 | phase6 | |
@@ -499,8 +499,8 @@ Status values:
 - ⬜ NOT STARTED — no relevant files or branch
 
 ## Current Working Phase
-**Active phase:** Phase 4 — Context Analysis + Parallel Orchestrator
-**Next action:** Implement `app/agents/context_analysis.py` and `app/orchestrator.py` with asyncio.gather per-claim parallelism and hard 8s timeout per §8.4 and §12.
+**Active phase:** Phase 4.5 — Intra-Claim Conflict
+**Next action:** Implement `app/agents/intra_claim_conflict.py` and add it to the asyncio.gather batch in `app/orchestrator.py` per §8.5
 **Blocking issue (if any):** None
 
 ## Key File Locations
