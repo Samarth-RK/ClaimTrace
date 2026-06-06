@@ -144,7 +144,8 @@ async def verify(request: Request, body: VerifyRequest):
             "Cache hit request_id=%s",
             getattr(request.state, "request_id", "unknown"),
         )
-        return cached
+        # §6.1 — a cache hit returns the stored result with cache_hit=true
+        return cached.model_copy(update={"cache_hit": True})
 
     provider = get_llm_provider()
     result = await run_pipeline(

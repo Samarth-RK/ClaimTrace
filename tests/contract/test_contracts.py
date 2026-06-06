@@ -218,6 +218,40 @@ async def test_ct_05_health_ready_shapes():
         assert "status" in ready.json()
 
 
+# CT-07: cache hit returns the stored result with cache_hit=true (§6.1)
+@pytest.mark.asyncio
+async def test_ct_07_cache_hit_sets_flag(ext_headers):
+    stored = _make_mock_result()  # cache_hit defaults to False
+    mock_cache = MagicMock()
+    mock_cache.get = AsyncMock(return_value=stored)
+    mock_cache.set = AsyncMock()
+    mock_cache.make_key = MagicMock(return_value="key")
+
+    with (
+        patch("app.main.run_pipeline", new_callable=AsyncMock) as mock_pipeline,
+        patch("app.main.get_cache", return_value=mock_cache),
+        patch.dict(
+            "os.environ",
+            {"ALLOWED_EXTENSION_ORIGIN": "chrome-extension://test-extension-id"},
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/verify",
+                json={
+                    "highlighted_text": "The unemployment rate fell to 3.7% in October 2023.",
+                    "source_url": "https://example.com",
+                },
+                headers=ext_headers,
+            )
+
+    assert response.status_code == 200
+    assert response.json()["cache_hit"] is True
+    mock_pipeline.assert_not_called()  # served from cache, no pipeline run
+
+
 # CT-06: OpenAPI schema is generated and contains /api/verify
 @pytest.mark.asyncio
 async def test_ct_06_openapi_schema():

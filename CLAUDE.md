@@ -54,6 +54,12 @@ Permanent verification and handoff document for Phase 5 (Cross-Reference). Conta
 **Phase 5 manual test guide:** `docs/Phase5/phase5_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 5 check locally, including UT-CRA tests, IT-12, interactive cross-conflict/no-conflict/dedup/severity/timeout snippets, and an orchestrator single-claim guard proof.
 
+**Phase 6 audit artifact:** `docs/Phase6/PHASE6.md`
+Permanent verification and handoff document for Phase 6 (Verdict Synthesis + Full API). Contains: scope, 7-step hybrid-judge pipeline, deterministic-rule trace (§9.3), hallucination-guard trace (§8.7), API-contract trace (§6.1), orchestrator wiring, test coverage map (UT-VS-01…19, IT-08, IT-11, CT-01…07), CI results, the "LLM verdict is advisory only" decision record, the §11 open-items list (422/500/403 envelope, Idempotency-Key, `/ready` checks — all deferred to Phase 9), and regression checks.
+
+**Phase 6 manual test guide:** `docs/Phase6/phase6_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 6 check locally, including UT-VS tests, IT-08/IT-11, CT-01…07, interactive verdict-rule/priority/hallucination-guard snippets, and a live `/api/verify` smoke test (cache hit, origin guard, validation, rate limit).
+
 ---
 
 ## Stack
