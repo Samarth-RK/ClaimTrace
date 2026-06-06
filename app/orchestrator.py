@@ -10,12 +10,14 @@ import uuid
 
 from app.models import (
     Claim,
+    IntraConflictResult,
     LLMProvider,
 )
 from app.agents.claim_extraction import extract_claims
 from app.agents.evidence_retrieval import retrieve_evidence
 from app.agents.evidence_ranking import rank_evidence
 from app.agents.context_analysis import analyse_context
+from app.agents.intra_claim_conflict import detect_intra_conflict
 from app.config import get_config
 
 logger = logging.getLogger(__name__)
@@ -28,10 +30,18 @@ async def _process_single_claim(
 ) -> dict:
     """Run the per-claim parallel pipeline for one claim.
 
-    Returns a dict with keys: claim, ranked_sources, context_gap, error.
-    On timeout or any failure: returns UNVERIFIABLE signal dict.
+    Returns a dict with keys: claim, ranked_sources, context_gap,
+    intra_conflict_result, error.
+    On timeout or any failure: returns UNVERIFIABLE signal dict with
+    conservative intra_conflict_result (intra_conflict=False, severity=0.0).
     Spec ref: §13.2 soft-budget timeout ladder, NFR-3, NFR-6
     """
+    _conflict_default = IntraConflictResult(
+        claim_id=claim.id,
+        intra_conflict=False,
+        severity=0.0,
+        conflict_pairs=[],
+    )
     try:
         async with asyncio.timeout(8.0):  # hard per-claim cap (NFR-3)
             # Phase 2: retrieval (soft 2.0s budget enforced inside agent)
@@ -49,18 +59,26 @@ async def _process_single_claim(
                 provider=provider,
             )
 
-            # Phase 4: context analysis (soft 1.5s budget enforced inside agent)
-            # Phase 4.5 will add intra_conflict here alongside context
-            context_gap = await analyse_context(
-                claim=claim,
-                ranked_sources=ranked_sources,
-                provider=provider,
+            # Phase 4 + 4.5: context analysis and intra-conflict run concurrently
+            # (§13.2: both have 1.5s soft budgets enforced inside their agents)
+            context_gap, intra_conflict_result = await asyncio.gather(
+                analyse_context(
+                    claim=claim,
+                    ranked_sources=ranked_sources,
+                    provider=provider,
+                ),
+                detect_intra_conflict(
+                    claim=claim,
+                    ranked_sources=ranked_sources,
+                    provider=provider,
+                ),
             )
 
             return {
                 "claim": claim,
                 "ranked_sources": ranked_sources,
                 "context_gap": context_gap,
+                "intra_conflict_result": intra_conflict_result,
                 "error": None,
             }
 
@@ -70,6 +88,7 @@ async def _process_single_claim(
             "claim": claim,
             "ranked_sources": [],
             "context_gap": None,
+            "intra_conflict_result": _conflict_default,
             "error": "timeout",
         }
     except Exception as e:
@@ -78,6 +97,7 @@ async def _process_single_claim(
             "claim": claim,
             "ranked_sources": [],
             "context_gap": None,
+            "intra_conflict_result": _conflict_default,
             "error": str(e),
         }
 
@@ -87,15 +107,16 @@ async def run_pipeline(
     source_url: str,
     provider: LLMProvider,
 ) -> dict:
-    """Main pipeline entry point for Phase 4.
+    """Main pipeline entry point (Phase 4.5).
 
     Returns a pipeline_state dict. In Phase 6 this will be converted to a full
     VerificationResult; for now it returns the raw state.
 
-    pipeline_state keys (Phase 4):
+    pipeline_state keys:
       request_id, source_url, highlighted_text,
       claims: list[Claim] | "language_not_supported" | [],
-      claim_results: list[dict],
+      claim_results: list[dict],   # each: {claim, ranked_sources, context_gap,
+                                   #         intra_conflict_result, error}
       pipeline_duration_ms: int
     """
     start = time.monotonic()

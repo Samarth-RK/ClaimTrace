@@ -1,0 +1,613 @@
+Prompt — Phase 4.5: Intra-Claim Conflict Detection
+You are implementing Phase 4.5 of ClaimTrace — the Intra-Claim Conflict Detection
+agent. This phase adds conflict detection to the existing per-claim parallel pipeline
+built in Phase 4.
+
+Before writing any code:
+1. Read CLAUDE.md to confirm Phase 4 is marked COMPLETE
+2. Run: python -m pytest tests/unit/ tests/integration/ -q to confirm all prior
+   phase tests still pass
+3. Run: git status to confirm you are on main with a clean working tree
+
+If any prior phase gate tests are failing, stop and fix them before proceeding.
+
+---
+
+## What Phase 4.5 Delivers
+
+Artifacts:
+- app/agents/intra_claim_conflict.py         — IntraClaimConflictAgent
+- tests/unit/test_intra_conflict.py          — UT-ICA-01 through UT-ICA-06
+- app/orchestrator.py                        — updated to add intra_claim_conflict
+                                               to the asyncio.gather batch alongside
+                                               context_analysis (both run concurrently)
+- tests/integration/test_pipeline.py        — updated with IT-05, IT-06
+
+Gate (must all pass before this phase is considered complete):
+- UT-ICA-01 through UT-ICA-06 all pass
+- IT-05: ranked sources passed to context_analysis AND intra_claim_conflict
+         concurrently; both resolve; results stored in claim_results
+- IT-06: intra_conflict severity=0.7 flows through to claim_results correctly
+- All previously passing tests continue to pass (no regressions)
+
+---
+
+## Implementation
+
+### app/agents/intra_claim_conflict.py
+Spec ref: §8.5 IntraClaimConflictAgent
+
+Rules:
+- First import: from app.models import ...
+- No vendor SDK imports
+- LLM provider injected as argument
+- This agent emits signals only — it does NOT decide verdicts (FR-24)
+- Credibility threshold for conflict eligibility (> 6.0) is a hardcoded constant,
+  never determined by the LLM
+- On timeout or any failure: return conservative default
+  IntraConflictResult(claim_id=claim.id, intra_conflict=False, severity=0.0,
+  conflict_pairs=[]) — this ensures a failed conflict check never suppresses a
+  verdict that would otherwise fire
+- asyncio.timeout(1.5s) soft budget per §13.2
+
+Implement:
+```python
+async def detect_intra_conflict(
+    claim: Claim,
+    ranked_sources: list[RankedSource],
+    provider: LLMProvider,
+) -> IntraConflictResult:
+```
+
+Implement in this exact order:
+
+**Step 1 — Credibility threshold pre-filter (deterministic)**
+Spec ref: §8.5 Deterministic
+
+Filter ranked_sources to only those with credibility_score > 6.0.
+These are the only sources eligible for conflict detection.
+The threshold (6.0) is a hardcoded constant — do not make it configurable.
+
+If fewer than 2 sources pass the threshold:
+  - There cannot be a conflict between sources (need at least 2)
+  - Return IntraConflictResult(claim_id=claim.id, intra_conflict=False,
+      severity=0.0, conflict_pairs=[]) immediately
+  - Do NOT call the LLM
+
+**Step 2 — Build source list for LLM**
+
+For each eligible source (credibility_score > 6.0), build:
+  {
+    "url": str(source.url),
+    "title": source.title,
+    "summary": source.summary,       ← already 500-char truncated from Phase 3
+    "credibility_score": source.credibility_score,
+    "role": source.role.value        ← SUPPORTING / CONTRADICTING / NEUTRAL
+  }
+
+**Step 3 — LLM conflict detection call**
+Spec ref: §8.5 LLM Task
+
+System prompt:
+"""
+You are a source conflict analyst. You will be given a factual claim and a list
+of evidence sources, all with credibility_score > 6.0 (credible sources only).
+
+Your task: determine whether any two sources reach conflicting conclusions about
+this specific claim.
+
+A conflict exists when:
+- Source A supports the claim AND Source B contradicts it, OR
+- Source A and Source B assert directly contradictory factual data about the
+  same subject relevant to this claim
+
+Do NOT flag:
+- Sources that simply cover different aspects of the topic
+- Sources from different time periods reporting different data
+  (unless the difference is directly contradictory for the same time period)
+- Sources where one has more detail than the other
+
+If a conflict is detected, return:
+{
+  "intra_conflict": true,
+  "severity": <float 0.0-1.0>,
+  "conflict_pairs": [
+    {
+      "source_a_url": "...",
+      "source_b_url": "...",
+      "conflict_description": "one sentence describing the specific contradiction"
+    }
+  ]
+}
+
+Severity guide:
+  0.5 = minor inconsistency between sources (different figures for same metric)
+  0.7 = meaningful contradiction (one supports, one contradicts the claim)
+  0.8+ = direct contradiction between two authoritative sources (both cred > 8.0)
+  1.0 = complete factual opposition from two maximally credible sources
+
+If no conflict is detected, return:
+{
+  "intra_conflict": false,
+  "severity": 0.0,
+  "conflict_pairs": []
+}
+
+Return JSON only — no markdown, no preamble.
+"""
+
+User prompt:
+"""
+Claim: {claim.text}
+
+Eligible sources (credibility_score > 6.0):
+{json.dumps(eligible_sources, indent=2)}
+
+Are there any conflicting conclusions between these sources about this specific claim?
+"""
+
+Call call_llm_with_retry() with parse_json=True.
+Wrap in asyncio.timeout(1.5) — soft budget per §13.2.
+
+**Step 4 — Hallucination guard: validate LLM output**
+Spec ref: §8.5 Hallucination Guard
+
+Parse the LLM JSON response and validate:
+
+a. severity must be in [0.0, 1.0]:
+   - If outside range: clamp to [0.0, 1.0] and log a warning
+
+b. Each conflict_pair must reference URLs that exist in the eligible_sources list:
+   - Build valid_urls = {item["url"] for item in eligible_sources}
+   - For each conflict_pair:
+     - If source_a_url NOT in valid_urls: reject the entire pair, log warning
+     - If source_b_url NOT in valid_urls: reject the entire pair, log warning
+   - A conflict_pair with both valid URLs is kept
+
+c. If all conflict_pairs are rejected by the URL check:
+   - Set intra_conflict=False, severity=0.0, conflict_pairs=[]
+   - Log a warning that all pairs were hallucinated
+
+d. Build the final IntraConflictResult:
+   - Resolve source_a and source_b from the RankedSource objects using URL matching
+   - Construct SourcePair objects with the actual RankedSource instances
+   - Pydantic will validate severity ∈ [0,1] and all required fields
+
+**Step 5 — Return**
+Return IntraConflictResult.
+On ANY exception (timeout, LLM failure, parse error, validation error):
+  log the error and return the conservative default:
+  IntraConflictResult(claim_id=claim.id, intra_conflict=False, severity=0.0,
+  conflict_pairs=[])
+Never raise to caller.
+
+---
+
+### Update app/orchestrator.py
+
+Spec ref: §12 Phase 4.5, §13.2 soft-budget timeout ladder
+
+Modify _process_single_claim() to run context_analysis and intra_claim_conflict
+CONCURRENTLY using asyncio.gather. They both receive the same ranked_sources and
+can run in parallel — neither depends on the other's output.
+
+Replace the current sequential context call:
+```python
+# BEFORE (Phase 4 — sequential):
+context_gap = await analyse_context(
+    claim=claim,
+    ranked_sources=ranked_sources,
+    provider=provider,
+)
+```
+
+With a concurrent gather:
+```python
+# AFTER (Phase 4.5 — concurrent):
+from app.agents.intra_claim_conflict import detect_intra_conflict
+
+context_gap, intra_conflict_result = await asyncio.gather(
+    analyse_context(
+        claim=claim,
+        ranked_sources=ranked_sources,
+        provider=provider,
+    ),
+    detect_intra_conflict(
+        claim=claim,
+        ranked_sources=ranked_sources,
+        provider=provider,
+    ),
+)
+```
+
+Also update the return dict from _process_single_claim to include intra_conflict_result:
+```python
+return {
+    "claim": claim,
+    "ranked_sources": ranked_sources,
+    "context_gap": context_gap,
+    "intra_conflict_result": intra_conflict_result,   # ← ADD THIS
+    "error": None,
+}
+```
+
+And update the timeout/error fallback return to also include intra_conflict_result:
+```python
+# In the except blocks:
+from app.models import IntraConflictResult
+return {
+    "claim": claim,
+    "ranked_sources": [],
+    "context_gap": None,
+    "intra_conflict_result": IntraConflictResult(
+        claim_id=claim.id,
+        intra_conflict=False,
+        severity=0.0,
+        conflict_pairs=[],
+    ),
+    "error": "timeout",  # or str(e)
+}
+```
+
+---
+
+### tests/unit/test_intra_conflict.py
+Spec ref: §16.3 IntraClaimConflictAgent — UT-ICA-01 through UT-ICA-06
+
+All tests mock the LLM. No real API calls.
+
+```python
+# tests/unit/test_intra_conflict.py
+import json
+import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import datetime, timezone
+
+from app.agents.intra_claim_conflict import detect_intra_conflict
+from app.models import (
+    Claim, ClaimType, RankedSource, SourceRole,
+    IntraConflictResult, LLMProvider
+)
+
+now = datetime.now(timezone.utc)
+
+@pytest.fixture
+def mock_provider():
+    return AsyncMock(spec=LLMProvider)
+
+def make_claim():
+    return Claim(
+        id="claim-1",
+        text="The unemployment rate fell to 3.7% in October 2023.",
+        type=ClaimType.ECONOMIC,
+        verifiable=True,
+        verbatim_span="unemployment rate fell to 3.7%"
+    )
+
+def make_ranked_source(url, credibility, role=SourceRole.SUPPORTING):
+    domain = url.split("/")[2]
+    return RankedSource(
+        url=url,
+        title=f"Article from {domain}",
+        snippet="Valid evidence snippet with sufficient length.",
+        domain=domain,
+        retrieved_at=now,
+        published_at=None,
+        credibility_score=credibility,
+        relevance_score=8.0,
+        recency_score=9.0,
+        recency_estimated=False,
+        composite_score=round(credibility * 0.5 + 8.0 * 0.3 + 9.0 * 0.2, 2),
+        role=role,
+        summary="Valid evidence snippet with sufficient length.",
+        domain_unknown=False,
+    )
+
+def no_conflict_response():
+    return MagicMock(text=json.dumps({
+        "intra_conflict": False,
+        "severity": 0.0,
+        "conflict_pairs": []
+    }))
+
+def conflict_response(url_a, url_b, severity=0.7):
+    return MagicMock(text=json.dumps({
+        "intra_conflict": True,
+        "severity": severity,
+        "conflict_pairs": [{
+            "source_a_url": url_a,
+            "source_b_url": url_b,
+            "conflict_description": "Source A supports the claim; Source B directly contradicts it with different figures."
+        }]
+    }))
+
+
+# UT-ICA-01: two sources with cred > 6.0 contradict → intra_conflict=True, severity ≥ 0.5
+@pytest.mark.asyncio
+async def test_ica_01_conflict_detected(mock_provider):
+    sources = [
+        make_ranked_source("https://reuters.com/article/1", credibility=7.5, role=SourceRole.SUPPORTING),
+        make_ranked_source("https://apnews.com/article/1", credibility=7.5, role=SourceRole.CONTRADICTING),
+    ]
+    with patch("app.agents.intra_claim_conflict.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = conflict_response(
+            "https://reuters.com/article/1",
+            "https://apnews.com/article/1",
+            severity=0.7
+        )
+        result = await detect_intra_conflict(make_claim(), sources, mock_provider)
+    assert result.intra_conflict is True
+    assert result.severity >= 0.5
+    assert len(result.conflict_pairs) == 1
+
+
+# UT-ICA-02: all sources agree → intra_conflict=False, severity=0.0
+@pytest.mark.asyncio
+async def test_ica_02_no_conflict(mock_provider):
+    sources = [
+        make_ranked_source("https://reuters.com/article/1", credibility=7.5, role=SourceRole.SUPPORTING),
+        make_ranked_source("https://apnews.com/article/1", credibility=7.5, role=SourceRole.SUPPORTING),
+        make_ranked_source("https://bbc.com/article/1", credibility=7.5, role=SourceRole.SUPPORTING),
+    ]
+    with patch("app.agents.intra_claim_conflict.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = no_conflict_response()
+        result = await detect_intra_conflict(make_claim(), sources, mock_provider)
+    assert result.intra_conflict is False
+    assert result.severity == 0.0
+    assert result.conflict_pairs == []
+
+
+# UT-ICA-03: conflicting sources both have cred ≤ 5.9 → intra_conflict=False; LLM NOT called
+@pytest.mark.asyncio
+async def test_ica_03_low_credibility_not_flagged(mock_provider):
+    sources = [
+        make_ranked_source("https://blog1.com/article/1", credibility=4.5, role=SourceRole.SUPPORTING),
+        make_ranked_source("https://blog2.com/article/1", credibility=5.5, role=SourceRole.CONTRADICTING),
+    ]
+    with patch("app.agents.intra_claim_conflict.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        result = await detect_intra_conflict(make_claim(), sources, mock_provider)
+    # LLM should NOT be called — fewer than 2 eligible sources (cred > 6.0)
+    mock_llm.assert_not_called()
+    assert result.intra_conflict is False
+    assert result.severity == 0.0
+
+
+# UT-ICA-04: two sources with cred > 8.0 directly contradict → severity ≥ 0.8
+@pytest.mark.asyncio
+async def test_ica_04_authoritative_conflict_high_severity(mock_provider):
+    sources = [
+        make_ranked_source("https://who.int/article/1", credibility=9.5, role=SourceRole.SUPPORTING),
+        make_ranked_source("https://cdc.gov/article/1", credibility=9.0, role=SourceRole.CONTRADICTING),
+    ]
+    with patch("app.agents.intra_claim_conflict.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = conflict_response(
+            "https://who.int/article/1",
+            "https://cdc.gov/article/1",
+            severity=0.85
+        )
+        result = await detect_intra_conflict(make_claim(), sources, mock_provider)
+    assert result.severity >= 0.8
+
+
+# UT-ICA-05: agent timeout → conservative default returned; no exception propagated
+@pytest.mark.asyncio
+async def test_ica_05_timeout_returns_conservative_default(mock_provider):
+    sources = [
+        make_ranked_source("https://reuters.com/article/1", credibility=7.5),
+        make_ranked_source("https://apnews.com/article/1", credibility=7.5),
+    ]
+    with patch("app.agents.intra_claim_conflict.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.side_effect = asyncio.TimeoutError()
+        result = await detect_intra_conflict(make_claim(), sources, mock_provider)
+    assert result.intra_conflict is False
+    assert result.severity == 0.0
+    assert result.conflict_pairs == []
+
+
+# UT-ICA-06: LLM returns SourcePair URL not in input → pair rejected from output
+@pytest.mark.asyncio
+async def test_ica_06_hallucinated_url_pair_rejected(mock_provider):
+    sources = [
+        make_ranked_source("https://reuters.com/article/1", credibility=7.5, role=SourceRole.SUPPORTING),
+        make_ranked_source("https://apnews.com/article/1", credibility=7.5, role=SourceRole.CONTRADICTING),
+    ]
+    # LLM returns a conflict pair with a URL that was NOT in the input
+    hallucinated_response = MagicMock(text=json.dumps({
+        "intra_conflict": True,
+        "severity": 0.7,
+        "conflict_pairs": [{
+            "source_a_url": "https://reuters.com/article/1",
+            "source_b_url": "https://fake-hallucinated-source.com/article/999",
+            "conflict_description": "Hallucinated source contradicts Reuters."
+        }]
+    }))
+    with patch("app.agents.intra_claim_conflict.call_llm_with_retry", new_callable=AsyncMock) as mock_llm:
+        mock_llm.return_value = hallucinated_response
+        result = await detect_intra_conflict(make_claim(), sources, mock_provider)
+    # The hallucinated pair must be rejected — output should have no conflict pairs
+    assert len(result.conflict_pairs) == 0
+```
+
+---
+
+### Update tests/integration/test_pipeline.py
+
+Add IT-05 and IT-06 to the existing integration test file.
+Do not modify or delete any existing tests.
+
+```python
+# ADD to tests/integration/test_pipeline.py
+
+# IT-05: ranked sources passed to context AND intra_conflict concurrently; both resolve
+@pytest.mark.asyncio
+async def test_it_05_context_and_conflict_run_concurrently(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+    context_call_log = []
+    conflict_call_log = []
+
+    async def mock_context(claim, ranked_sources, provider):
+        context_call_log.append(claim.id)
+        return None
+
+    async def mock_conflict(claim, ranked_sources, provider):
+        conflict_call_log.append(claim.id)
+        from app.models import IntraConflictResult
+        return IntraConflictResult(
+            claim_id=claim.id,
+            intra_conflict=False,
+            severity=0.0,
+            conflict_pairs=[]
+        )
+
+    with patch("app.orchestrator.extract_claims", new_callable=AsyncMock) as mock_extract, \
+         patch("app.orchestrator.retrieve_evidence", new_callable=AsyncMock) as mock_retrieve, \
+         patch("app.orchestrator.rank_evidence", new_callable=AsyncMock) as mock_rank, \
+         patch("app.orchestrator.analyse_context", side_effect=mock_context), \
+         patch("app.orchestrator.detect_intra_conflict", side_effect=mock_conflict), \
+         patch("app.orchestrator.get_config", return_value={"SERPER_API_KEY": "key", "BRAVE_API_KEY": None}):
+        mock_extract.return_value = [
+            MagicMock(id="claim-1", text="Claim 1", type=ClaimType.ECONOMIC, verifiable=True, verbatim_span="Claim 1")
+        ]
+        mock_retrieve.return_value = []
+        mock_rank.return_value = []
+        result = await run_pipeline(text, "https://example.com", mock_provider)
+
+    # Both agents must have been called with the same claim id
+    assert "claim-1" in context_call_log
+    assert "claim-1" in conflict_call_log
+
+    # Result must contain intra_conflict_result in claim_results
+    assert "intra_conflict_result" in result["claim_results"][0]
+
+
+# IT-06: intra_conflict severity=0.7 flows through to claim_results correctly
+@pytest.mark.asyncio
+async def test_it_06_intra_conflict_severity_flows_through(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+
+    from app.models import IntraConflictResult
+
+    async def mock_conflict_with_severity(claim, ranked_sources, provider):
+        return IntraConflictResult(
+            claim_id=claim.id,
+            intra_conflict=True,
+            severity=0.7,
+            conflict_pairs=[]
+        )
+
+    with patch("app.orchestrator.extract_claims", new_callable=AsyncMock) as mock_extract, \
+         patch("app.orchestrator.retrieve_evidence", new_callable=AsyncMock) as mock_retrieve, \
+         patch("app.orchestrator.rank_evidence", new_callable=AsyncMock) as mock_rank, \
+         patch("app.orchestrator.analyse_context", new_callable=AsyncMock) as mock_context, \
+         patch("app.orchestrator.detect_intra_conflict", side_effect=mock_conflict_with_severity), \
+         patch("app.orchestrator.get_config", return_value={"SERPER_API_KEY": "key", "BRAVE_API_KEY": None}):
+        mock_extract.return_value = [
+            MagicMock(id="claim-1", text="Claim 1", type=ClaimType.ECONOMIC, verifiable=True, verbatim_span="Claim 1")
+        ]
+        mock_retrieve.return_value = []
+        mock_rank.return_value = []
+        mock_context.return_value = None
+        result = await run_pipeline(text, "https://example.com", mock_provider)
+
+    intra = result["claim_results"][0]["intra_conflict_result"]
+    assert intra.intra_conflict is True
+    assert intra.severity == 0.7
+```
+
+---
+
+## Verify Phase 4.5 Gate
+
+```bash
+# Run all unit tests — must include new ICA tests and all prior tests passing
+python -m pytest tests/unit/ -v
+
+# Run integration tests — must include IT-05, IT-06 and no regressions on IT-01, IT-02, IT-09
+python -m pytest tests/integration/ -v
+
+# Confirm conservative default on timeout (UT-ICA-05)
+python -m pytest tests/unit/test_intra_conflict.py -v -k "ica_05"
+
+# Confirm low-credibility sources skip LLM entirely (UT-ICA-03)
+python -m pytest tests/unit/test_intra_conflict.py -v -k "ica_03"
+
+# Confirm hallucinated URL pair rejected (UT-ICA-06)
+python -m pytest tests/unit/test_intra_conflict.py -v -k "ica_06"
+
+# Confirm context and conflict now run concurrently (IT-05)
+python -m pytest tests/integration/test_pipeline.py -v -k "it_05"
+
+# Confirm severity flows through correctly (IT-06)
+python -m pytest tests/integration/test_pipeline.py -v -k "it_06"
+
+# Confirm no regressions on prior integration tests
+python -m pytest tests/integration/test_pipeline.py -v -k "it_01 or it_02 or it_09"
+
+# Confirm import-linter still passes
+lint-imports --config .importlinter
+
+# Smoke test
+python -c "
+from app.agents.intra_claim_conflict import detect_intra_conflict
+from app.orchestrator import run_pipeline
+print('✅ Phase 4.5 imports OK')
+"
+```
+
+All UT-ICA tests, IT-05, IT-06, and all prior tests must pass.
+Zero regressions permitted before proceeding to Phase 5.
+
+---
+
+## Update CLAUDE.md
+
+After all gate checks pass, update CLAUDE.md as follows:
+
+1. Update the Phase 4.5 row in the phase table:
+   | 4.5 | Intra-Claim Conflict | ✅ COMPLETE | UT-ICA-01…06, IT-05, IT-06 | phase4-5 | detect_intra_conflict() with cred > 6.0 threshold, URL hallucination guard, conservative timeout default; added to orchestrator asyncio.gather batch alongside context_analysis |
+
+2. Update "Current Working Phase":
+   Active phase: Phase 5 — Cross-Reference
+   Next action: Implement agents/cross_reference.py with inter-claim conflict
+   detection and credibility-weighted severity; add to orchestrator after the
+   per-claim gather block per §8.6
+   Blocking issue: None
+
+3. Leave all other sections unchanged.
+
+---
+
+## Commit and Push
+
+```bash
+git add -A
+git commit -m "Phase 4.5: Intra-Claim Conflict Detection
+
+Implements:
+- detect_intra_conflict(): cred > 6.0 eligibility threshold (deterministic),
+  LLM conflict detection, URL hallucination guard on SourcePair URLs,
+  conservative default on all failures (intra_conflict=False, severity=0.0)
+- orchestrator.py: context_analysis and intra_claim_conflict now run
+  concurrently via asyncio.gather; intra_conflict_result added to
+  claim_results dict
+- IT-05: concurrent execution verified; both agents receive same ranked_sources
+- IT-06: severity=0.7 flows correctly through pipeline_state
+
+Phase 4.5 gate results:
+- UT-ICA-01…06: ALL PASS
+- IT-05, IT-06: ALL PASS
+- All prior tests: NO REGRESSIONS
+- import-linter: PASS
+
+Spec ref: ClaimTrace SRS v3.0 §8.5, FR-22, FR-24, §13.2, NFR-6"
+
+git push origin main
+git checkout -b phase4-5
+git push origin phase4-5
+git checkout main
+```
+
+Print when done:
+✅ Phase 4.5 Complete — branch phase4-5 pushed
+CLAUDE.md updated — Active phase: Phase 5 — Cross-Reference
+Next: implement agents/cross_reference.py; add after per-claim gather block in orchestrator

@@ -132,3 +132,115 @@ async def test_it_09_single_claim_timeout_isolated(mock_provider):
     # Claims 0 and 2 must have succeeded (error is None)
     assert claim_results[0]["error"] is None
     assert claim_results[2]["error"] is None
+
+
+# IT-05: ranked sources passed to context AND intra_conflict concurrently; both resolve
+@pytest.mark.asyncio
+async def test_it_05_context_and_conflict_run_concurrently(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+    context_call_log = []
+    conflict_call_log = []
+
+    async def mock_context(claim, ranked_sources, provider):
+        context_call_log.append(claim.id)
+        return None
+
+    async def mock_conflict(claim, ranked_sources, provider):
+        from app.models import IntraConflictResult
+
+        conflict_call_log.append(claim.id)
+        return IntraConflictResult(
+            claim_id=claim.id,
+            intra_conflict=False,
+            severity=0.0,
+            conflict_pairs=[],
+        )
+
+    with (
+        patch(
+            "app.orchestrator.extract_claims", new_callable=AsyncMock
+        ) as mock_extract,
+        patch(
+            "app.orchestrator.retrieve_evidence", new_callable=AsyncMock
+        ) as mock_retrieve,
+        patch("app.orchestrator.rank_evidence", new_callable=AsyncMock) as mock_rank,
+        patch("app.orchestrator.analyse_context", side_effect=mock_context),
+        patch("app.orchestrator.detect_intra_conflict", side_effect=mock_conflict),
+        patch(
+            "app.orchestrator.get_config",
+            return_value={"SERPER_API_KEY": "key", "BRAVE_API_KEY": None},
+        ),
+    ):
+        mock_extract.return_value = [
+            MagicMock(
+                id="claim-1",
+                text="Claim 1",
+                type=ClaimType.ECONOMIC,
+                verifiable=True,
+                verbatim_span="Claim 1",
+            )
+        ]
+        mock_retrieve.return_value = []
+        mock_rank.return_value = []
+        result = await run_pipeline(text, "https://example.com", mock_provider)
+
+    # Both agents must have been called with the same claim id
+    assert "claim-1" in context_call_log
+    assert "claim-1" in conflict_call_log
+
+    # Result must contain intra_conflict_result in claim_results
+    assert "intra_conflict_result" in result["claim_results"][0]
+
+
+# IT-06: intra_conflict severity=0.7 flows through to claim_results correctly
+@pytest.mark.asyncio
+async def test_it_06_intra_conflict_severity_flows_through(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+
+    async def mock_conflict_with_severity(claim, ranked_sources, provider):
+        from app.models import IntraConflictResult
+
+        return IntraConflictResult(
+            claim_id=claim.id,
+            intra_conflict=True,
+            severity=0.7,
+            conflict_pairs=[],
+        )
+
+    with (
+        patch(
+            "app.orchestrator.extract_claims", new_callable=AsyncMock
+        ) as mock_extract,
+        patch(
+            "app.orchestrator.retrieve_evidence", new_callable=AsyncMock
+        ) as mock_retrieve,
+        patch("app.orchestrator.rank_evidence", new_callable=AsyncMock) as mock_rank,
+        patch(
+            "app.orchestrator.analyse_context", new_callable=AsyncMock
+        ) as mock_context,
+        patch(
+            "app.orchestrator.detect_intra_conflict",
+            side_effect=mock_conflict_with_severity,
+        ),
+        patch(
+            "app.orchestrator.get_config",
+            return_value={"SERPER_API_KEY": "key", "BRAVE_API_KEY": None},
+        ),
+    ):
+        mock_extract.return_value = [
+            MagicMock(
+                id="claim-1",
+                text="Claim 1",
+                type=ClaimType.ECONOMIC,
+                verifiable=True,
+                verbatim_span="Claim 1",
+            )
+        ]
+        mock_retrieve.return_value = []
+        mock_rank.return_value = []
+        mock_context.return_value = None
+        result = await run_pipeline(text, "https://example.com", mock_provider)
+
+    intra = result["claim_results"][0]["intra_conflict_result"]
+    assert intra.intra_conflict is True
+    assert intra.severity == 0.7

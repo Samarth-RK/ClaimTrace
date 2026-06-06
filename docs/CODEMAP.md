@@ -5,7 +5,7 @@
 > Status legend: ✅ implemented · 🧩 partial (grows in later phases) · 🟡 stub · ⬜ placeholder/empty.
 > Keep this in sync when you add, remove, or substantially change a file.
 
-_Last updated: Phase 4 complete (Context Analysis + Parallel Orchestrator)._
+_Last updated: Phase 4.5 complete (Intra-Claim Conflict Detection)._
 
 ---
 
@@ -15,7 +15,7 @@ _Last updated: Phase 4 complete (Context Analysis + Parallel Orchestrator)._
 |---|---|---|---|
 | `main.py` | §6, §12 | 🧩 | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` is a **501 stub** until Phase 6. CORS pinned to extension origin, request-ID + rate-limit middleware, lifespan startup validation. |
 | `models.py` | §7 | ✅ | **Single source of truth** for all Pydantic v2 contracts + LLM abstraction (`Claim`, `RawSource`, `RankedSource`, `IntraConflictResult`, `ConflictPair`, `EvidenceMetrics`, `ClaimVerdict`, `VerificationResult`, `LLMMessage/Response/Provider`, all enums). Written first; agents import types from here only. |
-| `orchestrator.py` | §5.1, §12, §13 | 🧩 | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context), hard 8s/claim timeout, failure isolation. Returns a `pipeline_state` dict (`claim_results: list[dict]`). Phase 4.5 adds intra-conflict; Phase 5 adds cross-ref; Phase 6 adds verdict + returns `VerificationResult`. |
+| `orchestrator.py` | §5.1, §12, §13 | 🧩 | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context‖intra-conflict), hard 8s/claim timeout, failure isolation. Returns `pipeline_state` dict (`claim_results: list[dict]` each with `context_gap` + `intra_conflict_result`). Phase 5 adds cross-ref; Phase 6 adds verdict + returns `VerificationResult`. |
 | `config.py` | §15.3 | ✅ | `startup_validation()` (required-env check, raises on missing) + `get_config()` (env→dict for orchestrator). |
 | `cache.py` | §13.4 | ✅ | In-process LRU + TTL cache, key = `SHA-256(normalised_text + "\|" + host)`. Not yet wired into the route (Phase 6). |
 | `ratelimit.py` | NFR-10/11 | ✅ | Token-bucket `RateLimitMiddleware`; IPs stored as salted SHA-256 only. |
@@ -30,7 +30,7 @@ _Last updated: Phase 4 complete (Context Analysis + Parallel Orchestrator)._
 | `evidence_retrieval.py` | §8.2 | ✅ | `retrieve_evidence(claim, provider, serper_key, brave_key)` → `list[RawSource]`. 3 LLM queries, Serper primary + Brave fallback, dedup/clean, no LLM ranking. |
 | `evidence_ranking.py` | §8.3 | ✅ | `rank_evidence(claim, sources, provider)` → top-5 `list[RankedSource]`. Deterministic credibility+recency, LLM relevance+role, URL hallucination guard, composite sort. |
 | `context_analysis.py` | §8.4 | ✅ | `analyse_context(claim, ranked, provider)` → `str \| None`. 500-char truncation, LLM gap detection, `"Context missing:"` prefix guard, 300-char cap, None on any failure. |
-| `intra_claim_conflict.py` | §8.5 | ⬜ | **Phase 4.5** — not yet created. Will return `IntraConflictResult`. |
+| `intra_claim_conflict.py` | §8.5 | ✅ | `detect_intra_conflict(claim, ranked, provider)` → `IntraConflictResult`. cred > 6.0 pre-filter (deterministic, hardcoded), LLM conflict detection, URL hallucination guard on SourcePair URLs, conservative default on any failure. |
 | `cross_reference.py` | §8.6 | ⬜ | **Phase 5** — not yet created. Runs only when `claims_processed ≥ 2`; returns `list[ConflictPair]`. |
 | `verdict_synthesizer.py` | §8.7 | ⬜ | **Phase 6** — not yet created. Deterministic metrics → Primary Judge → conditional Arbiter. |
 
