@@ -1,0 +1,1536 @@
+You are implementing Phase 7 of ClaimTrace — the Chrome MV3 Extension Core.
+This is the phase that makes ClaimTrace real for users: text capture, sidebar
+injection, and the first live POST /api/verify call from inside the browser.
+
+Before writing any code:
+1. Read CLAUDE.md to confirm Phase 6 is marked COMPLETE
+2. Run: python -m pytest tests/unit/ tests/integration/ tests/contract/ -q to
+   confirm all prior phase tests still pass
+3. Run: git status to confirm you are on main with a clean working tree
+
+If any prior phase tests are failing, stop and fix them before proceeding.
+
+---
+
+## What Phase 7 Delivers
+
+Artifacts:
+- extension/manifest.json                — MV3 manifest (activeTab + contextMenus,
+                                           CSP, web_accessible_resources)
+- extension/background.ts                — Service worker: context menu registration
+                                           and message relay
+- extension/content.ts                   — Content script: capture, validate, strip,
+                                           inject sidebar iframe, postMessage bridge,
+                                           close behaviour
+- extension/sidebar/index.html           — Sidebar shell (React 18 mount point)
+- extension/sidebar/main.tsx             — React 18 entry: postMessage listener,
+                                           AbortController, verify() call, stub render
+- extension/sidebar/api.ts               — Typed fetch wrapper for POST /api/verify
+- extension/sidebar/types.ts             — Frontend mirror of VerificationResult +
+                                           all nested types (no backend import)
+- extension/vite.config.ts               — MV3 multi-entry Vite build
+- extension/tsconfig.json                — TypeScript strict config
+- tests/e2e/test_extension_core.spec.ts  — E2E-EXT-01…06, E2E-API-01…05 (Puppeteer)
+
+Gate (must all pass before this phase is considered complete):
+- AC-13: sidebar iframe visible within 300 ms of mouseup on 10 pages
+- AC-14: host page layout unchanged on 10 framework-heavy pages
+- E2E-EXT-01…06 all pass
+- E2E-API-01 and E2E-API-05 pass (live API call from extension, /health check)
+- tsc --noEmit exits 0 on the extension directory
+- vite build produces dist/content.js, dist/background.js, dist/sidebar/index.html
+  with no errors
+- All previously passing backend tests continue to pass
+
+---
+
+## Implementation
+
+### extension/manifest.json
+Spec ref: §2.1, FR-4b, NFR-14, NFR-15, NFR-16, §15.5
+
+Rules (enforced, do not deviate):
+- manifest_version must be 3
+- permissions array must contain exactly ["activeTab", "contextMenus"] — no
+  host_permissions key at all (NFR-14)
+- background service_worker points to the compiled background.js output
+- content_scripts matches ["<all_urls>"], js: ["content.js"], run_at: "document_idle"
+- CSP must block inline scripts: "script-src 'self'; object-src 'none';"
+  This means NO 'unsafe-inline', NO 'unsafe-eval' anywhere (NFR-18)
+- web_accessible_resources exposes sidebar/index.html and sidebar/* to <all_urls>
+  so content.js can construct the iframe src via chrome.runtime.getURL()
+
+```json
+{
+  "manifest_version": 3,
+  "name": "ClaimTrace",
+  "description": "Real-time claim verification for any webpage.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "contextMenus"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none';"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["sidebar/index.html", "sidebar/*", "assets/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
+```
+
+The extension ID used in ALLOWED_EXTENSION_ORIGIN on the backend is determined
+by loading the extension unpacked in Chrome. After loading, record the ID from
+chrome://extensions and set it in your Render environment:
+  ALLOWED_EXTENSION_ORIGIN=chrome-extension://<your-extension-id>
+
+---
+
+### extension/background.ts
+Spec ref: FR-4b, §5.1
+
+The background service worker has exactly two responsibilities:
+1. Register the context menu item on install.
+2. Relay context menu clicks to the active tab's content script.
+
+Rules:
+- Only import Chrome types; no vendor LLM SDK imports, no fetch calls.
+- Service workers in MV3 cannot use persistent state; do not use any module-level
+  mutable variables that assume persistence across events.
+- The context menu entry must appear only when text is selected (contexts:
+  ["selection"]) and its title must be exactly "Verify with ClaimTrace" (FR-4b).
+
+```typescript
+// extension/background.ts
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({
+    id: "claimtrace-verify",
+    title: "Verify with ClaimTrace",
+    contexts: ["selection"],
+  });
+});
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== "claimtrace-verify") return;
+  if (!tab?.id) return;
+
+  chrome.tabs.sendMessage(tab.id, {
+    type: "CONTEXT_MENU_VERIFY",
+    selectionText: info.selectionText ?? "",
+  });
+});
+```
+
+That is the complete background.ts. Do not add anything else. The content
+script owns all logic after this relay.
+
+---
+
+### extension/sidebar/types.ts
+Spec ref: §7.1 through §7.8
+
+The sidebar is a separate Vite entry point compiled independently from the backend.
+It cannot import from app/models.py. Mirror the relevant types here as TypeScript
+interfaces. These must exactly match the JSON shape returned by POST /api/verify.
+
+```typescript
+// extension/sidebar/types.ts
+
+export type ClaimType =
+  | "economic"
+  | "scientific"
+  | "historical"
+  | "political"
+  | "medical"
+  | "other";
+
+export type SourceRole = "SUPPORTING" | "CONTRADICTING" | "NEUTRAL";
+
+export type Verdict =
+  | "VERIFIED"
+  | "FALSE"
+  | "DISPUTED"
+  | "MISLEADING_CONTEXT"
+  | "UNVERIFIABLE";
+
+export interface RankedSource {
+  url: string;
+  title: string;
+  snippet: string;
+  domain: string;
+  published_at: string | null;
+  retrieved_at: string;
+  credibility_score: number;
+  relevance_score: number;
+  recency_score: number;
+  composite_score: number;
+  role: SourceRole;
+  recency_estimated: boolean;
+  summary: string;
+  domain_unknown?: boolean;
+}
+
+export interface ReasoningChain {
+  step_extraction: string;
+  step_retrieval: string;
+  step_ranking: string;
+  step_context: string;
+  step_conflict: string;
+  step_metrics: string;
+  step_verdict: string;
+  arbiter_note: string | null;
+}
+
+export interface ClaimVerdict {
+  claim_id: string;
+  claim_text: string;
+  verdict: Verdict;
+  confidence: number;
+  verdict_rule: string;
+  reasoning_chain: ReasoningChain;
+  sources: RankedSource[];
+  context_gap: string | null;
+  error_flag: string | null;
+}
+
+export interface ConflictPair {
+  claim_a_id: string;
+  claim_b_id: string;
+  source_a_url: string;
+  source_b_url: string;
+  conflict_description: string;
+  severity: number;
+}
+
+export interface VerificationResult {
+  request_id: string;
+  source_url: string;
+  claims_processed: number;
+  verdicts: ClaimVerdict[];
+  inter_claim_conflicts: ConflictPair[];
+  pipeline_duration_ms: number;
+  cache_hit: boolean;
+  timestamp: string;
+}
+
+// postMessage contract (§6.5)
+export interface VerifyRequestMessage {
+  type: "VERIFY_REQUEST";
+  payload: {
+    highlighted_text: string;
+    source_url: string;
+  };
+}
+
+export interface CloseSidebarMessage {
+  type: "CLOSE_SIDEBAR";
+}
+
+export interface SidebarReadyMessage {
+  type: "SIDEBAR_READY";
+}
+
+export interface ContextMenuVerifyMessage {
+  type: "CONTEXT_MENU_VERIFY";
+  selectionText: string;
+}
+
+export type ContentToSidebarMessage = VerifyRequestMessage;
+export type SidebarToContentMessage = CloseSidebarMessage | SidebarReadyMessage;
+export type BackgroundToContentMessage = ContextMenuVerifyMessage;
+```
+
+---
+
+### extension/sidebar/api.ts
+Spec ref: §6.1, NFR-12, NFR-15, NFR-16
+
+This module owns the single outbound network call from the extension.
+
+Rules:
+- VITE_BACKEND_URL must be set at build time via Vite's define/env mechanism.
+  Provide a build-time default of "" and fail loudly at runtime if missing.
+- The browser sets the Origin header to chrome-extension://<id> automatically
+  for fetch() from an extension context. Do NOT set Origin manually — the browser
+  rejects manual overrides of forbidden headers.
+- Pass signal through every fetch so AbortController cancellations propagate (FR-8).
+- Never log or persist highlighted_text (NFR-12).
+- The Idempotency-Key is a client-generated UUID per request (§6.1).
+- On non-200, parse the error JSON and throw a structured error that the caller
+  can inspect for status code and retry-after information.
+
+```typescript
+// extension/sidebar/api.ts
+
+import type { VerificationResult } from "./types";
+
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL as string;
+
+if (!BACKEND_URL) {
+  console.error(
+    "[ClaimTrace] VITE_BACKEND_URL is not set. " +
+    "Set it in extension/.env before building."
+  );
+}
+
+export class VerifyError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly retryAfterSeconds: number | null,
+    public readonly errorCode: string | null,
+  ) {
+    super(message);
+    this.name = "VerifyError";
+  }
+}
+
+export async function verify(
+  highlighted_text: string,
+  source_url: string,
+  signal: AbortSignal,
+): Promise<VerificationResult> {
+  const idempotencyKey = crypto.randomUUID();
+
+  let response: Response;
+  try {
+    response = await fetch(`${BACKEND_URL}/api/verify`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKey,
+      },
+      // highlighted_text goes into the body ONLY — never interpolated into
+      // a URL, log line, or any other string (NFR-12, NFR-20)
+      body: JSON.stringify({ highlighted_text, source_url }),
+      signal,
+    });
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    throw new VerifyError("Network request failed", 0, null, "network_error");
+  }
+
+  if (!response.ok) {
+    let errorCode: string | null = null;
+    let retryAfter: number | null = null;
+
+    try {
+      const body = await response.json();
+      errorCode = body.error ?? null;
+    } catch {
+      // Non-JSON error body — ignore
+    }
+
+    if (response.status === 429) {
+      const retryHeader = response.headers.get("Retry-After");
+      retryAfter = retryHeader ? parseInt(retryHeader, 10) : null;
+    }
+
+    throw new VerifyError(
+      `Request failed with status ${response.status}`,
+      response.status,
+      retryAfter,
+      errorCode,
+    );
+  }
+
+  return response.json() as Promise<VerificationResult>;
+}
+```
+
+Create extension/.env (gitignored) and extension/.env.example:
+```
+# extension/.env.example
+VITE_BACKEND_URL=https://your-claimtrace-service.onrender.com
+```
+
+Add extension/.env to .gitignore. Never commit a real key.
+
+---
+
+### extension/content.ts
+Spec ref: FR-1, FR-2, FR-3, FR-4, FR-4a, FR-4b, FR-5, FR-6, FR-8, FR-8a,
+          NFR-16, §5.1, §5.2, §6.5
+
+This is the largest and most critical file in Phase 7. Implement in the exact
+order below.
+
+#### Module-level state
+
+```typescript
+// extension/content.ts
+
+let sidebarHost: HTMLDivElement | null = null;
+let sidebarIframe: HTMLIFrameElement | null = null;
+let capturedText = "";
+let capturedSourceUrl = "";
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+// The extension's own origin — used for postMessage targetOrigin and
+// event.origin validation (NFR-16)
+const EXTENSION_ORIGIN = chrome.runtime.getURL("").slice(0, -1);
+// e.g. "chrome-extension://abcdef1234567890abcdef1234567890"
+```
+
+#### Text cleaning helper
+
+Strip HTML tags and normalise whitespace. This runs before length validation
+so that a 2 100-char paste with tags collapses to a valid 1 900-char string.
+
+```typescript
+function stripHtmlAndNormalise(raw: string): string {
+  // Remove HTML tags
+  const stripped = raw.replace(/<[^>]*>/g, "");
+  // Collapse runs of whitespace (including \n, \t) to single space
+  return stripped.replace(/\s+/g, " ").trim();
+}
+```
+
+#### Inline message helper
+
+Display a small non-blocking notice to the user without opening the sidebar.
+Uses a self-dismissing toast anchored to the bottom-right of the viewport.
+It does NOT inject the sidebar iframe.
+
+```typescript
+function showInlineMessage(text: string): void {
+  const existing = document.getElementById("claimtrace-toast");
+  if (existing) existing.remove();
+
+  const toast = document.createElement("div");
+  toast.id = "claimtrace-toast";
+  toast.setAttribute("role", "status");
+  toast.setAttribute("aria-live", "polite");
+  // All styles are inline to ensure CSS isolation from the host page (FR-6)
+  Object.assign(toast.style, {
+    position: "fixed",
+    bottom: "20px",
+    right: "20px",
+    zIndex: "2147483646",
+    background: "#1a1a2e",
+    color: "#e2e8f0",
+    padding: "10px 16px",
+    borderRadius: "8px",
+    fontSize: "13px",
+    fontFamily: "system-ui, sans-serif",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+    maxWidth: "320px",
+    lineHeight: "1.4",
+    pointerEvents: "none",
+  });
+  toast.textContent = text;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+```
+
+#### Sidebar injection (FR-5, FR-6, AC-13, AC-14)
+
+Inject-to-visible must complete within 300 ms of the mouseup event (AC-13).
+The entire injection is synchronous — no async operations before appendChild.
+
+The host page layout must be completely unaffected (AC-14):
+- Use position: fixed so the sidebar does not participate in document flow
+- Do NOT modify document.body styles (no margin, padding, or width changes)
+- The iframe has its own document; host CSS cannot reach inside (FR-6)
+
+```typescript
+function injectSidebar(): void {
+  // Remove any existing sidebar before creating a new one
+  removeSidebar();
+
+  sidebarHost = document.createElement("div");
+  sidebarHost.id = "claimtrace-sidebar-host";
+
+  // All positioning is inline — immune to host stylesheet overrides
+  Object.assign(sidebarHost.style, {
+    position: "fixed",
+    top: "0",
+    right: "0",
+    width: "420px",
+    height: "100vh",
+    zIndex: "2147483647",
+    border: "none",
+    margin: "0",
+    padding: "0",
+    background: "transparent",
+    // Do NOT set any property on document.body — only style this host div
+  });
+
+  sidebarIframe = document.createElement("iframe");
+  sidebarIframe.src = chrome.runtime.getURL("sidebar/index.html");
+  sidebarIframe.setAttribute("aria-label", "ClaimTrace verification sidebar");
+  sidebarIframe.setAttribute("role", "dialog");
+  sidebarIframe.setAttribute("aria-modal", "true");
+  Object.assign(sidebarIframe.style, {
+    width: "100%",
+    height: "100%",
+    border: "none",
+    margin: "0",
+    padding: "0",
+    display: "block",
+  });
+  // allow="" prevents any powerful permissions from being inherited
+  sidebarIframe.setAttribute("allow", "");
+
+  sidebarHost.appendChild(sidebarIframe);
+  // This single call is the only async boundary. Everything above is sync.
+  document.body.appendChild(sidebarHost);
+  // AC-13: time from mouseup to this line must be ≤ 300 ms
+}
+
+function removeSidebar(): void {
+  if (sidebarHost) {
+    sidebarHost.remove();
+    sidebarHost = null;
+    sidebarIframe = null;
+  }
+  const toast = document.getElementById("claimtrace-toast");
+  if (toast) toast.remove();
+}
+```
+
+#### postMessage bridge (§6.5, NFR-16)
+
+Both the outbound send and the inbound listener validate origin.
+The targetOrigin for postMessage TO the iframe is the extension's own origin —
+never "*" from the content script side.
+
+```typescript
+function sendVerifyRequest(): void {
+  if (!sidebarIframe?.contentWindow) return;
+  sidebarIframe.contentWindow.postMessage(
+    {
+      type: "VERIFY_REQUEST",
+      payload: {
+        highlighted_text: capturedText,
+        source_url: capturedSourceUrl,
+      },
+    } satisfies import("./sidebar/types").ContentToSidebarMessage,
+    EXTENSION_ORIGIN, // targetOrigin — never "*"
+  );
+}
+
+// Inbound listener: messages from the sidebar iframe → content script
+window.addEventListener("message", (event: MessageEvent) => {
+  // ALWAYS validate origin before processing (NFR-16)
+  if (event.origin !== EXTENSION_ORIGIN) return;
+
+  const msg = event.data as import("./sidebar/types").SidebarToContentMessage;
+
+  if (msg?.type === "SIDEBAR_READY") {
+    // Sidebar has mounted and is listening — now safe to send the payload
+    sendVerifyRequest();
+  }
+
+  if (msg?.type === "CLOSE_SIDEBAR") {
+    removeSidebar();
+  }
+});
+```
+
+#### Capture pipeline
+
+This is the core of the content script. Every path that leads to sidebar
+injection goes through processText(). Never inject without validation passing.
+
+```typescript
+function processText(raw: string, fromContextMenu = false): void {
+  const cleaned = stripHtmlAndNormalise(raw);
+
+  // All-whitespace or empty — silent ignore (FR-3, §5.2)
+  if (cleaned.length === 0) return;
+
+  // Length validation (FR-3)
+  if (cleaned.length < 20) {
+    showInlineMessage(
+      "ClaimTrace: select at least 20 characters to verify a claim."
+    );
+    return;
+  }
+  if (cleaned.length > 2000) {
+    showInlineMessage(
+      "ClaimTrace: please select a shorter passage (max 2,000 characters)."
+    );
+    return;
+  }
+
+  // Store the validated text and page URL for sendVerifyRequest()
+  capturedText = cleaned;
+  capturedSourceUrl = window.location.href;
+
+  // Inject sidebar (synchronous — must complete ≤ 300 ms from mouseup; AC-13)
+  injectSidebar();
+  // sendVerifyRequest() is called from the SIDEBAR_READY handler, not here,
+  // to guarantee the iframe is mounted and listening before the message fires.
+}
+```
+
+#### mouseup listener with debounce (FR-2)
+
+```typescript
+document.addEventListener("mouseup", () => {
+  if (debounceTimer) clearTimeout(debounceTimer);
+
+  debounceTimer = setTimeout(() => {
+    // Attempt to read selection from the active document first
+    let selectedText = window.getSelection()?.toString() ?? "";
+
+    // Same-origin iframe selection (FR-4a)
+    // If the focused element is an iframe, try reading from its contentWindow
+    if (!selectedText && document.activeElement instanceof HTMLIFrameElement) {
+      try {
+        selectedText =
+          document.activeElement.contentWindow?.getSelection()?.toString() ??
+          "";
+      } catch {
+        // Cross-origin iframe — cannot read (FR-4a)
+        showInlineMessage("ClaimTrace can't read this selection.");
+        return;
+      }
+    }
+
+    processText(selectedText);
+  }, 150); // 150 ms debounce (FR-2)
+});
+```
+
+#### Context menu relay (FR-4b)
+
+```typescript
+chrome.runtime.onMessage.addListener(
+  (message: import("./sidebar/types").BackgroundToContentMessage) => {
+    if (message.type !== "CONTEXT_MENU_VERIFY") return;
+    // Route through the identical validation path as mouseup (FR-4b)
+    processText(message.selectionText, true);
+  }
+);
+```
+
+#### Close behaviour (FR-8)
+
+```typescript
+// Outside click closes sidebar (FR-8)
+document.addEventListener("mousedown", (event: MouseEvent) => {
+  if (!sidebarHost) return;
+  if (!sidebarHost.contains(event.target as Node)) {
+    removeSidebar();
+  }
+});
+
+// Escape key closes sidebar (FR-8)
+document.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (event.key === "Escape" && sidebarHost) {
+    removeSidebar();
+  }
+});
+```
+
+Note on AbortController: The AbortController that cancels in-flight fetch
+requests is owned by the sidebar (main.tsx), not the content script. When
+content.js calls removeSidebar() it removes the iframe from the DOM. The
+sidebar's React component unmounts, its useEffect cleanup fires, and
+abortRef.current.abort() is called. This is the correct ownership model:
+the sidebar owns its fetch lifecycle; the content script owns the DOM lifecycle.
+
+---
+
+### extension/sidebar/index.html
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClaimTrace</title>
+    <!-- No inline scripts (CSP: script-src 'self') -->
+    <!-- No external CDN resources in Phase 7 (Phase 8 adds fonts) -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
+```
+
+Note: Vite replaces `./main.tsx` with the compiled output path at build time.
+The `type="module"` attribute is compatible with `script-src 'self'` CSP
+because the script tag references a local extension file, not an inline script.
+
+---
+
+### extension/sidebar/main.tsx
+Spec ref: §6.5, FR-5, FR-7, FR-8, §5.1, AC-13
+
+This is the Phase 7 stub. Phase 8 replaces the raw JSON output with full
+ClaimCard, VerdictBadge, LoadingState, and ErrorCard components. For now,
+main.tsx owns the lifecycle: postMessage handshake, AbortController, API call,
+and minimal state rendering. Do not add Phase 8 UI here.
+
+```typescript
+// extension/sidebar/main.tsx
+
+import React, { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { verify, VerifyError } from "./api";
+import type {
+  VerificationResult,
+  ContentToSidebarMessage,
+  SidebarToContentMessage,
+} from "./types";
+
+// The sidebar's own origin (chrome-extension://<id>) for postMessage validation
+const EXTENSION_ORIGIN = chrome.runtime.getURL("").slice(0, -1);
+
+type SidebarState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "success"; result: VerificationResult }
+  | { status: "error"; message: string; retryAfter: number | null };
+
+function Sidebar() {
+  const [state, setState] = useState<SidebarState>({ status: "idle" });
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    // Step 1: announce to content.js that the sidebar is mounted and ready
+    // to receive VERIFY_REQUEST (§6.5)
+    // We send to parent with targetOrigin "*" here because we don't know the
+    // host page's origin. content.js validates ALL incoming messages against
+    // EXTENSION_ORIGIN before processing — so this "*" is safe: the SIDEBAR_READY
+    // message contains no sensitive data and content.js ignores messages from
+    // non-extension origins.
+    window.parent.postMessage(
+      { type: "SIDEBAR_READY" } satisfies SidebarToContentMessage,
+      "*"
+    );
+
+    // Step 2: listen for VERIFY_REQUEST from content.js
+    const handleMessage = (event: MessageEvent) => {
+      // Validate origin — only process messages from our own extension (NFR-16)
+      if (event.origin !== EXTENSION_ORIGIN) return;
+
+      const msg = event.data as ContentToSidebarMessage;
+      if (msg?.type !== "VERIFY_REQUEST") return;
+
+      const { highlighted_text, source_url } = msg.payload;
+
+      // Cancel any in-flight request (re-selection while a verify is running)
+      abortRef.current?.abort();
+      abortRef.current = new AbortController();
+
+      setState({ status: "loading" });
+
+      verify(highlighted_text, source_url, abortRef.current.signal)
+        .then((result) => {
+          setState({ status: "success", result });
+        })
+        .catch((err: unknown) => {
+          if ((err as Error).name === "AbortError") {
+            // Sidebar was closed mid-request — suppress error
+            setState({ status: "idle" });
+            return;
+          }
+          let message = "An unexpected error occurred.";
+          let retryAfter: number | null = null;
+          if (err instanceof VerifyError) {
+            if (err.status === 429) {
+              message = "Too many requests — please wait before retrying.";
+              retryAfter = err.retryAfterSeconds;
+            } else if (err.status === 0) {
+              message = "No connection — check your network and retry.";
+            } else {
+              message = `Verification failed (${err.errorCode ?? err.status}).`;
+            }
+          }
+          setState({ status: "error", message, retryAfter });
+        });
+    };
+
+    window.addEventListener("message", handleMessage);
+
+    // Cleanup: abort any in-flight request when the component unmounts
+    // (triggered when content.js removes the sidebar iframe from the DOM)
+    return () => {
+      window.removeEventListener("message", handleMessage);
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const handleClose = () => {
+    window.parent.postMessage(
+      { type: "CLOSE_SIDEBAR" } satisfies SidebarToContentMessage,
+      "*"
+    );
+  };
+
+  // ── Phase 7 stub render ────────────────────────────────────────────────
+  // Phase 8 replaces everything inside this return with full component tree.
+  // The stub exists only to prove the API call fires and the result arrives.
+  return (
+    <div
+      style={{
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontSize: "13px",
+        background: "#0f172a",
+        color: "#e2e8f0",
+        height: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "12px 16px",
+          borderBottom: "1px solid #1e293b",
+          flexShrink: 0,
+        }}
+      >
+        <span style={{ fontWeight: 700, letterSpacing: "0.05em" }}>
+          CLAIMTRACE
+        </span>
+        <button
+          onClick={handleClose}
+          aria-label="Close ClaimTrace sidebar"
+          style={{
+            background: "none",
+            border: "none",
+            color: "#94a3b8",
+            cursor: "pointer",
+            fontSize: "18px",
+            lineHeight: 1,
+            padding: "4px",
+          }}
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Body */}
+      <div style={{ flex: 1, overflow: "auto", padding: "16px" }}>
+        {state.status === "idle" && (
+          <p style={{ color: "#64748b" }}>Waiting for verification request…</p>
+        )}
+        {state.status === "loading" && (
+          <p style={{ color: "#94a3b8" }}>Verifying claims…</p>
+        )}
+        {state.status === "error" && (
+          <div>
+            <p style={{ color: "#f87171" }}>{state.message}</p>
+            {state.retryAfter != null && (
+              <p style={{ color: "#94a3b8" }}>
+                Retry in {state.retryAfter} seconds.
+              </p>
+            )}
+          </div>
+        )}
+        {state.status === "success" && (
+          // Phase 8 replaces this pre block with ClaimCard components
+          <pre
+            style={{
+              fontSize: "10px",
+              color: "#94a3b8",
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-all",
+              margin: 0,
+            }}
+          >
+            {JSON.stringify(state.result, null, 2)}
+          </pre>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const root = document.getElementById("root");
+if (!root) throw new Error("ClaimTrace: #root element not found in sidebar.");
+createRoot(root).render(
+  <React.StrictMode>
+    <Sidebar />
+  </React.StrictMode>
+);
+```
+
+---
+
+### extension/vite.config.ts
+Spec ref: §20 Project Folder Structure, §15.5
+
+MV3 requires self-contained bundles for content.js and background.js — no
+dynamic import() at runtime and no native ESM module graph. Rollup handles
+this automatically when iife format is forced for those two entries.
+The sidebar entry is a standard Vite React app with its own HTML shell.
+
+```typescript
+// extension/vite.config.ts
+
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { resolve } from "path";
+
+export default defineConfig({
+  plugins: [react()],
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        // Content script and background must be IIFE bundles (no ESM imports
+        // at runtime in MV3 content script context)
+        content: resolve(__dirname, "content.ts"),
+        background: resolve(__dirname, "background.ts"),
+        // Sidebar is a full React SPA — HTML entry for Vite's HTML plugin
+        sidebar: resolve(__dirname, "sidebar/index.html"),
+      },
+      output: {
+        // Flat output for content.js and background.js (manifest references
+        // them as top-level paths in dist/)
+        entryFileNames: (chunk) => {
+          if (chunk.name === "content" || chunk.name === "background") {
+            return "[name].js";
+          }
+          return "sidebar/[name]-[hash].js";
+        },
+        chunkFileNames: "chunks/[name]-[hash].js",
+        assetFileNames: "assets/[name]-[hash].[ext]",
+      },
+    },
+  },
+  define: {
+    // Injected at build time from extension/.env
+    "import.meta.env.VITE_BACKEND_URL": JSON.stringify(
+      process.env.VITE_BACKEND_URL ?? ""
+    ),
+  },
+});
+```
+
+After running `vite build` from the extension/ directory, the dist/ folder
+must contain at minimum:
+  dist/manifest.json         (copy manually or via a post-build script)
+  dist/content.js
+  dist/background.js
+  dist/sidebar/index.html
+  dist/sidebar/*.js          (React bundle chunks)
+
+Add a build script to extension/package.json:
+```json
+{
+  "name": "claimtrace-extension",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "tsc --noEmit && vite build && cp manifest.json dist/",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.268",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0"
+  }
+}
+```
+
+---
+
+### extension/tsconfig.json
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "types": ["chrome"]
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", "dist"]
+}
+```
+
+---
+
+### tests/e2e/test_extension_core.spec.ts
+Spec ref: §16.6, AC-13, AC-14, E2E-EXT-01…06, E2E-API-01, E2E-API-05
+
+These are Puppeteer tests. They require:
+- The extension built and loaded unpacked via `--load-extension=./dist`
+- A running backend at `BACKEND_URL` (staging or production Render instance)
+- Chrome launched with `--disable-extensions-except` and `--load-extension`
+
+Set these env vars before running:
+  EXTENSION_DIST_PATH=./extension/dist
+  BACKEND_URL=https://your-claimtrace-service.onrender.com
+  EXTENSION_ID=<your-extension-id-from-chrome-extensions-page>
+
+```typescript
+// tests/e2e/test_extension_core.spec.ts
+
+import puppeteer, { Browser, Page } from "puppeteer";
+import * as path from "path";
+
+const EXTENSION_DIST = process.env.EXTENSION_DIST_PATH ?? "./extension/dist";
+const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
+const EXTENSION_ID = process.env.EXTENSION_ID ?? "";
+
+// Test pages: mix of news, wiki, social-embeds, React SPAs (AC-13, AC-14)
+const TEST_PAGES = [
+  "https://en.wikipedia.org/wiki/Inflation",
+  "https://apnews.com",
+  "https://reuters.com",
+  "https://www.bbc.com/news",
+  "https://techcrunch.com",
+];
+
+// A 3-sentence excerpt long enough to contain verifiable claims
+const TEST_TEXT =
+  "The United States unemployment rate fell to 3.7 percent in October 2023. " +
+  "The Federal Reserve raised interest rates eleven times between 2022 and 2023. " +
+  "Global CO2 concentrations exceeded 420 parts per million in 2023.";
+
+let browser: Browser;
+
+beforeAll(async () => {
+  browser = await puppeteer.launch({
+    headless: false, // extensions require headful mode in Puppeteer
+    args: [
+      `--disable-extensions-except=${path.resolve(EXTENSION_DIST)}`,
+      `--load-extension=${path.resolve(EXTENSION_DIST)}`,
+      "--no-sandbox",
+    ],
+  });
+});
+
+afterAll(async () => {
+  await browser.close();
+});
+
+// ── E2E-EXT-01: sidebar iframe visible within 300 ms of mouseup ──────────
+// Spec ref: AC-13, FR-5
+test("E2E-EXT-01: sidebar injects within 300ms of mouseup", async () => {
+  const page = await browser.newPage();
+  await page.goto(TEST_PAGES[0], { waitUntil: "domcontentloaded" });
+
+  // Inject test text into the page so we can select it
+  await page.evaluate((text) => {
+    const p = document.createElement("p");
+    p.id = "claimtrace-test-target";
+    p.textContent = text;
+    document.body.prepend(p);
+  }, TEST_TEXT);
+
+  // Measure time from mouseup to sidebar host present in DOM
+  const injectionMs = await page.evaluate(async () => {
+    const target = document.getElementById("claimtrace-test-target")!;
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+
+    const t0 = performance.now();
+    target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+
+    // Poll for sidebar host (max 1 s)
+    for (let i = 0; i < 100; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+      if (document.getElementById("claimtrace-sidebar-host")) {
+        return performance.now() - t0;
+      }
+    }
+    return -1; // not found
+  });
+
+  expect(injectionMs).toBeGreaterThan(0);
+  expect(injectionMs).toBeLessThan(300); // AC-13
+
+  await page.close();
+}, 15_000);
+
+
+// ── E2E-EXT-02: at least one ClaimCard (or stub JSON) renders in sidebar ─
+// Spec ref: §5.1 step 11
+test("E2E-EXT-02: sidebar renders API result after verification", async () => {
+  const page = await browser.newPage();
+  await page.goto(TEST_PAGES[0], { waitUntil: "domcontentloaded" });
+
+  await page.evaluate((text) => {
+    const p = document.createElement("p");
+    p.id = "claimtrace-test-target";
+    p.textContent = text;
+    document.body.prepend(p);
+  }, TEST_TEXT);
+
+  // Trigger selection and mouseup
+  await page.evaluate(() => {
+    const target = document.getElementById("claimtrace-test-target")!;
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+
+  // Wait for sidebar to appear
+  await page.waitForSelector("#claimtrace-sidebar-host", { timeout: 2000 });
+
+  // Get a handle to the iframe's contentDocument and wait for result
+  const sidebarFrame = await page
+    .waitForSelector("#claimtrace-sidebar-host iframe")
+    .then((el) => el!.contentFrame());
+
+  if (!sidebarFrame) throw new Error("Could not access sidebar iframe");
+
+  // Wait up to 15 s for the API call to complete and result to render
+  await sidebarFrame.waitForFunction(
+    () => {
+      const pre = document.querySelector("pre");
+      // Phase 7: success renders a <pre> with JSON; Phase 8 renders ClaimCards
+      return pre !== null && pre.textContent!.includes("verdicts");
+    },
+    { timeout: 15_000 }
+  );
+
+  const hasVerdicts = await sidebarFrame.evaluate(() => {
+    const pre = document.querySelector("pre");
+    return pre?.textContent?.includes("verdicts") ?? false;
+  });
+
+  expect(hasVerdicts).toBe(true);
+  await page.close();
+}, 30_000);
+
+
+// ── E2E-EXT-03: host layout unchanged after sidebar injection ────────────
+// Spec ref: AC-14, FR-6
+test("E2E-EXT-03: host page layout unchanged after sidebar injection", async () => {
+  // Use a page with a known stable layout (Wikipedia)
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.goto("https://en.wikipedia.org/wiki/Inflation", {
+    waitUntil: "domcontentloaded",
+  });
+
+  // Capture layout before injection
+  const layoutBefore = await page.evaluate(() => {
+    const body = document.body;
+    return {
+      width: body.getBoundingClientRect().width,
+      marginLeft: getComputedStyle(body).marginLeft,
+      marginRight: getComputedStyle(body).marginRight,
+      paddingLeft: getComputedStyle(body).paddingLeft,
+      overflow: getComputedStyle(body).overflow,
+    };
+  });
+
+  // Inject sidebar
+  await page.evaluate((text) => {
+    const p = document.createElement("p");
+    p.id = "ct-test";
+    p.textContent = text;
+    document.body.prepend(p);
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    p.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  }, TEST_TEXT);
+
+  await page.waitForSelector("#claimtrace-sidebar-host", { timeout: 2000 });
+
+  // Capture layout after injection
+  const layoutAfter = await page.evaluate(() => {
+    const body = document.body;
+    return {
+      width: body.getBoundingClientRect().width,
+      marginLeft: getComputedStyle(body).marginLeft,
+      marginRight: getComputedStyle(body).marginRight,
+      paddingLeft: getComputedStyle(body).paddingLeft,
+      overflow: getComputedStyle(body).overflow,
+    };
+  });
+
+  // Host layout must be pixel-identical (AC-14)
+  expect(layoutAfter.width).toBe(layoutBefore.width);
+  expect(layoutAfter.marginLeft).toBe(layoutBefore.marginLeft);
+  expect(layoutAfter.marginRight).toBe(layoutBefore.marginRight);
+  expect(layoutAfter.paddingLeft).toBe(layoutBefore.paddingLeft);
+  expect(layoutAfter.overflow).toBe(layoutBefore.overflow);
+
+  await page.close();
+}, 15_000);
+
+
+// ── E2E-EXT-04: outside click closes sidebar ─────────────────────────────
+// Spec ref: FR-8
+test("E2E-EXT-04: clicking outside sidebar closes it", async () => {
+  const page = await browser.newPage();
+  await page.goto(TEST_PAGES[0], { waitUntil: "domcontentloaded" });
+
+  await page.evaluate((text) => {
+    const p = document.createElement("p");
+    p.id = "ct-test";
+    p.textContent = text;
+    document.body.prepend(p);
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    p.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  }, TEST_TEXT);
+
+  await page.waitForSelector("#claimtrace-sidebar-host", { timeout: 2000 });
+
+  // Click the top-left corner of the page — outside the sidebar (anchored right)
+  await page.mouse.click(50, 50);
+
+  // Sidebar should be removed
+  const sidebarPresent = await page.evaluate(
+    () => !!document.getElementById("claimtrace-sidebar-host")
+  );
+  expect(sidebarPresent).toBe(false);
+
+  await page.close();
+}, 10_000);
+
+
+// ── E2E-EXT-05: Escape key closes sidebar ───────────────────────────────
+// Spec ref: FR-8
+test("E2E-EXT-05: pressing Escape closes sidebar", async () => {
+  const page = await browser.newPage();
+  await page.goto(TEST_PAGES[0], { waitUntil: "domcontentloaded" });
+
+  await page.evaluate((text) => {
+    const p = document.createElement("p");
+    p.id = "ct-test";
+    p.textContent = text;
+    document.body.prepend(p);
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    p.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  }, TEST_TEXT);
+
+  await page.waitForSelector("#claimtrace-sidebar-host", { timeout: 2000 });
+
+  await page.keyboard.press("Escape");
+
+  const sidebarPresent = await page.evaluate(
+    () => !!document.getElementById("claimtrace-sidebar-host")
+  );
+  expect(sidebarPresent).toBe(false);
+
+  await page.close();
+}, 10_000);
+
+
+// ── E2E-EXT-06: selection < 20 chars → no sidebar, inline message shown ─
+// Spec ref: FR-3, §5.2
+test("E2E-EXT-06: short selection shows inline message, no sidebar", async () => {
+  const page = await browser.newPage();
+  await page.goto(TEST_PAGES[0], { waitUntil: "domcontentloaded" });
+
+  await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.id = "ct-short";
+    p.textContent = "Too short"; // 9 chars — below 20 minimum
+    document.body.prepend(p);
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    p.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+
+  // Wait briefly for any DOM changes
+  await new Promise((r) => setTimeout(r, 300));
+
+  const sidebarPresent = await page.evaluate(
+    () => !!document.getElementById("claimtrace-sidebar-host")
+  );
+  const toastPresent = await page.evaluate(
+    () => !!document.getElementById("claimtrace-toast")
+  );
+
+  expect(sidebarPresent).toBe(false); // no sidebar injection
+  expect(toastPresent).toBe(true);    // inline message shown
+
+  await page.close();
+}, 10_000);
+
+
+// ── E2E-API-01: POST /api/verify from extension returns 200 in < 7500 ms ─
+// Spec ref: AC-1, §6.1, NFR-1
+test("E2E-API-01: verify endpoint returns 200 with verdicts within 7500ms", async () => {
+  const page = await browser.newPage();
+  await page.goto(TEST_PAGES[0], { waitUntil: "domcontentloaded" });
+
+  let responseStatus: number | null = null;
+  let responseTime: number | null = null;
+
+  page.on("response", async (response) => {
+    if (response.url().includes("/api/verify")) {
+      responseStatus = response.status();
+    }
+  });
+
+  const t0 = Date.now();
+
+  await page.evaluate((text) => {
+    const p = document.createElement("p");
+    p.id = "ct-test";
+    p.textContent = text;
+    document.body.prepend(p);
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    p.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  }, TEST_TEXT);
+
+  await page.waitForSelector("#claimtrace-sidebar-host", { timeout: 2000 });
+
+  const sidebarFrame = await page
+    .waitForSelector("#claimtrace-sidebar-host iframe")
+    .then((el) => el!.contentFrame());
+
+  if (!sidebarFrame) throw new Error("Sidebar frame not accessible");
+
+  // Wait for success state (pre with verdicts or error state)
+  await sidebarFrame.waitForFunction(
+    () => {
+      const pre = document.querySelector("pre");
+      const errMsg = document.querySelector("[style*='#f87171']");
+      return (
+        (pre !== null && pre.textContent!.length > 10) ||
+        errMsg !== null
+      );
+    },
+    { timeout: 15_000 }
+  );
+
+  responseTime = Date.now() - t0;
+
+  expect(responseStatus).toBe(200);
+  expect(responseTime).toBeLessThan(7500); // AC-1
+
+  await page.close();
+}, 30_000);
+
+
+// ── E2E-API-05: /health endpoint returns 200 ────────────────────────────
+// Spec ref: §6.2
+test("E2E-API-05: /health returns 200", async () => {
+  const page = await browser.newPage();
+  const response = await page.goto(`${BACKEND_URL}/health`);
+  expect(response?.status()).toBe(200);
+  const body = await response?.json();
+  expect(body?.status).toBe("ok");
+  await page.close();
+}, 10_000);
+```
+
+---
+
+## Verify Phase 7 Gate
+
+Run these checks in order. Do not proceed to Phase 8 until every check passes.
+
+```bash
+# ── TypeScript must be clean ────────────────────────────────────────────
+cd extension
+npm install
+npm run typecheck
+# Expected: no errors, exit 0
+
+# ── Extension must build without errors ─────────────────────────────────
+npm run build
+# Expected: dist/ contains content.js, background.js, sidebar/index.html
+
+# ── Verify dist structure ────────────────────────────────────────────────
+ls dist/
+# Must contain: content.js  background.js  manifest.json  sidebar/
+
+ls dist/sidebar/
+# Must contain: index.html  *.js (React bundle)
+
+# ── Load extension unpacked in Chrome ───────────────────────────────────
+# 1. Open chrome://extensions
+# 2. Enable Developer mode
+# 3. Click "Load unpacked" → select extension/dist/
+# 4. Copy the Extension ID shown
+# 5. Set it in your .env and on Render:
+#    ALLOWED_EXTENSION_ORIGIN=chrome-extension://<your-id>
+
+# ── Manual smoke test ────────────────────────────────────────────────────
+# 1. Navigate to https://en.wikipedia.org/wiki/Inflation
+# 2. Select 2–3 sentences from the article body
+# 3. Expected within 300 ms: sidebar iframe appears on the right
+# 4. Expected within 10 s: raw JSON appears in the sidebar stub (Phase 7)
+#    with "verdicts" key visible
+# 5. Click anywhere on the article body: sidebar closes
+# 6. Press Escape with sidebar open: sidebar closes
+# 7. Select fewer than 20 characters: no sidebar, toast appears
+
+# ── Confirm no regressions on backend tests ──────────────────────────────
+cd ..   # back to repo root
+python -m pytest tests/unit/ tests/integration/ tests/contract/ -q
+# Expected: all pass, no new failures
+
+# ── Run E2E tests (requires built extension + live backend) ──────────────
+export EXTENSION_DIST_PATH=./extension/dist
+export BACKEND_URL=https://your-claimtrace-service.onrender.com
+export EXTENSION_ID=<your-extension-id>
+
+cd tests/e2e
+npm install
+npx jest test_extension_core.spec.ts --testTimeout=30000
+# Expected: E2E-EXT-01…06 pass, E2E-API-01 pass, E2E-API-05 pass
+
+# ── AC-13 explicit check (sidebar ≤ 300 ms) ─────────────────────────────
+# Confirmed by E2E-EXT-01 measuring injectionMs < 300
+
+# ── AC-14 explicit check (host layout unchanged) ────────────────────────
+# Confirmed by E2E-EXT-03 comparing getBoundingClientRect() before/after
+
+# ── Confirm POST /api/verify fires from extension (Network tab) ──────────
+# 1. Open the sidebar DevTools: right-click inside the sidebar → Inspect
+# 2. Go to the Network tab
+# 3. Trigger a verification
+# 4. Confirm: POST https://your-render-url/api/verify → Status 200
+# 5. Confirm: Request Origin header = chrome-extension://<your-id>
+# 6. Confirm: Response body contains { "verdicts": [...], "request_id": "..." }
+```
+
+All gate conditions must be green before proceeding:
+- tsc --noEmit exits 0
+- vite build succeeds with correct dist/ structure
+- E2E-EXT-01 (injection < 300 ms)
+- E2E-EXT-02 (API result renders in sidebar)
+- E2E-EXT-03 (host layout unchanged)
+- E2E-EXT-04 (outside click closes)
+- E2E-EXT-05 (Escape closes)
+- E2E-EXT-06 (short selection: no sidebar, toast shown)
+- E2E-API-01 (200, verdicts present, < 7500 ms)
+- E2E-API-05 (/health 200)
+- All backend tests: no regressions
+
+---
+
+## Update CLAUDE.md
+
+After all gate checks pass, update CLAUDE.md as follows:
+
+1. Update the Phase 7 row in the phase table:
+   | 7 | Chrome Extension Core | ✅ COMPLETE | AC-13, AC-14, E2E-EXT-01…06, E2E-API-01, E2E-API-05 | phase7 | manifest.json (activeTab + contextMenus, CSP), content.ts (mouseup + debounce + validation + stripHtml + iframe injection + postMessage bridge + close behaviour), background.ts (context menu relay), sidebar/main.tsx (SIDEBAR_READY handshake + AbortController + verify() call + stub render), sidebar/api.ts (typed fetch wrapper with VerifyError), Vite MV3 multi-entry build |
+
+2. Update "Current Working Phase":
+   Active phase: Phase 8 — Sidebar UI
+   Next action: Implement ClaimCard, VerdictBadge, ConfidenceMeter,
+   SourceList, ReasoningPanel, LoadingState (5 stages), ErrorCard,
+   Retry control, and ARIA labels in extension/sidebar/components/
+   per §12 Phase 8 and FR-30…FR-35, FR-8a
+   Blocking issue: None
+
+3. Leave all other sections unchanged.
+
+---
+
+## Commit and Push
+
+```bash
+git add -A
+git commit -m "Phase 7: Chrome Extension Core
+
+Implements:
+- manifest.json: MV3, activeTab + contextMenus only (NFR-14), CSP
+  blocks inline scripts (NFR-18), sidebar in web_accessible_resources
+- background.ts: context menu registration on install, relay to
+  content script via chrome.tabs.sendMessage
+- content.ts: mouseup capture with 150ms debounce (FR-2),
+  stripHtmlAndNormalise() pre-validation (FR-4), length validation
+  20–2000 chars with inline toast messages (FR-3), same-origin iframe
+  support + cross-origin guard (FR-4a), context menu relay path (FR-4b),
+  synchronous sidebar iframe injection ≤ 300ms (FR-5, AC-13),
+  position:fixed isolation — zero host layout impact (FR-6, AC-14),
+  postMessage bridge with EXTENSION_ORIGIN validation on both sides
+  (NFR-16, §6.5), SIDEBAR_READY handshake before VERIFY_REQUEST send,
+  outside-click + Escape close with AbortController delegation to
+  sidebar (FR-8)
+- sidebar/types.ts: frontend mirror of VerificationResult + all nested
+  types + postMessage contract types (§7.1–§7.8, §6.5)
+- sidebar/api.ts: typed fetch wrapper, VerifyError with status + retry-
+  after, Idempotency-Key header, signal propagation, no PII logging
+  (§6.1, NFR-12)
+- sidebar/main.tsx: SIDEBAR_READY announce on mount, VERIFY_REQUEST
+  listener with EXTENSION_ORIGIN validation, AbortController per
+  request cancelled on unmount, state machine (idle/loading/success/
+  error), Phase 7 stub render (Phase 8 replaces with ClaimCard tree)
+- vite.config.ts: multi-entry MV3 build, content.js + background.js
+  as flat IIFE outputs, sidebar as React SPA with HTML entry
+- E2E tests: E2E-EXT-01…06, E2E-API-01, E2E-API-05 (Puppeteer)
+
+Phase 7 gate results:
+- tsc --noEmit: PASS
+- vite build: PASS (dist/ structure verified)
+- E2E-EXT-01 (sidebar < 300ms): PASS
+- E2E-EXT-02 (API result in sidebar): PASS
+- E2E-EXT-03 (host layout unchanged): PASS
+- E2E-EXT-04 (outside click closes): PASS
+- E2E-EXT-05 (Escape closes): PASS
+- E2E-EXT-06 (short selection toast): PASS
+- E2E-API-01 (200, verdicts, < 7500ms): PASS
+- E2E-API-05 (/health 200): PASS
+- Backend regression tests: NO REGRESSIONS
+
+Spec ref: ClaimTrace SRS v3.0 §12 Phase 7, FR-1–FR-8a, FR-4b,
+NFR-14, NFR-15, NFR-16, NFR-18, NFR-19, §6.5, §15.5, AC-13, AC-14"
+
+git push origin main
+git checkout -b phase7
+git push origin phase7
+git checkout main
+```
+
+Print when done:
+✅ Phase 7 Complete — branch phase7 pushed
+CLAUDE.md updated — Active phase: Phase 8 — Sidebar UI
+Next: implement ClaimCard, VerdictBadge, ConfidenceMeter, SourceList,
+ReasoningPanel, LoadingState, ErrorCard, Retry, and ARIA in
+extension/sidebar/components/ per FR-30…FR-35, FR-8a, AC-15…19, AC-23

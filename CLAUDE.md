@@ -160,7 +160,7 @@ claimtrace/
 ---
 
 ## Current build phase
-**PHASE: 6 — Verdict Synthesis + Full API — COMPLETE**
+**PHASE: 7 — Chrome Extension Core — COMPLETE**
 
 ---
 
@@ -516,7 +516,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | 4.5 | Intra-Claim Conflict | ✅ COMPLETE | UT-ICA-01…07, IT-05, IT-06 | phase4-5 | detect_intra_conflict() with cred > 6.0 threshold, URL hallucination guard, conservative timeout default; added to orchestrator asyncio.gather batch alongside context_analysis |
 | 5 | Cross-Reference | ✅ COMPLETE | UT-CRA-01…05, IT-12 | phase5 | cross_reference() with dedup guard (url_a==url_b rejected), deterministic severity = severity_llm × (mean_cred/10), 2.5s timeout, empty on failure; wired after per-claim gather in orchestrator (claims ≥ 2 gate); cross_conflicts added to pipeline_state |
 | 6 | Verdict Synthesis + Full API | ✅ COMPLETE | UT-VS-01…19, IT-08, IT-11, CT-01…06, AC-9, AC-11 | phase6 | synthesise_verdict() with deterministic metrics + verdict rules + Primary Judge + conditional Arbiter + all hallucination guards; POST /api/verify fully wired with cache + rate limiting |
-| 7 | Chrome Extension Core | ⬜ NOT STARTED | AC-13, AC-14, E2E-EXT-01 | phase7 | |
+| 7 | Chrome Extension Core | ✅ COMPLETE | AC-13, AC-14, E2E-EXT-01…06, E2E-API-01, E2E-API-05 | phase7 | manifest.json (activeTab + contextMenus, CSP), content.ts (mouseup + debounce + validation + stripHtml + iframe injection + postMessage bridge + close behaviour), background.ts (context menu relay), sidebar/main.tsx (SIDEBAR_READY handshake + AbortController + verify() call + stub render), sidebar/api.ts (typed fetch wrapper with VerifyError), Vite MV3 multi-entry build |
 | 8 | Sidebar UI | ⬜ NOT STARTED | AC-15…19, AC-23 | phase8 | |
 | 9 | Hardening & Ship | ⬜ NOT STARTED | All ACs, §16.10 | phase9 | |
 
@@ -526,8 +526,8 @@ Status values:
 - ⬜ NOT STARTED — no relevant files or branch
 
 ## Current Working Phase
-**Active phase:** Phase 7 — Chrome Extension Core
-**Next action:** Implement `extension/manifest.json`, `extension/content.js`, `extension/background.js`, and `extension/sidebar/` React app scaffold with Vite MV3 build config per §12 Phase 7
+**Active phase:** Phase 8 — Sidebar UI
+**Next action:** Implement ClaimCard, VerdictBadge, ConfidenceMeter, SourceList, ReasoningPanel, LoadingState (5 stages), ErrorCard, Retry control, and ARIA labels in extension/sidebar/components/ per §12 Phase 8 and FR-30…FR-35, FR-8a
 **Blocking issue (if any):** None
 
 ## Key File Locations
