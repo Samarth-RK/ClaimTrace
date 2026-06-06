@@ -31,7 +31,7 @@ export interface RankedSource {
   role: SourceRole;
   recency_estimated: boolean;
   summary: string;
-  domain_unknown?: boolean;
+  domain_unknown: boolean;
 }
 
 export interface ReasoningChain {

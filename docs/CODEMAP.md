@@ -5,7 +5,7 @@
 > Status legend: ✅ implemented · 🧩 partial (grows in later phases) · 🟡 stub · ⬜ placeholder/empty.
 > Keep this in sync when you add, remove, or substantially change a file.
 
-_Last updated: Phase 5 complete (Cross-Reference)._
+_Last updated: Phase 7 complete (Chrome Extension Core). Phases 6–7 reflected below._
 
 ---
 
@@ -13,11 +13,11 @@ _Last updated: Phase 5 complete (Cross-Reference)._
 
 | File | Spec | Status | Purpose |
 |---|---|---|---|
-| `main.py` | §6, §12 | 🧩 | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` is a **501 stub** until Phase 6. CORS pinned to extension origin, request-ID + rate-limit middleware, lifespan startup validation. |
+| `main.py` | §6, §12 | ✅ | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` **fully wired** (cache → pipeline → sentinel→422 → cache write). CORS pinned to extension origin, `OriginCheckMiddleware` (403), request-ID + rate-limit middleware, lifespan startup validation. |
 | `models.py` | §7 | ✅ | **Single source of truth** for all Pydantic v2 contracts + LLM abstraction (`Claim`, `RawSource`, `RankedSource`, `IntraConflictResult`, `ConflictPair`, `EvidenceMetrics`, `ClaimVerdict`, `VerificationResult`, `LLMMessage/Response/Provider`, all enums). Written first; agents import types from here only. |
-| `orchestrator.py` | §5.1, §12, §13 | 🧩 | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context‖intra-conflict), hard 8s/claim timeout, failure isolation → cross_reference (when claims ≥ 2). Returns `pipeline_state` dict (`claim_results: list[dict]`, `cross_conflicts: list[ConflictPair]`). Phase 6 adds verdict + returns `VerificationResult`. |
+| `orchestrator.py` | §5.1, §12, §13 | ✅ | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context‖intra-conflict), hard 8s/claim timeout, failure isolation → cross_reference (claims ≥ 2) → verdict synthesis. Returns `VerificationResult`, or sentinel dict (`{"error": "language_not_supported"|"no_claims"}`) on early exit. `pipeline_state` is internal only. |
 | `config.py` | §15.3 | ✅ | `startup_validation()` (required-env check, raises on missing) + `get_config()` (env→dict for orchestrator). |
-| `cache.py` | §13.4 | ✅ | In-process LRU + TTL cache, key = `SHA-256(normalised_text + "\|" + host)`. Not yet wired into the route (Phase 6). |
+| `cache.py` | §13.4 | ✅ | In-process LRU + TTL cache, key = `SHA-256(normalised_text + "\|" + host)`. Wired into `/api/verify` (cache hit → `cache_hit=true`). |
 | `ratelimit.py` | NFR-10/11 | ✅ | Token-bucket `RateLimitMiddleware`; IPs stored as salted SHA-256 only. |
 | `metrics.py` | §14.2 | ✅ | Prometheus counters/histograms; `get_metrics()` text exposition. |
 | `logging_setup.py` | §14 | ✅ | Structured JSON logging to stdout; never logs text/IPs (NFR-12). |
@@ -32,7 +32,7 @@ _Last updated: Phase 5 complete (Cross-Reference)._
 | `context_analysis.py` | §8.4 | ✅ | `analyse_context(claim, ranked, provider)` → `str \| None`. 500-char truncation, LLM gap detection, `"Context missing:"` prefix guard, 300-char cap, None on any failure. |
 | `intra_claim_conflict.py` | §8.5 | ✅ | `detect_intra_conflict(claim, ranked, provider)` → `IntraConflictResult`. cred > 6.0 pre-filter (deterministic, hardcoded), LLM conflict detection, URL hallucination guard on SourcePair URLs, conservative default on any failure. |
 | `cross_reference.py` | §8.6 | ✅ | `cross_reference(claim_sources, provider)` → `list[ConflictPair]`. Runs only when claims_processed ≥ 2; guard skips LLM if < 2 claims have sources. Dedup guard rejects same-URL pairs; severity_final = severity_llm × (mean_cred/10). 2.5s timeout; empty list on any failure. |
-| `verdict_synthesizer.py` | §8.7 | ⬜ | **Phase 6** — not yet created. Deterministic metrics → Primary Judge → conditional Arbiter. |
+| `verdict_synthesizer.py` | §8.7 | ✅ | `synthesise_verdict(claim, ranked, context_gap, intra, cross, provider)` → `ClaimVerdict`. Deterministic metrics → §9.3 rules (authoritative) → Primary Judge (advisory) → conditional Arbiter → all hallucination guards. `build_error_verdict()` for failed claims. |
 
 ### `app/utils/` — deterministic helpers + LLM seam
 
@@ -72,21 +72,30 @@ _Last updated: Phase 5 complete (Cross-Reference)._
 | `unit/test_context.py` | ✅ | UT-CAA-01…06 (Phase 4). |
 | `unit/test_intra_conflict.py` | ✅ | UT-ICA-01…07 (Phase 4.5). |
 | `unit/test_cross_reference.py` | ✅ | UT-CRA-01…05 + 06…09 audit-added (Phase 5); 100% agent coverage. |
-| `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5); IT-12 (Phase 5 — single-claim → cross_reference not called). |
-| `contract/test_placeholder.py` | ⬜ | Placeholder until contract tests land. |
+| `unit/test_verdict_synthesizer.py` | ✅ | UT-VS-01…19 (Phase 6). |
+| `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5); IT-12 (Phase 5); IT-08, IT-11 (Phase 6). |
+| `contract/test_contracts.py` | ✅ | CT-01…07 (Phase 6) — `/api/verify` 200/422/429/403 shapes, `/health`/`/ready`, cache_hit. |
 | `golden_set/claims.json` | 🧩 | Golden dataset for §16.7 validation (Phase 9). |
-| `e2e/ · performance/ · security/ · fixtures/` | ⬜ | `.gitkeep` placeholders — populated in later phases. |
+| `e2e/test_extension_core.spec.ts` | 🧩 | E2E-EXT-01…06 + E2E-API-01/05 (Puppeteer). Pre-release/manual: needs headful Chrome + loaded extension + live backend; not in per-commit CI (§16.6). |
+| `performance/ · security/ · fixtures/` | ⬜ | `.gitkeep` placeholders — populated in later phases. |
 
 **Test pattern:** patch `app.agents.<module>.call_llm_with_retry` with `AsyncMock` returning `MagicMock(content=...)`; use local `make_*` factories. See CLAUDE.md → Testing conventions.
 
 ---
 
-## `extension/` — Chrome MV3 (Phases 7–8)
+## `extension/` — Chrome MV3 (Phase 7 core done; Phase 8 = full UI)
 | Path | Status | Purpose |
 |---|---|---|
-| `manifest.json` | 🧩 | MV3 manifest. **Never add `host_permissions`.** |
-| `content.js` / `background.js` | 🧩 | Vanilla-JS content + service worker scaffolding. |
-| `sidebar/` | ⬜ | React 18 + Vite sidebar app (Phase 8). |
+| `manifest.json` | ✅ | MV3 manifest: `permissions: ["activeTab","contextMenus"]` only (**never add `host_permissions`**), CSP `script-src 'self'; object-src 'none';`, sidebar in `web_accessible_resources`. |
+| `background.ts` | ✅ | Service worker: registers the "Verify with ClaimTrace" context menu on install + relays clicks to the active tab (`chrome.tabs.sendMessage`). Compiles to `dist/background.js`. |
+| `content.ts` | ✅ | Content script: `mouseup` (150 ms debounce) + context-menu capture → `stripHtmlAndNormalise()` → 20–2000 char gate w/ toasts → synchronous iframe injection (≤300 ms) → origin-validated `postMessage` bridge (SIDEBAR_READY handshake) → outside-click/Escape close. Compiles to `dist/content.js`. |
+| `sidebar/index.html` | ✅ | React 18 mount shell; external `type=module` script only (CSP-safe). |
+| `sidebar/main.tsx` | 🧩 | Phase 7 **stub**: SIDEBAR_READY announce, VERIFY_REQUEST listener, AbortController lifecycle, idle/loading/success/error state, raw-JSON render. Phase 8 replaces the render with the component tree. |
+| `sidebar/api.ts` | ✅ | `verify()` typed fetch wrapper + `VerifyError` (status/retry-after/code); Idempotency-Key, signal propagation, no PII logging. |
+| `sidebar/types.ts` | ✅ | Frontend mirror of `VerificationResult` + nested types + postMessage contract types (no backend import). |
+| `sidebar/components/` | ⬜ | ClaimCard, VerdictBadge, ConfidenceMeter, SourceList, ReasoningPanel, LoadingState, ErrorCard (Phase 8). |
+| `vite.config.ts` | ✅ | MV3 multi-entry build: content/background flat outputs, sidebar HTML SPA; `VITE_BACKEND_URL` define. |
+| `tsconfig.json` / `tsconfig.node.json` | ✅ | Strict TS (`chrome`+`vite/client` types) for extension code; node-typed config for `vite.config.ts`. |
 
 ---
 

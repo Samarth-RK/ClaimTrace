@@ -60,6 +60,12 @@ Permanent verification and handoff document for Phase 6 (Verdict Synthesis + Ful
 **Phase 6 manual test guide:** `docs/Phase6/phase6_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 6 check locally, including UT-VS tests, IT-08/IT-11, CT-01…07, interactive verdict-rule/priority/hallucination-guard snippets, and a live `/api/verify` smoke test (cache hit, origin guard, validation, rate limit).
 
+**Phase 7 audit artifact:** `docs/Phase7/PHASE7.md`
+Permanent verification and handoff document for Phase 7 (Chrome Extension Core). Contains: scope, files delivered, the SIDEBAR_READY handshake + abort-ownership architecture, full FR/NFR requirements map, the frontend↔backend contract-consistency audit (types.ts vs models.py), gate results (tsc clean, vite build, 107 backend tests green), audit findings + non-blocking nits, the four open decisions (D1 CI extension job, D2 eslint/prettier, D3 domain_unknown mirror, D4 manual E2E gate), known limitations, and regression checks.
+
+**Phase 7 manual test guide:** `docs/Phase7/phase7_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 7 check locally, including backend regression, `npm run typecheck`/`build`, loading the unpacked extension + pinning its ID into `ALLOWED_EXTENSION_ORIGIN`, the AC-13/AC-14/FR-3/FR-8 smoke test, the live POST `/api/verify` network check, edge-case UX paths, the manifest/permission review, and the optional Puppeteer E2E run.
+
 ---
 
 ## Stack
@@ -70,7 +76,7 @@ Step-by-step commands for manually verifying every Phase 6 check locally, includ
 - **Search:** Serper API (primary, free signup credits), Brave Search (optional free-tier fallback)
 - **Cost:** $0 — entire V1 stack runs on free tiers (Gemini, Serper/Brave, Render); see spec §15.0
 - **Frontend:** React 18, TypeScript, Vite (MV3-compatible)
-- **Extension:** Chrome MV3, content.js + background.js (vanilla JS)
+- **Extension:** Chrome MV3, content.ts + background.ts (TypeScript, Vite-compiled to content.js/background.js)
 - **Hosting:** Render free tier
 - **Test:** pytest + pytest-asyncio, vitest, Puppeteer (E2E only)
 - **Lint/type:** ruff, mypy (strict), eslint, tsc, import-linter
