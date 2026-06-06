@@ -167,9 +167,14 @@ async def cross_reference(
                     claim_b_id,
                 )
                 continue
-            # 4d: Dedup guard — both sources from the identical claim set means no
-            # cross-claim information (the same source supporting both claims is
-            # consistent, not conflicting; spec §8.6 "no self-conflict")
+            # 4d: Dedup-before-comparison guard (§8.6 Deterministic: "Sources
+            # appearing in multiple claims' sets are deduplicated before comparison").
+            # Two URLs with IDENTICAL claim-membership carry no cross-claim signal:
+            # either both live only in the same single claim (an intra-claim pair the
+            # LLM mislabeled — that belongs to §8.5, not here) or both are shared
+            # across the exact same set of claims (the same logical evidence position
+            # on both sides). Distinct sources from different claims always have
+            # different membership sets, so legitimate cross-claim pairs are unaffected.
             if url_to_claim_ids.get(url_a) == url_to_claim_ids.get(url_b):
                 logger.warning(
                     "cross_reference: both sources from identical claim set — rejected: "

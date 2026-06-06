@@ -1,4 +1,5 @@
-# §16.3 CrossReferenceAgent unit tests — UT-CRA-01 through UT-CRA-05
+# §16.3 CrossReferenceAgent unit tests — UT-CRA-01…05 (spec gate)
+# + UT-CRA-06…09 (audit-added: defensive guard coverage → 100% agent coverage)
 import asyncio
 import json
 from datetime import datetime, timezone
@@ -189,6 +190,144 @@ async def test_cra_05_timeout_returns_empty(mock_provider):
         "app.agents.cross_reference.call_llm_with_retry", new_callable=AsyncMock
     ) as mock_llm:
         mock_llm.side_effect = asyncio.TimeoutError()
+        result = await cross_reference(claim_sources, mock_provider)
+
+    assert result == []
+
+
+# UT-CRA-06 (audit-added): pairs citing a URL not in the input set are rejected
+# (covers the source_a_url and source_b_url hallucination guards, §8.6).
+@pytest.mark.asyncio
+async def test_cra_06_hallucinated_urls_rejected(mock_provider):
+    url_a = "https://reuters.com/article/1"
+    url_b = "https://apnews.com/article/2"
+    claim_sources = {
+        "claim-1": [make_ranked_source(url_a, credibility=8.0)],
+        "claim-2": [make_ranked_source(url_b, credibility=8.0)],
+    }
+    # Pair 1 hallucinates source_a_url; pair 2 hallucinates source_b_url.
+    bad = MagicMock(
+        content=json.dumps(
+            {
+                "conflict_pairs": [
+                    {
+                        "claim_a_id": "claim-1",
+                        "claim_b_id": "claim-2",
+                        "source_a_url": "https://fake-hallucinated.com/x/1",
+                        "source_b_url": url_b,
+                        "conflict_description": "Fake A.",
+                        "severity": 0.9,
+                    },
+                    {
+                        "claim_a_id": "claim-1",
+                        "claim_b_id": "claim-2",
+                        "source_a_url": url_a,
+                        "source_b_url": "https://fake-hallucinated.com/x/2",
+                        "conflict_description": "Fake B.",
+                        "severity": 0.9,
+                    },
+                ]
+            }
+        )
+    )
+    with patch(
+        "app.agents.cross_reference.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = bad
+        result = await cross_reference(claim_sources, mock_provider)
+
+    assert result == []
+
+
+# UT-CRA-09 (audit-added): fewer than 2 claims with non-empty source sets → the LLM is
+# never called and an empty list is returned (sparse-input guard, §8.6 / FR-23).
+@pytest.mark.asyncio
+async def test_cra_09_sparse_input_skips_llm(mock_provider):
+    claim_sources = {
+        "claim-1": [
+            make_ranked_source("https://reuters.com/article/1", credibility=8.0)
+        ],
+        "claim-2": [],  # second claim has no surviving sources
+    }
+    with patch(
+        "app.agents.cross_reference.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        result = await cross_reference(claim_sources, mock_provider)
+
+    mock_llm.assert_not_called()
+    assert result == []
+
+
+# UT-CRA-07 (audit-added): a pair referencing an unknown claim_id is rejected (§8.6).
+@pytest.mark.asyncio
+async def test_cra_07_invalid_claim_id_rejected(mock_provider):
+    url_a = "https://reuters.com/article/1"
+    url_b = "https://apnews.com/article/2"
+    claim_sources = {
+        "claim-1": [make_ranked_source(url_a, credibility=8.0)],
+        "claim-2": [make_ranked_source(url_b, credibility=8.0)],
+    }
+    bad = MagicMock(
+        content=json.dumps(
+            {
+                "conflict_pairs": [
+                    {
+                        "claim_a_id": "claim-99",  # unknown claim
+                        "claim_b_id": "claim-2",
+                        "source_a_url": url_a,
+                        "source_b_url": url_b,
+                        "conflict_description": "Cites a claim that does not exist.",
+                        "severity": 0.9,
+                    }
+                ]
+            }
+        )
+    )
+    with patch(
+        "app.agents.cross_reference.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = bad
+        result = await cross_reference(claim_sources, mock_provider)
+
+    assert result == []
+
+
+# UT-CRA-08 (audit-added): two distinct URLs with identical claim-membership are an
+# intra-claim mislabel, not a cross-claim conflict → rejected by the dedup guard (§8.6).
+@pytest.mark.asyncio
+async def test_cra_08_identical_membership_rejected(mock_provider):
+    url_a = "https://reuters.com/article/1"
+    url_b = "https://reuters.com/article/2"  # also only in claim-1
+    claim_sources = {
+        "claim-1": [
+            make_ranked_source(url_a, credibility=8.0, role=SourceRole.SUPPORTING),
+            make_ranked_source(url_b, credibility=8.0, role=SourceRole.CONTRADICTING),
+        ],
+        "claim-2": [
+            make_ranked_source("https://apnews.com/article/3", credibility=8.0)
+        ],
+    }
+    # LLM mislabels two of claim-1's own sources as a cross-claim pair.
+    bad = MagicMock(
+        content=json.dumps(
+            {
+                "conflict_pairs": [
+                    {
+                        "claim_a_id": "claim-1",
+                        "claim_b_id": "claim-2",
+                        "source_a_url": url_a,
+                        "source_b_url": url_b,
+                        "conflict_description": "Both sources belong to claim-1 only.",
+                        "severity": 0.9,
+                    }
+                ]
+            }
+        )
+    )
+    with patch(
+        "app.agents.cross_reference.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = bad
         result = await cross_reference(claim_sources, mock_provider)
 
     assert result == []

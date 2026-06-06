@@ -71,7 +71,7 @@ _Last updated: Phase 5 complete (Cross-Reference)._
 | `unit/test_ranking.py` | ✅ | UT-RNK-01…12. |
 | `unit/test_context.py` | ✅ | UT-CAA-01…06 (Phase 4). |
 | `unit/test_intra_conflict.py` | ✅ | UT-ICA-01…07 (Phase 4.5). |
-| `unit/test_cross_reference.py` | ✅ | UT-CRA-01…05 (Phase 5). |
+| `unit/test_cross_reference.py` | ✅ | UT-CRA-01…05 + 06…09 audit-added (Phase 5); 100% agent coverage. |
 | `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5); IT-12 (Phase 5 — single-claim → cross_reference not called). |
 | `contract/test_placeholder.py` | ⬜ | Placeholder until contract tests land. |
 | `golden_set/claims.json` | 🧩 | Golden dataset for §16.7 validation (Phase 9). |
