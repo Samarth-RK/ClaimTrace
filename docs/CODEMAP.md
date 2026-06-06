@@ -70,7 +70,8 @@ _Last updated: Phase 4.5 complete (Intra-Claim Conflict Detection)._
 | `unit/test_retrieval.py` | ✅ | UT-ERA-01…08. |
 | `unit/test_ranking.py` | ✅ | UT-RNK-01…12. |
 | `unit/test_context.py` | ✅ | UT-CAA-01…06 (Phase 4). |
-| `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4) — orchestrator wiring, timeout isolation. |
+| `unit/test_intra_conflict.py` | ✅ | UT-ICA-01…07 (Phase 4.5). |
+| `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5) — orchestrator wiring, timeout isolation, concurrent context‖conflict. |
 | `contract/test_placeholder.py` | ⬜ | Placeholder until contract tests land. |
 | `golden_set/claims.json` | 🧩 | Golden dataset for §16.7 validation (Phase 9). |
 | `e2e/ · performance/ · security/ · fixtures/` | ⬜ | `.gitkeep` placeholders — populated in later phases. |

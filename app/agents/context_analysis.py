@@ -85,7 +85,16 @@ async def analyse_context(
             return None
 
         if raw.lower().startswith("context missing:"):
-            return raw[:300]
+            # §8.4 Hallucination Guard: a valid gap string starts with the prefix AND
+            # is within the 300-char budget. If the LLM ignored the budget, distrust the
+            # whole output and coerce to None rather than emit a truncated fragment.
+            if len(raw) > 300:
+                logger.warning(
+                    "analyse_context: gap string exceeds 300 chars for claim %s — coercing to None",
+                    claim.id,
+                )
+                return None
+            return raw
 
         logger.warning(
             "analyse_context: unexpected LLM response for claim %s — treating as no gap: %r",

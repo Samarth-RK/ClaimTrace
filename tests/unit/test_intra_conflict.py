@@ -220,3 +220,44 @@ async def test_ica_06_hallucinated_url_pair_rejected(mock_provider):
         result = await detect_intra_conflict(make_claim(), sources, mock_provider)
     # The hallucinated pair must be rejected
     assert len(result.conflict_pairs) == 0
+
+
+# UT-ICA-07: out-of-range severity is clamped to [0,1]; source_a hallucination also rejected
+@pytest.mark.asyncio
+async def test_ica_07_severity_clamped_and_source_a_rejected(mock_provider):
+    sources = [
+        make_ranked_source(
+            "https://reuters.com/article/1", credibility=7.5, role=SourceRole.SUPPORTING
+        ),
+        make_ranked_source(
+            "https://apnews.com/article/1",
+            credibility=7.5,
+            role=SourceRole.CONTRADICTING,
+        ),
+    ]
+    # severity 1.7 is out of range (must clamp to 1.0); source_a_url is hallucinated
+    # (must reject the pair), so the result degrades to the conservative default.
+    bad_response = MagicMock(
+        content=json.dumps(
+            {
+                "intra_conflict": True,
+                "severity": 1.7,
+                "conflict_pairs": [
+                    {
+                        "source_a_url": "https://fake-hallucinated-source.com/article/999",
+                        "source_b_url": "https://apnews.com/article/1",
+                        "conflict_description": "Hallucinated source A contradicts AP.",
+                    }
+                ],
+            }
+        )
+    )
+    with patch(
+        "app.agents.intra_claim_conflict.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = bad_response
+        result = await detect_intra_conflict(make_claim(), sources, mock_provider)
+    # source_a_url not in input → pair rejected → all pairs gone → conservative default
+    assert result.intra_conflict is False
+    assert result.severity == 0.0
+    assert result.conflict_pairs == []

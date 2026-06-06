@@ -36,6 +36,18 @@ Permanent verification and handoff document for Phase 3 (Evidence Ranking). Cont
 **Phase 3 manual test guide:** `docs/Phase3/phase3_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 3 check locally, including UT-RNK tests, AC-4/5/20/21 checks, interactive deterministic-scoring snippets, and a full mocked-LLM agent run.
 
+**Phase 4 audit artifact:** `docs/Phase4/PHASE4.md`
+Permanent verification and handoff document for Phase 4 (Context Analysis + Parallel Orchestrator). Contains: scope, context-agent pipeline, orchestrator per-claim `asyncio.gather` + 8 s hard cap + failure isolation, test coverage map (UT-CAA-01…06, IT-01/02/09), AC-7 status (structural), the §8.4 over-300-char coerce-to-None hardening, the §7.9 pipeline-state shape decision, CI results, known limitations, and regression checks.
+
+**Phase 4 manual test guide:** `docs/Phase4/phase4_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 4 check locally, including UT-CAA tests, IT-01/02/09, the context-guard checks, interactive gap/no-gap/oversized/timeout/snippet-cap snippets, and an orchestrator wall-clock + failure-isolation proof.
+
+**Phase 4.5 audit artifact:** `docs/Phase4.5/PHASE4.5.md`
+Permanent verification and handoff document for Phase 4.5 (Intra-Claim Conflict Detection). Contains: scope, 5-step pipeline, deterministic cred>6.0 threshold, URL hallucination guard, orchestrator concurrent-gather wiring, test coverage map (UT-ICA-01…07, IT-05, IT-06), CI results, settled decisions (in-agent URL check; str-vs-HttpUrl), known limitations, and regression checks.
+
+**Phase 4.5 manual test guide:** `docs/Phase4.5/phase4.5_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 4.5 check locally, including UT-ICA tests, IT-05/IT-06, interactive conflict/low-cred/hallucination/timeout snippets, and an orchestrator concurrency proof.
+
 ---
 
 ## Stack
@@ -489,7 +501,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | 2 | Evidence Retrieval | ✅ COMPLETE | UT-ERA-01…08, AC-8 | phase2 | serper.py + brave.py + retrieve_evidence(); fallback, dedup, tracking-strip, published_at parsing all implemented |
 | 3 | Evidence Ranking | ✅ COMPLETE | UT-RNK-01…12, AC-4, AC-5, AC-20, AC-21 | phase3 | rank_evidence() with deterministic credibility + recency scoring, LLM relevance + role, URL hallucination guard, top-5 selection |
 | 4 | Context Analysis + Parallel Orchestrator | ✅ COMPLETE | UT-CAA-01…06, AC-7, IT-01, IT-02, IT-09 | phase4 | analyse_context() with 500-char truncation + prefix validation; orchestrator.py with asyncio.gather per-claim, hard 8s timeout, failure isolation |
-| 4.5 | Intra-Claim Conflict | ✅ COMPLETE | UT-ICA-01…06, IT-05, IT-06 | phase4-5 | detect_intra_conflict() with cred > 6.0 threshold, URL hallucination guard, conservative timeout default; added to orchestrator asyncio.gather batch alongside context_analysis |
+| 4.5 | Intra-Claim Conflict | ✅ COMPLETE | UT-ICA-01…07, IT-05, IT-06 | phase4-5 | detect_intra_conflict() with cred > 6.0 threshold, URL hallucination guard, conservative timeout default; added to orchestrator asyncio.gather batch alongside context_analysis |
 | 5 | Cross-Reference | ⬜ NOT STARTED | UT-CRA-01…05 | phase5 | |
 | 6 | Verdict Synthesis + Full API | ⬜ NOT STARTED | AC-1, AC-2, AC-9, AC-10 | phase6 | |
 | 7 | Chrome Extension Core | ⬜ NOT STARTED | AC-13, AC-14, E2E-EXT-01 | phase7 | |
