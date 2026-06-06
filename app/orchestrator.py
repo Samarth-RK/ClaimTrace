@@ -7,12 +7,15 @@ import asyncio
 import logging
 import time
 import uuid
+from datetime import datetime, timezone
 
 from app.models import (
     Claim,
+    ClaimVerdict,
     ConflictPair,
     IntraConflictResult,
     LLMProvider,
+    VerificationResult,
 )
 from app.agents.claim_extraction import extract_claims
 from app.agents.evidence_retrieval import retrieve_evidence
@@ -20,6 +23,7 @@ from app.agents.evidence_ranking import rank_evidence
 from app.agents.context_analysis import analyse_context
 from app.agents.intra_claim_conflict import detect_intra_conflict
 from app.agents.cross_reference import cross_reference
+from app.agents.verdict_synthesizer import synthesise_verdict, build_error_verdict
 from app.config import get_config
 
 logger = logging.getLogger(__name__)
@@ -104,23 +108,24 @@ async def _process_single_claim(
         }
 
 
+async def _build_error_verdict_async(claim_result: dict) -> ClaimVerdict:
+    """Async wrapper for build_error_verdict — allows use in asyncio.gather."""
+    return build_error_verdict(
+        claim=claim_result["claim"],
+        error_flag=claim_result["error"],
+    )
+
+
 async def run_pipeline(
     highlighted_text: str,
     source_url: str,
     provider: LLMProvider,
-) -> dict:
-    """Main pipeline entry point (Phase 5).
+) -> VerificationResult | dict:
+    """Main pipeline entry point (Phase 6).
 
-    Returns a pipeline_state dict. In Phase 6 this will be converted to a full
-    VerificationResult; for now it returns the raw state.
-
-    pipeline_state keys:
-      request_id, source_url, highlighted_text,
-      claims: list[Claim] | "language_not_supported" | [],
-      claim_results: list[dict],   # each: {claim, ranked_sources, context_gap,
-                                   #         intra_conflict_result, error}
-      cross_conflicts: list[ConflictPair],
-      pipeline_duration_ms: int
+    Returns VerificationResult on success, or a sentinel dict on early exit:
+      {"error": "language_not_supported"} — non-English input
+      {"error": "no_claims"}             — no falsifiable claims found
     """
     start = time.monotonic()
     config = get_config()
@@ -135,28 +140,12 @@ async def run_pipeline(
     )
 
     if extraction_result == "language_not_supported":
-        return {
-            "request_id": request_id,
-            "source_url": source_url,
-            "highlighted_text": highlighted_text,
-            "claims": "language_not_supported",
-            "claim_results": [],
-            "cross_conflicts": [],
-            "pipeline_duration_ms": int((time.monotonic() - start) * 1000),
-        }
+        return {"error": "language_not_supported"}
 
     claims: list[Claim] = extraction_result
 
     if not claims:
-        return {
-            "request_id": request_id,
-            "source_url": source_url,
-            "highlighted_text": highlighted_text,
-            "claims": [],
-            "claim_results": [],
-            "cross_conflicts": [],
-            "pipeline_duration_ms": int((time.monotonic() - start) * 1000),
-        }
+        return {"error": "no_claims"}
 
     # ── Step 2: Per-claim parallel pipeline ───────────────────────────────────
     # One claim's failure does not affect others (NFR-6)
@@ -164,28 +153,46 @@ async def run_pipeline(
     claim_results = await asyncio.gather(*claim_tasks)
 
     # ── Step 3: Cross-reference (FR-23 — only when claims_processed >= 2) ────
-    # Passes all claim source sets; cross_reference handles empty/sparse sets
-    # internally. Does not block synthesis on failure (§8.6 conservative default).
     cross_conflicts: list[ConflictPair] = []
     if len(claims) >= 2:
         claim_sources = {cr["claim"].id: cr["ranked_sources"] for cr in claim_results}
         cross_conflicts = await cross_reference(claim_sources, provider)
 
+    # ── Step 4: Verdict synthesis (per-claim, parallel) ───────────────────────
+    verdict_tasks = []
+    for cr in claim_results:
+        if cr["error"] is not None:
+            verdict_tasks.append(_build_error_verdict_async(cr))
+        else:
+            verdict_tasks.append(
+                synthesise_verdict(
+                    claim=cr["claim"],
+                    ranked_sources=cr["ranked_sources"],
+                    context_gap=cr["context_gap"],
+                    intra_conflict_result=cr["intra_conflict_result"],
+                    cross_conflicts=cross_conflicts,
+                    provider=provider,
+                )
+            )
+
+    verdicts: list[ClaimVerdict] = list(await asyncio.gather(*verdict_tasks))
+
     pipeline_duration_ms = int((time.monotonic() - start) * 1000)
     logger.info(
-        "Pipeline complete request_id=%s claims=%d cross_conflicts=%d duration_ms=%d",
+        "Pipeline complete request_id=%s claims=%d cross_conflicts=%d verdicts=%d duration_ms=%d",
         request_id,
         len(claims),
         len(cross_conflicts),
+        len(verdicts),
         pipeline_duration_ms,
     )
 
-    return {
-        "request_id": request_id,
-        "source_url": source_url,
-        "highlighted_text": highlighted_text,
-        "claims": claims,
-        "claim_results": list(claim_results),
-        "cross_conflicts": cross_conflicts,
-        "pipeline_duration_ms": pipeline_duration_ms,
-    }
+    return VerificationResult(
+        request_id=request_id,
+        source_url=source_url,
+        claims_processed=len(claims),
+        verdicts=verdicts,
+        inter_claim_conflicts=cross_conflicts,
+        pipeline_duration_ms=pipeline_duration_ms,
+        timestamp=datetime.now(timezone.utc),
+    )

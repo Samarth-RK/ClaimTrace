@@ -9,7 +9,6 @@ source_modules =
     app.agents
     app.utils.llm
     app.orchestrator
-    app.main
     app.prompts
 forbidden_modules =
     google

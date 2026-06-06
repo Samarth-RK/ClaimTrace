@@ -1,25 +1,32 @@
-# §12 Phase 0 — FastAPI application skeleton.
-# /health, /ready, /metrics implemented fully; /api/verify is a 501 stub.
+# §12 Phase 6 — FastAPI application. /api/verify fully wired.
+import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 load_dotenv()
 
+from app.cache import get_cache  # noqa: E402
 from app.config import startup_validation  # noqa: E402
 from app.logging_setup import configure_logging  # noqa: E402
 from app.metrics import get_metrics  # noqa: E402
 from app.models import VerifyRequest  # noqa: E402
+from app.orchestrator import run_pipeline  # noqa: E402
 from app.ratelimit import RateLimitMiddleware  # noqa: E402
+from app.utils.llm_provider import get_llm_provider  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 _startup_config: dict | None = None
 _startup_error: str | None = None
+
+_ALLOWED_ORIGIN_ENV = "ALLOWED_EXTENSION_ORIGIN"
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +81,25 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         return response
 
 
+class OriginCheckMiddleware(BaseHTTPMiddleware):
+    """Reject /api/ requests from non-extension origins (NFR-15).
+    Reads ALLOWED_EXTENSION_ORIGIN dynamically so tests can override it."""
+
+    async def dispatch(self, request: Request, call_next):
+        if request.url.path.startswith("/api/"):
+            allowed = os.getenv(_ALLOWED_ORIGIN_ENV, "")
+            if allowed:
+                origin = request.headers.get("origin", "")
+                if origin != allowed:
+                    return JSONResponse(
+                        status_code=403,
+                        content={"error": "forbidden_origin"},
+                    )
+        return await call_next(request)
+
+
 app.add_middleware(RequestIDMiddleware)
+app.add_middleware(OriginCheckMiddleware)
 
 
 # ---------------------------------------------------------------------------
@@ -109,9 +134,40 @@ async def metrics():
 
 @app.post("/api/verify")
 async def verify(request: Request, body: VerifyRequest):
-    """§6.1 — Stub (Phase 0). Full implementation in Phase 6."""
-    request_id = getattr(request.state, "request_id", str(uuid.uuid4()))
-    return JSONResponse(
-        status_code=501,
-        content={"error": "not_implemented", "request_id": request_id},
+    """§6.1 — Full verification pipeline with LRU cache and rate limiting."""
+    cache = get_cache()
+    cache_key = cache.make_key(body.highlighted_text, body.source_url)
+
+    cached = await cache.get(cache_key)
+    if cached:
+        logger.info(
+            "Cache hit request_id=%s",
+            getattr(request.state, "request_id", "unknown"),
+        )
+        return cached
+
+    provider = get_llm_provider()
+    result = await run_pipeline(
+        highlighted_text=body.highlighted_text,
+        source_url=body.source_url,
+        provider=provider,
     )
+
+    if isinstance(result, dict) and "error" in result:
+        if result["error"] == "language_not_supported":
+            raise HTTPException(
+                status_code=422,
+                detail="ClaimTrace currently supports English text only.",
+            )
+        if result["error"] == "no_claims":
+            raise HTTPException(
+                status_code=422,
+                detail="No verifiable factual claims found in the selected text.",
+            )
+
+    # At this point result is always VerificationResult (dict cases raised above)
+    from app.models import VerificationResult  # noqa: PLC0415
+
+    assert isinstance(result, VerificationResult)
+    await cache.set(cache_key, result)
+    return result
