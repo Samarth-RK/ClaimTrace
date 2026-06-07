@@ -5,7 +5,7 @@
 > Status legend: ✅ implemented · 🧩 partial (grows in later phases) · 🟡 stub · ⬜ placeholder/empty.
 > Keep this in sync when you add, remove, or substantially change a file.
 
-_Last updated: Phase 7 complete (Chrome Extension Core). Phases 6–7 reflected below._
+_Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 
 ---
 
@@ -13,7 +13,7 @@ _Last updated: Phase 7 complete (Chrome Extension Core). Phases 6–7 reflected 
 
 | File | Spec | Status | Purpose |
 |---|---|---|---|
-| `main.py` | §6, §12 | ✅ | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` **fully wired** (cache → pipeline → sentinel→422 → cache write). CORS pinned to extension origin, `OriginCheckMiddleware` (403), request-ID + rate-limit middleware, lifespan startup validation. |
+| `main.py` | §6, §12 | ✅ | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` **fully wired** (cache → pipeline → sentinel→422 → cache write). CORS pinned to extension origin, `OriginCheckMiddleware` (403), request-ID + rate-limit middleware, lifespan startup validation. ⚠️ 422s use `HTTPException(detail=…)` → body `{"detail":…}`, NOT the §6.1 `{"error":…}` envelope; the frontend keys on `body.error`, so AC-19 is blocked end-to-end until the Phase 9 envelope fix (PHASE8.md F-1). |
 | `models.py` | §7 | ✅ | **Single source of truth** for all Pydantic v2 contracts + LLM abstraction (`Claim`, `RawSource`, `RankedSource`, `IntraConflictResult`, `ConflictPair`, `EvidenceMetrics`, `ClaimVerdict`, `VerificationResult`, `LLMMessage/Response/Provider`, all enums). Written first; agents import types from here only. |
 | `orchestrator.py` | §5.1, §12, §13 | ✅ | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context‖intra-conflict), hard 8s/claim timeout, failure isolation → cross_reference (claims ≥ 2) → verdict synthesis. Returns `VerificationResult`, or sentinel dict (`{"error": "language_not_supported"|"no_claims"}`) on early exit. `pipeline_state` is internal only. |
 | `config.py` | §15.3 | ✅ | `startup_validation()` (required-env check, raises on missing) + `get_config()` (env→dict for orchestrator). |
@@ -77,25 +77,32 @@ _Last updated: Phase 7 complete (Chrome Extension Core). Phases 6–7 reflected 
 | `contract/test_contracts.py` | ✅ | CT-01…07 (Phase 6) — `/api/verify` 200/422/429/403 shapes, `/health`/`/ready`, cache_hit. |
 | `golden_set/claims.json` | 🧩 | Golden dataset for §16.7 validation (Phase 9). |
 | `e2e/test_extension_core.spec.ts` | 🧩 | E2E-EXT-01…06 + E2E-API-01/05 (Puppeteer). Pre-release/manual: needs headful Chrome + loaded extension + live backend; not in per-commit CI (§16.6). |
-| `performance/ · security/ · fixtures/` | ⬜ | `.gitkeep` placeholders — populated in later phases. |
+| `e2e/test_sidebar_ui.spec.ts` | 🧩 | E2E-EXT-02, AC-15, AC-16, AC-17(live), AC-23 (Puppeteer + axe-core). Pre-release/manual; intercepts `/api/verify` with a fixture for the offline checks, live verification for AC-17. `tests/e2e/` has no runner scaffold yet (set up per phase8_manual_test_guide.md §8). |
+| `performance/ · security/ · fixtures/` | ⬜ | `.gitkeep` placeholders — populated in Phase 9. |
 
 **Test pattern:** patch `app.agents.<module>.call_llm_with_retry` with `AsyncMock` returning `MagicMock(content=...)`; use local `make_*` factories. See CLAUDE.md → Testing conventions.
 
 ---
 
-## `extension/` — Chrome MV3 (Phase 7 core done; Phase 8 = full UI)
+## `extension/` — Chrome MV3 (Phase 7 core + Phase 8 sidebar UI done)
 | Path | Status | Purpose |
 |---|---|---|
 | `manifest.json` | ✅ | MV3 manifest: `permissions: ["activeTab","contextMenus"]` only (**never add `host_permissions`**), CSP `script-src 'self'; object-src 'none';`, sidebar in `web_accessible_resources`. |
 | `background.ts` | ✅ | Service worker: registers the "Verify with ClaimTrace" context menu on install + relays clicks to the active tab (`chrome.tabs.sendMessage`). Compiles to `dist/background.js`. |
 | `content.ts` | ✅ | Content script: `mouseup` (150 ms debounce) + context-menu capture → `stripHtmlAndNormalise()` → 20–2000 char gate w/ toasts → synchronous iframe injection (≤300 ms) → origin-validated `postMessage` bridge (SIDEBAR_READY handshake) → outside-click/Escape close. Compiles to `dist/content.js`. |
 | `sidebar/index.html` | ✅ | React 18 mount shell; external `type=module` script only (CSP-safe). |
-| `sidebar/main.tsx` | 🧩 | Phase 7 **stub**: SIDEBAR_READY announce, VERIFY_REQUEST listener, AbortController lifecycle, idle/loading/success/error state, raw-JSON render. Phase 8 replaces the render with the component tree. |
-| `sidebar/api.ts` | ✅ | `verify()` typed fetch wrapper + `VerifyError` (status/retry-after/code); Idempotency-Key, signal propagation, no PII logging. |
+| `sidebar/main.tsx` | ✅ | Phase 8 full render tree: SIDEBAR_READY announce, VERIFY_REQUEST listener, AbortController lifecycle, `lastPayload` ref for Retry (FR-35), `mapError()` (429/network/422/generic), idle/loading/success/error → LoadingState / ClaimCard[] / RequestError / InterConflictBanner. ⚠️ `mapError` keys 422 on `errorCode` which the backend doesn't yet emit — see PHASE8.md F-1 (Phase 9 backend fix). |
+| `sidebar/api.ts` | ✅ | **Frozen (Phase 7).** `verify()` typed fetch wrapper + `VerifyError` (status/retry-after/code from `body.error`); Idempotency-Key, signal propagation, no PII logging. |
 | `sidebar/types.ts` | ✅ | Frontend mirror of `VerificationResult` + nested types + postMessage contract types (no backend import). |
-| `sidebar/components/` | ⬜ | ClaimCard, VerdictBadge, ConfidenceMeter, SourceList, ReasoningPanel, LoadingState, ErrorCard (Phase 8). |
-| `vite.config.ts` | ✅ | MV3 multi-entry build: content/background flat outputs, sidebar HTML SPA; `VITE_BACKEND_URL` define. |
-| `tsconfig.json` / `tsconfig.node.json` | ✅ | Strict TS (`chrome`+`vite/client` types) for extension code; node-typed config for `vite.config.ts`. |
+| `sidebar/styles.css` | ✅ | Design tokens + all component CSS; verdict colours keyed on `data-verdict` (FR-33), AA-contrast (AC-23). Linked CSS (CSP-safe), system font stack. |
+| `sidebar/lib/verdictSummary.ts` | ✅ | Client-side FR-30 one-sentence summary derivation + `VERDICT_LABEL` map. |
+| `sidebar/components/` | ✅ | `VerdictBadge` (FR-33), `ConfidenceMeter` (FR-30), `SourceList` (FR-31/32), `ReasoningPanel` (FR-31/AC-16), `ClaimCard` (FR-30/34), `ErrorCard` (FR-34/AC-18; `role=alert` nested in `<article>`), `LoadingState` (FR-7, 5 stages), `RequestError` (FR-35/AC-19), `InterConflictBanner` (FR-29). |
+| `sidebar/components/__tests__/components.test.tsx` | ✅ | 15 Vitest tests: AC-15…19 (jsdom). |
+| `sidebar/fixtures.ts` | ✅ | Sample `VerificationResult`s (all 5 verdicts + 1 error claim) for component + E2E tests. |
+| `sidebar/test/setup.ts` · `vitest.config.ts` | ✅ | Testing-Library + jsdom setup; Vitest config (`include: sidebar/**/*.test.{ts,tsx}`). |
+| `vite.config.ts` | ✅ | **Frozen (Phase 7).** MV3 multi-entry build: content/background flat outputs, sidebar HTML SPA; `VITE_BACKEND_URL` define. |
+| `tsconfig.json` / `tsconfig.node.json` | ✅ | Strict TS (`chrome`+`vite/client` types); app tsconfig excludes vitest config + test dirs; node-typed config for `vite.config.ts`. |
+| `package.json` | ✅ | React 18 deps + `dev`/`build`/`typecheck`/`test`/`test:watch` scripts; vitest/jsdom/@testing-library/@axe-core/puppeteer devDeps. |
 
 ---
 

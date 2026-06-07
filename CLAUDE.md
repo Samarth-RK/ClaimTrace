@@ -66,6 +66,12 @@ Permanent verification and handoff document for Phase 7 (Chrome Extension Core).
 **Phase 7 manual test guide:** `docs/Phase7/phase7_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 7 check locally, including backend regression, `npm run typecheck`/`build`, loading the unpacked extension + pinning its ID into `ALLOWED_EXTENSION_ORIGIN`, the AC-13/AC-14/FR-3/FR-8 smoke test, the live POST `/api/verify` network check, edge-case UX paths, the manifest/permission review, and the optional Puppeteer E2E run.
 
+**Phase 8 audit artifact:** `docs/Phase8/PHASE8.md`
+Permanent verification and handoff document for Phase 8 (Sidebar UI). Contains: scope, files delivered, the render-tree architecture (ClaimCard/VerdictBadge/ConfidenceMeter/SourceList/ReasoningPanel/LoadingState/ErrorCard/RequestError/InterConflictBanner), the FR-7/FR-8a/FR-29/FR-30…FR-35 requirements map, the UI↔backend contract-consistency audit, gate results (Vitest 15/15, tsc clean, vite build, 107 backend tests), and the audit findings — including **F-1: the AC-19 / 422 error-envelope mismatch** (backend raises `HTTPException(422, detail=…)` → body `{"detail":…}`, but the frontend keys on `body.error`, so AC-19's English-only message is blocked end-to-end until the Phase 9 §6.1-envelope fix; frontend needs no change), F-2 (ErrorCard role nesting, resolved), F-3 (FR-35 all-timeout top-level retry, deferred), and the five settled decisions.
+
+**Phase 8 manual test guide:** `docs/Phase8/phase8_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 8 check locally, including backend regression, the Vitest AC-15…19 run, `npm run typecheck`/`build`, the frozen-Phase-7-layer check, loading the unpacked extension, the 5-live-article visual gate, edge-case UX paths, the Puppeteer + axe-core E2E run, and the F-1 known-gap note.
+
 ---
 
 ## Stack
@@ -533,8 +539,8 @@ Status values:
 
 ## Current Working Phase
 **Active phase:** Phase 9 — Hardening & Ship
-**Next action:** Implement tests/security/ (SEC-01…09), tests/performance/, §10 failure-simulation coverage, AC-12 20-page stability (E2E-FLOW-05), keep-alive ping, README + architecture diagram, observability/alerts, and execute the §16.10 Release Validation Checklist per §12 Phase 9
-**Blocking issue (if any):** None
+**Next action:** FIRST fix the §6.1 error envelope (PHASE8.md F-1): `app/main.py` must emit `{"error": "language_not_supported" | "no_claims" | "validation_error", "detail": …, "request_id": …}` for 422s so the frontend AC-19 path fires (frontend/api.ts unchanged) + add a contract test for the 422 body shape. Then: FR-35 all-timeout top-level retry (F-3), tests/security/ (SEC-01…09), tests/performance/, §10 failure-simulation coverage, AC-12 20-page stability (E2E-FLOW-05), extension eslint/prettier + CI job, keep-alive ping, README + architecture diagram, observability/alerts, and execute the §16.10 Release Validation Checklist per §12 Phase 9
+**Blocking issue (if any):** None for starting Phase 9. Note: AC-19 cannot be claimed end-to-end until the F-1 422-envelope fix lands (component test is green; backend wiring is not).
 
 ## Key File Locations
 | Purpose | Path |
@@ -589,3 +595,4 @@ Run these at the start of every new session before touching any code:
 - EvidenceRankingAgent CLAMPS out-of-range LLM `relevance_score` into [0,10] (and defaults bad roles to NEUTRAL, omitted sources to relevance 0); it does NOT raise/retry at the relevance layer — the single retry seam is `call_llm_with_retry` (§8.3, NFR-8a)
 - Agents are module-level `async def` functions (not classes with `.run()`); each takes `provider: LLMProvider`. The orchestrator injects the provider and assembles state — agents never touch `pipeline_state` (§7.9, Rule 10)
 - **Orchestrator return (Phase 6):** `run_pipeline()` returns `VerificationResult` on success, or `{"error": "language_not_supported"} | {"error": "no_claims"}` sentinel dicts on early exits. The API route converts sentinel dicts to 422 HTTPExceptions. The `pipeline_state` dict is now internal only (claim_results etc. are not returned). `VerificationResult.inter_claim_conflicts` holds the cross-reference results; `VerificationResult.verdicts` holds one `ClaimVerdict` per claim (with UNVERIFIABLE for failed claims).
+- **422 error-envelope gap (PHASE8.md F-1, fix in Phase 9):** `app/main.py` currently raises `HTTPException(422, detail=…)`, so the 422 body is `{"detail": …}` — NOT the §6.1 envelope `{"error": "language_not_supported"|"no_claims"|"validation_error", "detail": …, "request_id": …}`. The Phase 8 frontend (`api.ts` reads `body.error`; `main.tsx mapError()` keys on `errorCode`) is spec-correct, so AC-19's English-only message is **blocked end-to-end** until the backend emits the `error` field. Phase 9 fix is backend-only (custom 422 handler or `JSONResponse`); do NOT change `api.ts`/`main.tsx`. The 429 path already works because the rate-limit middleware uses `JSONResponse(content={"error": …})`.
