@@ -166,7 +166,7 @@ claimtrace/
 ---
 
 ## Current build phase
-**PHASE: 7 — Chrome Extension Core — COMPLETE**
+**PHASE: 8 — Sidebar UI — COMPLETE**
 
 ---
 
@@ -523,7 +523,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | 5 | Cross-Reference | ✅ COMPLETE | UT-CRA-01…05, IT-12 | phase5 | cross_reference() with dedup guard (url_a==url_b rejected), deterministic severity = severity_llm × (mean_cred/10), 2.5s timeout, empty on failure; wired after per-claim gather in orchestrator (claims ≥ 2 gate); cross_conflicts added to pipeline_state |
 | 6 | Verdict Synthesis + Full API | ✅ COMPLETE | UT-VS-01…19, IT-08, IT-11, CT-01…06, AC-9, AC-11 | phase6 | synthesise_verdict() with deterministic metrics + verdict rules + Primary Judge + conditional Arbiter + all hallucination guards; POST /api/verify fully wired with cache + rate limiting |
 | 7 | Chrome Extension Core | ✅ COMPLETE | AC-13, AC-14, E2E-EXT-01…06, E2E-API-01, E2E-API-05 | phase7 | manifest.json (activeTab + contextMenus, CSP), content.ts (mouseup + debounce + validation + stripHtml + iframe injection + postMessage bridge + close behaviour), background.ts (context menu relay), sidebar/main.tsx (SIDEBAR_READY handshake + AbortController + verify() call + stub render), sidebar/api.ts (typed fetch wrapper with VerifyError), Vite MV3 multi-entry build |
-| 8 | Sidebar UI | ⬜ NOT STARTED | AC-15…19, AC-23 | phase8 | |
+| 8 | Sidebar UI | ✅ COMPLETE | AC-15…19, AC-23, E2E-EXT-02 | phase8 | ClaimCard / VerdictBadge (5-colour, FR-33) / ConfidenceMeter / SourceList (rel=noopener, FR-32) / ReasoningPanel (collapsible, all chain fields) / LoadingState (5 FR-7 stages) / ErrorCard (per-claim, FR-34) / RequestError + Retry (FR-35) / InterConflictBanner; main.tsx render tree + retry state + language-gate message; Vitest component tests + Puppeteer/axe-core E2E |
 | 9 | Hardening & Ship | ⬜ NOT STARTED | All ACs, §16.10 | phase9 | |
 
 Status values:
@@ -532,8 +532,8 @@ Status values:
 - ⬜ NOT STARTED — no relevant files or branch
 
 ## Current Working Phase
-**Active phase:** Phase 8 — Sidebar UI
-**Next action:** Implement ClaimCard, VerdictBadge, ConfidenceMeter, SourceList, ReasoningPanel, LoadingState (5 stages), ErrorCard, Retry control, and ARIA labels in extension/sidebar/components/ per §12 Phase 8 and FR-30…FR-35, FR-8a
+**Active phase:** Phase 9 — Hardening & Ship
+**Next action:** Implement tests/security/ (SEC-01…09), tests/performance/, §10 failure-simulation coverage, AC-12 20-page stability (E2E-FLOW-05), keep-alive ping, README + architecture diagram, observability/alerts, and execute the §16.10 Release Validation Checklist per §12 Phase 9
 **Blocking issue (if any):** None
 
 ## Key File Locations
