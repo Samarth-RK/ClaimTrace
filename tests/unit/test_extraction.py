@@ -199,3 +199,18 @@ async def test_cea_10_malformed_json_graceful_degradation(mock_provider):
         mock_llm.side_effect = LLMParseError("JSON parse failed after retry")
         result = await extract_claims(text, mock_provider)
     assert result == []
+
+
+# UT-CEA-11: LLM provider unavailable (429/5xx/timeout) at extraction → distinct
+# "llm_unavailable" sentinel (NFR-8a), NOT [] / no_claims. (Parse failure above
+# still degrades to []; this is the provider-down path the user-facing message
+# must distinguish.)
+@pytest.mark.asyncio
+async def test_cea_11_provider_unavailable_returns_llm_unavailable(mock_provider):
+    text = "The unemployment rate fell to 3.7% in October 2023."
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.side_effect = RuntimeError("429 RESOURCE_EXHAUSTED quota exceeded")
+        result = await extract_claims(text, mock_provider)
+    assert result == "llm_unavailable"

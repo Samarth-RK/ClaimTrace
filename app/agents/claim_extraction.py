@@ -65,12 +65,18 @@ def _pre_filter_sentences(text: str) -> str:
 async def extract_claims(
     highlighted_text: str,
     provider: LLMProvider,
-) -> list[Claim] | Literal["language_not_supported"]:
+) -> list[Claim] | Literal["language_not_supported", "llm_unavailable"]:
     """§8.1 — Extract ≤6 falsifiable claims from highlighted_text.
 
     Returns:
         list[Claim]               — 0–6 validated claims
         "language_not_supported"  — non-English input detected (FR-9)
+        "llm_unavailable"         — the LLM provider was unreachable at the
+                                    extraction stage (429/5xx/timeout, NFR-8a).
+                                    Distinct from an empty list ("no claims
+                                    found") so the API can tell the user the
+                                    analysis engine is down rather than that the
+                                    text contained nothing verifiable.
     Never raises.
     """
     try:
@@ -97,10 +103,20 @@ async def extract_claims(
                 parse_json=True,
             )
         except LLMParseError:
+            # LLM was reachable but returned unparseable JSON twice — the
+            # documented graceful degradation is an empty list (no claims).
             logger.warning(
                 "claim_extraction: LLM parse failed after retry — returning []"
             )
             return []
+        except Exception as exc:
+            # §10 / NFR-8a — provider unavailable (429/5xx/timeout) at the
+            # extraction stage. There is no per-claim verdict to flag, so surface
+            # a request-level retriable signal instead of a misleading "no claims".
+            logger.warning(
+                "claim_extraction: LLM provider unavailable — %s", type(exc).__name__
+            )
+            return "llm_unavailable"
 
         # Step 4: verbatim_span hallucination guard (§8.1, FR-12)
         try:

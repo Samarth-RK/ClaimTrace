@@ -100,6 +100,24 @@ async def test_fc_non_english(provider):
     assert isinstance(result, dict) and result.get("error") == "language_not_supported"
 
 
+# ── §10 row 2b — LLM down at extraction → llm_unavailable sentinel (NFR-8a) ───
+# Distinct from no_claims: the provider was unreachable, so the API returns a
+# retriable 503 (see CT-10) rather than a misleading 422 "no claims".
+@pytest.mark.asyncio
+async def test_fc_extraction_llm_unavailable(provider):
+    with (
+        patch("app.orchestrator.extract_claims", new_callable=AsyncMock) as me,
+        patch("app.orchestrator.get_config", return_value=_CONFIG),
+    ):
+        me.return_value = "llm_unavailable"
+        result = await run_pipeline(
+            "The unemployment rate fell to 3.7 percent in October 2023.",
+            "https://example.com",
+            provider,
+        )
+    assert isinstance(result, dict) and result.get("error") == "llm_unavailable"
+
+
 # ── §10 row 3 — Per-claim timeout → that claim UNVERIFIABLE(timeout), rest OK ─
 # Originally AC-7 / IT-09; re-asserted here for the §10 matrix.
 @pytest.mark.asyncio

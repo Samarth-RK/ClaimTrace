@@ -199,29 +199,39 @@ async def verify(request: Request, body: VerifyRequest):
     )
 
     if isinstance(result, dict) and "error" in result:
-        requests_total.labels(status="422").inc()
-        request_duration_seconds.observe(time.monotonic() - start)
-        # §6.1 — 422 bodies carry the machine-readable `error` code the extension
-        # keys on (api.ts reads body.error). NOT FastAPI's default {"detail": ...}.
+        # §6.1 — sentinel bodies carry the machine-readable `error` code the
+        # extension keys on (api.ts reads body.error). NOT FastAPI's default
+        # {"detail": ...}. Each sentinel maps to a (status, detail) pair:
+        #   - language_not_supported / no_claims → 422 (non-retriable client cases)
+        #   - llm_unavailable → 503 (transient upstream outage, retriable; NFR-8a)
         request_id = getattr(request.state, "request_id", "unknown")
-        if result["error"] == "language_not_supported":
-            return JSONResponse(
-                status_code=422,
-                content={
-                    "error": "language_not_supported",
-                    "detail": "ClaimTrace currently supports English text only.",
-                    "request_id": request_id,
-                },
-            )
-        if result["error"] == "no_claims":
-            return JSONResponse(
-                status_code=422,
-                content={
-                    "error": "no_claims",
-                    "detail": "No verifiable factual claims found in the selected text.",
-                    "request_id": request_id,
-                },
-            )
+        _ERROR_MAP: dict[str, tuple[int, str]] = {
+            "language_not_supported": (
+                422,
+                "ClaimTrace currently supports English text only.",
+            ),
+            "no_claims": (
+                422,
+                "No verifiable factual claims found in the selected text.",
+            ),
+            "llm_unavailable": (
+                503,
+                "The analysis service is temporarily unavailable. Please try again.",
+            ),
+        }
+        status_code, detail = _ERROR_MAP.get(
+            result["error"], (422, "Request could not be processed.")
+        )
+        requests_total.labels(status=str(status_code)).inc()
+        request_duration_seconds.observe(time.monotonic() - start)
+        return JSONResponse(
+            status_code=status_code,
+            content={
+                "error": result["error"],
+                "detail": detail,
+                "request_id": request_id,
+            },
+        )
 
     # At this point result is always VerificationResult (dict cases raised above)
     from app.models import VerificationResult  # noqa: PLC0415

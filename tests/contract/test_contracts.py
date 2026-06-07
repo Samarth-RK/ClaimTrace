@@ -342,3 +342,40 @@ async def test_ct_09_no_claims_envelope(ext_headers):
     assert data["error"] == "no_claims"
     assert "detail" in data
     assert "request_id" in data
+
+
+# CT-10: LLM provider down at extraction → 503 with error="llm_unavailable" (§6.1, NFR-8a)
+@pytest.mark.asyncio
+async def test_ct_10_llm_unavailable_envelope(ext_headers):
+    mock_cache = MagicMock()
+    mock_cache.get = AsyncMock(return_value=None)
+    mock_cache.set = AsyncMock()
+    mock_cache.make_key = MagicMock(return_value="key")
+
+    with (
+        patch("app.main.run_pipeline", new_callable=AsyncMock) as mock_pipeline,
+        patch("app.main.get_cache", return_value=mock_cache),
+        patch.dict(
+            "os.environ",
+            {"ALLOWED_EXTENSION_ORIGIN": "chrome-extension://test-extension-id"},
+        ),
+    ):
+        mock_pipeline.return_value = {"error": "llm_unavailable"}
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/verify",
+                json={
+                    "highlighted_text": "The unemployment rate fell to 3.7 percent in October 2023.",
+                    "source_url": "https://example.com",
+                },
+                headers=ext_headers,
+            )
+
+    # 503 (retriable upstream outage), not 422 — the extension shows a Retry.
+    assert response.status_code == 503
+    data = response.json()
+    assert data["error"] == "llm_unavailable"
+    assert "detail" in data
+    assert "request_id" in data

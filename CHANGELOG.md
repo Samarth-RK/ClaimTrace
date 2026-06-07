@@ -4,6 +4,37 @@ All notable changes to ClaimTrace are documented here.
 
 ---
 
+## [1.0.1] — unreleased — extraction-stage LLM-outage fix
+
+### CHG-010 · 2026-06-07 · Samarth-RK · Bug fix · Patch · v1.0.1
+- **Reason:** A live run surfaced that an LLM provider outage (e.g. Gemini 429
+  `RESOURCE_EXHAUSTED`) **during claim extraction** was reported to the user as
+  `no_claims` ("No verifiable factual claims found") — misleading, since the
+  text was never analysed.
+- **Description:** `extract_claims` now distinguishes provider-unavailability
+  from a genuinely empty result: a non-parse exception from the extraction LLM
+  call returns the new `"llm_unavailable"` sentinel (parse failure still degrades
+  to `[]`, preserving UT-CEA-10). `run_pipeline` forwards `{"error":
+  "llm_unavailable"}`; `/api/verify` maps it to a **503** with the §6.1 envelope
+  `{error, detail, request_id}` (retriable upstream outage, not a 422 client
+  error). The sidebar `mapError` shows "The analysis service is temporarily
+  unavailable — please try again in a moment." with a Retry. Verified live
+  against an exhausted Gemini free-tier key: same request now returns
+  `503 llm_unavailable` instead of `422 no_claims`.
+- **Affected SRS Sections:** §6.1, §8.1, §10, NFR-8a.
+- **Affected Agents:** ClaimExtractionAgent (new sentinel only).
+- **Affected Tests:** `tests/unit/test_extraction.py::test_cea_11…` (new),
+  `tests/contract/test_contracts.py::test_ct_10_llm_unavailable_envelope` (new,
+  503), `tests/integration/test_failure_cases.py::test_fc_extraction_llm_unavailable`
+  (new). UT-CEA-10 unchanged (parse failure → []).
+- **Backward Compatible:** Yes — adds a new error code + 503 status the extension
+  already handles via the generic non-ok path; no successful-path change.
+- **Validation Result:** Pass — 131 backend + 22 frontend tests green;
+  ruff/mypy/import-linter clean; confirmed live (503).
+- **Approval Status:** Approved.
+
+---
+
 ## [1.0.0] — 2026-06-07 — first shipped release
 
 ### CHG-009 · 2026-06-07 · Samarth-RK · Architecture/Release · Major · v1.0.0

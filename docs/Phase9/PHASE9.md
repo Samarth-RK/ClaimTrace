@@ -69,6 +69,7 @@ already complete and green at the start of this phase (109 backend + 19 frontend
 |---|---|---|
 | 1 No falsifiable claims | `{"error":"no_claims"}`, no LLM cost | `test_fc_no_falsifiable_claims` |
 | 2 Non-English | `{"error":"language_not_supported"}` (bare string sentinel) | `test_fc_non_english` |
+| 2b LLM down at extraction | `{"error":"llm_unavailable"}` → 503 (v1.0.1, NFR-8a) | `test_fc_extraction_llm_unavailable` + UT-CEA-11 + CT-10 |
 | 3 Per-claim timeout | that claim `UNVERIFIABLE(timeout)`, others valid | `test_fc_per_claim_timeout_isolated` (orig AC-7/IT-09) |
 | 4 Serper+Brave fail | degrades to UNVERIFIABLE, no 5xx | `test_fc_search_total_failure` — **see §6 Known Limitation** |
 | 5 LLM invalid JSON ×2 | `UNVERIFIABLE(llm_parse_error)` | `test_fc_llm_parse_error` (AC-9) |
@@ -161,3 +162,30 @@ python scripts/release_checklist.py
 
 See `docs/Phase9/phase9_manual_test_guide.md` for step-by-step local + staging
 verification of every gate.
+
+---
+
+## 9. Post-1.0.0 patch — v1.0.1 (extraction-stage LLM-outage fix)
+
+A live run with real keys (against an exhausted Gemini free-tier quota) surfaced
+a UX defect: an LLM provider outage (Gemini 429 `RESOURCE_EXHAUSTED`) **during
+claim extraction** was reported to the user as `no_claims` ("No verifiable
+factual claims found"), because `extract_claims`'s outer `except` swallowed the
+provider exception and returned `[]`. Misleading — the text was never analysed.
+
+**Fix (spec-aligned, NFR-8a / §6.1):**
+| Layer | Change |
+|---|---|
+| `app/agents/claim_extraction.py` | return type now `list[Claim] \| Literal["language_not_supported", "llm_unavailable"]`; a non-parse exception from the extraction LLM call returns `"llm_unavailable"`. `LLMParseError` still → `[]` (UT-CEA-10 preserved). |
+| `app/orchestrator.py` | forwards `{"error": "llm_unavailable"}` as an early-exit sentinel. |
+| `app/main.py` | `_ERROR_MAP` maps `llm_unavailable` → **503** with the §6.1 envelope (retriable upstream outage, not a 422 client error); `requests_total{status}` uses the actual code. |
+| `extension/sidebar/main.tsx` | `mapError` keys on `errorCode === "llm_unavailable"` → "analysis service temporarily unavailable" + Retry (canRetry=true). |
+
+**Tests added:** UT-CEA-11 (provider exception → `"llm_unavailable"`), CT-10
+(503 envelope), `test_fc_extraction_llm_unavailable` (run_pipeline sentinel).
+**Gate after patch:** 131 backend + 22 frontend green; ruff/mypy/import-linter
+clean. **Verified live:** the same request that returned `422 no_claims`
+pre-patch now returns `503 {"error":"llm_unavailable",…}`.
+
+This patch is logged as CHG-010 / v1.0.1 in CHANGELOG.md (a `v1.0.1` tag has not
+been cut yet — `v1.0.0` remains the live release tag).

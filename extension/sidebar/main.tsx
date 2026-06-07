@@ -43,6 +43,14 @@ function mapError(err: unknown): {
         canRetry: false,
       };
     }
+    if (err.errorCode === "llm_unavailable") {
+      // 503 — transient upstream LLM outage (NFR-8a). Retriable, not "no claims".
+      return {
+        message: "The analysis service is temporarily unavailable — please try again in a moment.",
+        retryAfter: null,
+        canRetry: true,
+      };
+    }
     if (err.status === 429) {
       return {
         message: "Too many requests — please wait before trying again.",

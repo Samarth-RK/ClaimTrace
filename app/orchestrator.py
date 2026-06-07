@@ -125,6 +125,7 @@ async def run_pipeline(
 
     Returns VerificationResult on success, or a sentinel dict on early exit:
       {"error": "language_not_supported"} — non-English input
+      {"error": "llm_unavailable"}        — LLM provider down at extraction (NFR-8a)
       {"error": "no_claims"}             — no falsifiable claims found
     """
     start = time.monotonic()
@@ -141,6 +142,11 @@ async def run_pipeline(
 
     if extraction_result == "language_not_supported":
         return {"error": "language_not_supported"}
+
+    # §10 / NFR-8a — extraction-stage LLM outage: distinct from no_claims so the
+    # API can return a retriable 503 instead of a misleading 422 "no claims".
+    if extraction_result == "llm_unavailable":
+        return {"error": "llm_unavailable"}
 
     claims: list[Claim] = extraction_result
 

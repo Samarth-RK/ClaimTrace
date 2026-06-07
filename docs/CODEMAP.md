@@ -13,7 +13,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 
 | File | Spec | Status | Purpose |
 |---|---|---|---|
-| `main.py` | §6, §12 | ✅ | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` **fully wired** (cache → pipeline → sentinel→422 → cache write). CORS pinned to extension origin, `OriginCheckMiddleware` (403), request-ID + rate-limit middleware, lifespan startup validation. 422s emit the §6.1 `{"error","detail","request_id"}` envelope: sentinels (`language_not_supported`/`no_claims`) via `JSONResponse`, body validation via a `RequestValidationError` handler (`error="validation_error"`) — the extension keys on `body.error` (PHASE8.md F-1, resolved). |
+| `main.py` | §6, §12 | ✅ | FastAPI app: `/health`, `/ready`, `/metrics` live; `/api/verify` **fully wired** (cache → pipeline → sentinel→envelope → cache write) + §14.2 metric increments (requests/cache/verdict + latency histogram). CORS pinned to extension origin, `OriginCheckMiddleware` (403), request-ID + rate-limit middleware, lifespan startup validation. Sentinels emit the §6.1 `{"error","detail","request_id"}` envelope via a single `_ERROR_MAP`: `language_not_supported`/`no_claims`→422, `llm_unavailable`→503 (v1.0.1); body validation via a `RequestValidationError` handler (`error="validation_error"`). The extension keys on `body.error` (PHASE8.md F-1). |
 | `models.py` | §7 | ✅ | **Single source of truth** for all Pydantic v2 contracts + LLM abstraction (`Claim`, `RawSource`, `RankedSource`, `IntraConflictResult`, `ConflictPair`, `EvidenceMetrics`, `ClaimVerdict`, `VerificationResult`, `LLMMessage/Response/Provider`, all enums). Written first; agents import types from here only. |
 | `orchestrator.py` | §5.1, §12, §13 | ✅ | `run_pipeline()` — extraction → per-claim `asyncio.gather` (retrieval→ranking→context‖intra-conflict), hard 8s/claim timeout, failure isolation → cross_reference (claims ≥ 2) → verdict synthesis. Returns `VerificationResult`, or sentinel dict (`{"error": "language_not_supported"|"no_claims"}`) on early exit. `pipeline_state` is internal only. |
 | `config.py` | §15.3 | ✅ | `startup_validation()` (required-env check, raises on missing) + `get_config()` (env→dict for orchestrator). |
@@ -26,7 +26,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 
 | File | Spec | Status | Entry point → returns |
 |---|---|---|---|
-| `claim_extraction.py` | §8.1 | ✅ | `extract_claims(text, provider)` → `list[Claim]` \| `"language_not_supported"`. Regex opinion pre-filter, langdetect gate, `verbatim_span` `str.find()` guard, ≤6 cap. |
+| `claim_extraction.py` | §8.1 | ✅ | `extract_claims(text, provider)` → `list[Claim]` \| `"language_not_supported"` \| `"llm_unavailable"` (v1.0.1 — provider 429/5xx/timeout at extraction; parse failure still → `[]`). Regex opinion pre-filter, langdetect gate, `verbatim_span` `str.find()` guard, ≤6 cap. |
 | `evidence_retrieval.py` | §8.2 | ✅ | `retrieve_evidence(claim, provider, serper_key, brave_key)` → `list[RawSource]`. 3 LLM queries, Serper primary + Brave fallback, dedup/clean, no LLM ranking. |
 | `evidence_ranking.py` | §8.3 | ✅ | `rank_evidence(claim, sources, provider)` → top-5 `list[RankedSource]`. Deterministic credibility+recency, LLM relevance+role, URL hallucination guard, composite sort. |
 | `context_analysis.py` | §8.4 | ✅ | `analyse_context(claim, ranked, provider)` → `str \| None`. 500-char truncation, LLM gap detection, `"Context missing:"` prefix guard, 300-char cap, None on any failure. |
@@ -74,7 +74,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 | `unit/test_cross_reference.py` | ✅ | UT-CRA-01…05 + 06…09 audit-added (Phase 5); 100% agent coverage. |
 | `unit/test_verdict_synthesizer.py` | ✅ | UT-VS-01…19 (Phase 6). |
 | `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5); IT-12 (Phase 5); IT-08, IT-11 (Phase 6). |
-| `contract/test_contracts.py` | ✅ | CT-01…09 — `/api/verify` 200/422/429/403 shapes, `/health`/`/ready`, cache_hit; CT-08/09 (Phase 8) assert the §6.1 422 `{"error":…}` envelope for language_not_supported / no_claims. |
+| `contract/test_contracts.py` | ✅ | CT-01…10 — `/api/verify` 200/422/429/403/503 shapes, `/health`/`/ready`, cache_hit; CT-08/09 assert the §6.1 422 envelope (language_not_supported / no_claims); CT-10 (v1.0.1) asserts the 503 `llm_unavailable` envelope. |
 | `integration/test_failure_cases.py` | ✅ | §10 failure-matrix (Phase 9) — 11 tests: no-claims, non-English, per-claim timeout, search failure (graceful), the 3 distinct LLM flags, hallucinated-URL removal, crossref non-fatality, <2-source UNVERIFIABLE + rows-11–15 pointers. |
 | `security/test_security.py` | ✅ | SEC-01…03,05…09 (Phase 9). Async cache mocks; autouse rate-limiter bucket reset; SEC-08 feeds 2 sources so the judge LLM path runs and asserts USER/SYSTEM isolation (NFR-20). |
 | `golden_set/claims.json` | ✅ | 16-claim golden set across all 5 verdict types (Phase 9, §16.7). Run via `scripts/run_golden.py` vs staging. |
