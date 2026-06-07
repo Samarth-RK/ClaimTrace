@@ -10,6 +10,27 @@ do next so you can pick up with no hiccups.
 
 ---
 
+## ⭐ UPDATE — v1.1.0 (D-1, D-2, D-3 RESOLVED this session)
+
+The three carry-forward items below are now **implemented, tested, and pushed**
+(unreleased v1.1.0, CHG-011…013 in CHANGELOG):
+
+- **D-1 ✅ — default model is now `gemini-2.5-flash`** in `app/config.py`,
+  `app/utils/providers/gemini_provider.py`, `.env.example`, **and the spec**. The RPM
+  bucket default dropped 14→10 with a new `GEMINI_RPM_LIMIT` override.
+- **D-2 ✅ — timeout budgets are env-configurable** via `app/utils/timeouts.py`
+  (11 `*_TIMEOUT_S` vars, spec §13.2 values as defaults; production unchanged).
+- **D-3 ✅ — retrieval keeps partial Serper/Brave results** on soft-budget timeout
+  (`_gather_within`, UT-ERA-09).
+
+**Still open:** D-4 (`source_error` flag, §22 backlog) and **D-5 (deploy to Render +
+run the live gates)** — the only remaining work to fully close out. Gate after v1.1.0:
+**135 backend + 22 frontend tests green**, ruff/mypy/import-linter clean.
+
+The sections below are preserved as the original diagnosis (historical context).
+
+---
+
 ## 0. TL;DR (read this first)
 
 - ✅ **The app works end-to-end.** A real request produced `VERIFIED`, confidence 0.69, with
@@ -215,13 +236,13 @@ locally). Cut `v1.0.1` (or fold D-1/D-2 into `v1.1.0`).
 | Area | Status |
 |---|---|
 | Backend pipeline (6 agents) | ✅ works end-to-end (proven live) |
-| Gemini provider | ✅ works on 2.5; ❌ 2.0 has no free quota (set GEMINI_MODEL) |
-| Serper retrieval | ✅ works; ⚠️ 2 s soft budget too tight for local latency |
-| §6.1 error envelope (incl. new 503 llm_unavailable) | ✅ verified live |
+| Gemini provider | ✅ default now `gemini-2.5-flash` (D-1 done); `GEMINI_MODEL`/`GEMINI_RPM_LIMIT` overrides |
+| Serper retrieval | ✅ works; soft budgets now env-configurable (D-2) + partial-results kept (D-3) |
+| §6.1 error envelope (incl. 503 llm_unavailable) | ✅ verified live |
 | Metrics (§14.2) | ✅ incrementing on live traffic |
-| Tests (offline) | ✅ 131 backend + 22 frontend green |
+| Tests (offline) | ✅ 135 backend + 22 frontend green |
 | Live gates (perf/golden/E2E/PII) | ⏳ pre-release, need staging deploy (D-5) |
-| Release | ✅ v1.0.0 tagged+live; v1.0.1 committed, untagged |
+| Release | ✅ v1.0.0 tagged+live; v1.0.1 + v1.1.0 committed, untagged |
 
-**No blockers. Set `GEMINI_MODEL=gemini-2.5-flash` and (for local) relax the timeouts (D-2),
-and you're running.**
+**No blockers. D-1/D-2/D-3 are done. Remaining: D-5 — deploy to Render and run the
+live gates (and optionally cut a v1.1.0 tag).**

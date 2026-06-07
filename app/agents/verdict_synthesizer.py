@@ -21,6 +21,7 @@ from app.models import (
     SourceRole,
     Verdict,
 )
+from app.utils import timeouts
 from app.utils.llm import LLMParseError, call_llm_with_retry
 
 logger = logging.getLogger(__name__)
@@ -300,7 +301,7 @@ async def _run(
             LLMMessage(role=LLMRole.USER, content=base_user_content + suffix),
         ]
         try:
-            async with asyncio.timeout(2.0):
+            async with asyncio.timeout(timeouts.verdict_judge()):
                 response = await call_llm_with_retry(
                     provider=provider,
                     messages=msgs,
@@ -414,7 +415,7 @@ async def _run(
                 ),
             )
             try:
-                async with asyncio.timeout(1.5):
+                async with asyncio.timeout(timeouts.verdict_arbiter()):
                     arb_resp = await call_llm_with_retry(
                         provider=provider,
                         messages=[arb_system, arb_user],

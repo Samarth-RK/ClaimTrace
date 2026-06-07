@@ -187,7 +187,7 @@ class LLMMessage(BaseModel):
 class LLMResponse(BaseModel):
     content: str  # markdown fences already stripped by call_llm_with_retry
     provider: str  # e.g. "gemini" / "anthropic"
-    model: str  # e.g. "gemini-2.0-flash"
+    model: str  # e.g. "gemini-2.5-flash"
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
 

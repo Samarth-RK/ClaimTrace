@@ -1,9 +1,9 @@
 # ClaimTrace — Final Engineering Specification
 
 **Version 3.0 · Single Source of Truth for Implementation**
-Stack: Google Gemini 2.0 Flash (default LLM via `google-generativeai`, swappable via `LLM_PROVIDER`) · FastAPI (Python 3.12) · React 18 + Vite · Chrome MV3 · Serper (primary search) + Brave (fallback) · Render (hosting)
+Stack: Google Gemini 2.5 Flash (default LLM via `google-generativeai`, swappable via `LLM_PROVIDER`) · FastAPI (Python 3.12) · React 18 + Vite · Chrome MV3 · Serper (primary search) + Brave (fallback) · Render (hosting)
 
-> **v3.0 architecture change (vendor lock-in removal).** All LLM access goes through a provider abstraction (`LLMProvider` Protocol, §7.10) injected into agents by the orchestrator. Vendor SDKs are imported only inside `app/utils/providers/`; agents, prompts, services, and routes depend on the abstraction alone. The default runtime provider is Gemini 2.0 Flash; Anthropic Claude ships as a stub provider and is activated by setting `LLM_PROVIDER=anthropic` (§22.1). Hosting moved from Railway to Render Free Tier. **All V1 services run on free tiers (Gemini free, Serper/Brave free, Render Free Tier) → $0 marginal cost within quota (§4.3, §15.0).** No agent count, execution order, data model, or verdict rule changed.
+> **v3.0 architecture change (vendor lock-in removal).** All LLM access goes through a provider abstraction (`LLMProvider` Protocol, §7.10) injected into agents by the orchestrator. Vendor SDKs are imported only inside `app/utils/providers/`; agents, prompts, services, and routes depend on the abstraction alone. The default runtime provider is Gemini 2.5 Flash; Anthropic Claude ships as a stub provider and is activated by setting `LLM_PROVIDER=anthropic` (§22.1). Hosting moved from Railway to Render Free Tier. **All V1 services run on free tiers (Gemini free, Serper/Brave free, Render Free Tier) → $0 marginal cost within quota (§4.3, §15.0).** No agent count, execution order, data model, or verdict rule changed.
 
 > This document fully replaces SRS v1.0 and its Testing/Dev-Rules/Change-Management appendix. It merges both source documents, resolves all contradictions, removes ambiguity, and adds the implementation, deployment, observability, CI/CD, and workflow detail required to build the system from this document alone. Section numbering is preserved where possible; the duplicate "Section 13" collision in v1.0 (Future Extensions vs. Testing Strategy) is resolved by relocating Future Extensions to §22 and assigning Testing/Dev-Rules/Change-Management to §16–§18.
 
@@ -477,7 +477,7 @@ class LLMMessage(BaseModel):
 class LLMResponse(BaseModel):
     content: str                 # markdown fences already stripped by call_llm_with_retry
     provider: str                # which backend served the call, e.g. "gemini" / "anthropic"
-    model: str                   # concrete model id, e.g. "gemini-2.0-flash"
+    model: str                   # concrete model id, e.g. "gemini-2.5-flash"
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
 
@@ -501,7 +501,7 @@ class LLMProvider(Protocol):
 
 ## 8 Agent Specifications
 
-Tools are capped at **4 per agent**. The deterministic/LLM boundary is explicit. All LLM calls go through `app.utils.llm.call_llm_with_retry()`, which invokes the `LLMProvider` (§7.10) injected into the agent by the orchestrator. The provider is selected by `LLM_PROVIDER` (default: Gemini 2.0 Flash; see §15.3). **No agent imports a vendor SDK** — vendor SDKs are confined to `app/utils/providers/` (NFR-13a). Prompts are built as `list[LLMMessage]` (`LLMRole.SYSTEM` / `LLMRole.USER`) with no vendor-specific formatting. Temperature convention: `0.2` for extraction/relevance/context/conflict (first attempt); `0.0` for verdict judge, arbiter, and all retries — `call_llm_with_retry()` handles the retry-at-zero policy automatically. Untrusted user text is always delimited (NFR-20).
+Tools are capped at **4 per agent**. The deterministic/LLM boundary is explicit. All LLM calls go through `app.utils.llm.call_llm_with_retry()`, which invokes the `LLMProvider` (§7.10) injected into the agent by the orchestrator. The provider is selected by `LLM_PROVIDER` (default: Gemini 2.5 Flash; see §15.3). **No agent imports a vendor SDK** — vendor SDKs are confined to `app/utils/providers/` (NFR-13a). Prompts are built as `list[LLMMessage]` (`LLMRole.SYSTEM` / `LLMRole.USER`) with no vendor-specific formatting. Temperature convention: `0.2` for extraction/relevance/context/conflict (first attempt); `0.0` for verdict judge, arbiter, and all retries — `call_llm_with_retry()` handles the retry-at-zero policy automatically. Untrusted user text is always delimited (NFR-20).
 
 ### 8.1 ClaimExtractionAgent
 - **Why:** Input mixes opinions, predictions, and facts; downstream agents operate only on falsifiable claims.
@@ -846,7 +846,7 @@ Every external dependency runs on a free tier; V1 has **$0 marginal cost** withi
 
 | Service | Free tier | Notes |
 |---|---|---|
-| Google Gemini 2.0 Flash | Google AI Studio free tier | default LLM; rate-limited (RPM) |
+| Google Gemini 2.5 Flash | Google AI Studio free tier | default LLM; rate-limited (RPM) |
 | Serper (primary search) | free credits on signup | no per-second limit; fits the §13 latency budget |
 | Brave Search (optional fallback) | Free plan (~2,000 q/mo) | enabled only if `BRAVE_API_KEY` set |
 | Render (hosting) | Free Tier (512 MB, auto-sleep) | keep-alive ping mitigates cold start (§15.4) |
@@ -877,7 +877,7 @@ Secret environment variables (`GEMINI_API_KEY`, `SERPER_API_KEY`, `BRAVE_API_KEY
 |---|---|---|
 | `LLM_PROVIDER` | `gemini` (default) or `anthropic` | no (defaults to `gemini`) |
 | `GEMINI_API_KEY` | LLM access — Gemini (`google-generativeai`) | yes when `LLM_PROVIDER=gemini` |
-| `GEMINI_MODEL` | optional model override, default `gemini-2.0-flash` | no |
+| `GEMINI_MODEL` | optional model override, default `gemini-2.5-flash` | no |
 | `ANTHROPIC_API_KEY` | LLM access — Anthropic | yes when `LLM_PROVIDER=anthropic` |
 | `ANTHROPIC_MODEL` | optional model override, default `claude-sonnet-4-20250514` | no |
 | `SERPER_API_KEY` | primary search | yes |
@@ -1155,7 +1155,7 @@ claimtrace/
 Explicitly excluded from V1; documented so V1 architecture does not block them.
 
 ### 22.1 LLM provider swap (Anthropic / OpenAI / others)
-The provider abstraction (§7.10, NFR-13a) makes switching the runtime LLM a configuration change, not a rewrite. The default is Gemini 2.0 Flash; Anthropic Claude ships as a stub provider in V1.
+The provider abstraction (§7.10, NFR-13a) makes switching the runtime LLM a configuration change, not a rewrite. The default is Gemini 2.5 Flash; Anthropic Claude ships as a stub provider in V1.
 - **Switch to Anthropic:** set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` (Render dashboard or `.env`); restart. No code change. `get_llm_provider()` returns the `AnthropicProvider` from `app/utils/providers/anthropic_provider.py`. Activate the stub by completing its `generate()` (map `list[LLMMessage]` → Messages API, return `LLMResponse`); no other file changes.
 - **Add a new provider (e.g. OpenAI):** create `app/utils/providers/openai_provider.py` implementing the `LLMProvider` Protocol, register it in `get_llm_provider()`, add `OPENAI_API_KEY` to config + `.env.example`, set `LLM_PROVIDER=openai`. Agents, prompts, orchestrator, and routes are untouched; import-linter keeps the SDK confined to the new file.
 - **Why this is safe:** prompts are vendor-neutral (`list[LLMMessage]`), structured outputs are validated by Pydantic models (provider-independent), and retry/parse lives once in `call_llm_with_retry()`.
@@ -1176,4 +1176,4 @@ The provider abstraction (§7.10, NFR-13a) makes switching the runtime LLM a con
 ---
 
 *ClaimTrace · Final Engineering Specification v3.0 · Single Source of Truth for Implementation*
-*Gemini 2.0 Flash · FastAPI · React · Chrome MV3 · Serper · Render*
+*Gemini 2.5 Flash · FastAPI · React · Chrome MV3 · Serper · Render*

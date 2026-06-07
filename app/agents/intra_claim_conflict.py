@@ -15,6 +15,7 @@ from app.models import (
     RankedSource,
     SourcePair,
 )
+from app.utils import timeouts
 from app.utils.llm import call_llm_with_retry
 
 logger = logging.getLogger(__name__)
@@ -122,7 +123,7 @@ async def detect_intra_conflict(
         ]
 
         # Step 3 — LLM conflict detection (§8.5 LLM Task, §13.2 1.5s soft budget)
-        async with asyncio.timeout(1.5):
+        async with asyncio.timeout(timeouts.intra_soft()):
             response = await call_llm_with_retry(
                 provider=provider,
                 messages=messages,

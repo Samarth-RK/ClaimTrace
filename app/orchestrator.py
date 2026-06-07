@@ -25,6 +25,7 @@ from app.agents.intra_claim_conflict import detect_intra_conflict
 from app.agents.cross_reference import cross_reference
 from app.agents.verdict_synthesizer import synthesise_verdict, build_error_verdict
 from app.config import get_config
+from app.utils import timeouts
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,9 @@ async def _process_single_claim(
         conflict_pairs=[],
     )
     try:
-        async with asyncio.timeout(8.0):  # hard per-claim cap (NFR-3)
+        async with asyncio.timeout(
+            timeouts.per_claim_hard()
+        ):  # hard per-claim cap (NFR-3)
             # Phase 2: retrieval (soft 2.0s budget enforced inside agent)
             raw_sources = await retrieve_evidence(
                 claim=claim,
@@ -89,7 +92,9 @@ async def _process_single_claim(
             }
 
     except asyncio.TimeoutError:
-        logger.warning("Claim %s timed out after 8s — returning UNVERIFIABLE", claim.id)
+        logger.warning(
+            "Claim %s timed out (per-claim hard cap) — returning UNVERIFIABLE", claim.id
+        )
         return {
             "claim": claim,
             "ranked_sources": [],

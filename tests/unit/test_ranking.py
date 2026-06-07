@@ -49,7 +49,7 @@ def make_llm_response(content: str) -> LLMResponse:
     return LLMResponse(
         content=content,
         provider="mock",
-        model="gemini-2.0-flash",
+        model="gemini-2.5-flash",
         input_tokens=50,
         output_tokens=20,
     )

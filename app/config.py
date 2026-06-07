@@ -16,7 +16,7 @@ def startup_validation() -> dict:
     config: dict = {
         "LLM_PROVIDER": os.getenv("LLM_PROVIDER", "gemini"),
         "GEMINI_API_KEY": os.getenv("GEMINI_API_KEY", ""),
-        "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
+        "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
         "ANTHROPIC_API_KEY": os.getenv("ANTHROPIC_API_KEY", ""),
         "ANTHROPIC_MODEL": os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
         "SERPER_API_KEY": os.getenv("SERPER_API_KEY", ""),

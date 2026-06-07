@@ -50,7 +50,7 @@ def make_llm_response(content: str) -> LLMResponse:
     return LLMResponse(
         content=content,
         provider="mock",
-        model="gemini-2.0-flash",
+        model="gemini-2.5-flash",
         input_tokens=50,
         output_tokens=20,
     )
@@ -255,3 +255,26 @@ async def test_era_08_published_at_parsed(mock_provider):
     # published_at must be timezone-aware so Phase 3 recency math (§9.2) never
     # mixes naive/aware datetimes against the tz-aware retrieved_at.
     assert result[0].published_at.tzinfo is not None
+
+
+# UT-ERA-09 (D-3): the query gather keeps results from completed queries even if
+# the soft budget expires before the slowest query returns (partial-results
+# robustness — previously ALL results were discarded on timeout).
+@pytest.mark.asyncio
+async def test_era_09_gather_within_keeps_partial_on_timeout():
+    import asyncio
+
+    from app.agents.evidence_retrieval import _gather_within
+
+    async def fast(tag: str) -> list[dict]:
+        return [{"title": tag}]
+
+    async def slow() -> list[dict]:
+        await asyncio.sleep(5.0)  # never finishes within the budget
+        return [{"title": "slow"}]
+
+    result = await _gather_within(
+        [fast("a"), fast("b"), slow()], budget=0.3, label="Serper"
+    )
+    titles = sorted(d["title"] for d in result)
+    assert titles == ["a", "b"]  # the 2 completed queries are kept; slow dropped

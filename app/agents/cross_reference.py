@@ -13,6 +13,7 @@ from app.models import (
     LLMRole,
     RankedSource,
 )
+from app.utils import timeouts
 from app.utils.llm import call_llm_with_retry
 
 logger = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ async def cross_reference(
         ]
 
         # Step 3 — LLM cross-reference detection (§8.6 timeout: 2.5s)
-        async with asyncio.timeout(2.5):
+        async with asyncio.timeout(timeouts.crossref()):
             response = await call_llm_with_retry(
                 provider=provider,
                 messages=messages,

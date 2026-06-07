@@ -85,7 +85,7 @@ Step-by-step commands for manually verifying every Phase 9 gate: the security su
 
 ## Stack
 - **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2, httpx (async)
-- **LLM (default):** Google Gemini 2.0 Flash, `google-generativeai` SDK — **free tier**
+- **LLM (default):** Google Gemini 2.5 Flash, `google-generativeai` SDK — **free tier** (set via `GEMINI_MODEL`; 2.0 lost free-tier quota on new keys)
 - **LLM (future):** Anthropic Claude Sonnet 4 (stub in V1; upgrade via §22.1 of spec)
 - **LLM abstraction:** `LLMProvider` protocol + `get_llm_provider()` factory — all agents use ONLY this
 - **Search:** Serper API (primary, free signup credits), Brave Search (optional free-tier fallback)
@@ -523,7 +523,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 
 ## Spec Reference
 - SRS version in force: v3.0 (`docs/ClaimTrace_Final_Engineering_Specification_v3.0.md`)
-- Stack: Gemini 2.0 Flash (default LLM, swappable via `LLM_PROVIDER`) · FastAPI Python 3.12 · React 18 + Vite · Chrome MV3 · Serper + Brave · Render
+- Stack: Gemini 2.5 Flash (default LLM, swappable via `LLM_PROVIDER`) · FastAPI Python 3.12 · React 18 + Vite · Chrome MV3 · Serper + Brave · Render
 
 ## Phase Completion Status
 
@@ -611,3 +611,6 @@ Run these at the start of every new session before touching any code:
 - **`source_error` is a documented KNOWN LIMITATION, not emitted (Phase 9):** spec §10/NFR-8 wants total Serper+Brave failure → UNVERIFIABLE(`source_error`), but `retrieve_evidence` never raises (returns `[]` for both "failed" and "found nothing"), so the verdict stage fast-paths to UNVERIFIABLE(`error_flag=None`). Emitting the flag would require a retrieval-contract change that also breaks IT-08-style tests (which model empty retrieval as a non-error path). Graceful degradation (no 5xx, a verdict still produced) holds and is tested. Deferred to §22. See PHASE9.md §6.
 - **`/api/verify` increments §14.2 metrics (Phase 9):** the route now increments `claimtrace_requests_total{status}`, `cache_hits/misses_total`, `verdict_total{verdict}` and observes `request_duration_seconds`. `llm_tokens_total` + `agent_errors_total` remain exposed-but-unwired (§22). See `ops/observability.md`.
 - **Version string:** `/health` reports `version: "3.0.0"` (SRS schema version v3.0); the product release tag + extension manifest are `1.0.0`. Contract tests assert the field's presence, not value. Left as-is.
+- **Default LLM model = `gemini-2.5-flash` (v1.1.0, HANDOFF D-1):** the committed default in `app/config.py`, `app/utils/providers/gemini_provider.py`, `.env.example`, and the spec is now `gemini-2.5-flash` (was `gemini-2.0-flash`, which lost free-tier quota on new keys — diagnosed live, `limit: 0`). `GEMINI_MODEL` overrides it (`gemini-2.5-flash-lite` = faster/cheaper). The provider's client-side RPM bucket default dropped 14→10 (2.5-flash free ≈10 RPM) and is overridable via `GEMINI_RPM_LIMIT`. Spec model references updated per explicit instruction; no other spec change.
+- **Pipeline timeout budgets are env-configurable (v1.1.0, HANDOFF D-2):** all 11 `asyncio.timeout(...)` budgets (§13.2) now come from `app/utils/timeouts.py`, which reads env vars (`PER_CLAIM_HARD_TIMEOUT_S`, `SERPER_SOFT_TIMEOUT_S`, `RANKING_SOFT_TIMEOUT_S`, `CONTEXT_SOFT_TIMEOUT_S`, `INTRA_SOFT_TIMEOUT_S`, `CROSSREF_TIMEOUT_S`, `VERDICT_JUDGE_TIMEOUT_S`, `VERDICT_ARBITER_TIMEOUT_S`, the three `*_HARD_TIMEOUT_S`) **with the spec §13.2 values as defaults** — production behaviour unchanged. Slow/local environments (remote APIs + slower 2.5 model) raise them without a code change. Defaults read each call (post-`load_dotenv`); malformed/≤0 values fall back to the default. Do NOT hardcode `asyncio.timeout(<number>)` in agents — use `timeouts.<fn>()`. Locked by `tests/unit/test_timeouts.py`. The spec's §13.2 numbers are unchanged (they ARE the defaults).
+- **Retrieval keeps partial Serper/Brave results (v1.1.0, HANDOFF D-3):** `evidence_retrieval._gather_within()` replaces the all-or-nothing `asyncio.gather` — when the soft budget expires it KEEPS the results of completed queries and cancels only the pending ones (previously 2/3 successful queries were discarded if the 3rd was slow). Locked by UT-ERA-09.

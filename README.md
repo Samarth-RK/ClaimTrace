@@ -9,7 +9,7 @@ retrieves evidence via Serper/Brave → ranks sources → detects gaps and confl
 → synthesises a verdict (VERIFIED / FALSE / DISPUTED / MISLEADING_CONTEXT /
 UNVERIFIABLE) → renders a sidebar.
 
-Stack: Python 3.12 · FastAPI · Google Gemini 2.0 Flash (swappable) · Serper /
+Stack: Python 3.12 · FastAPI · Google Gemini 2.5 Flash (swappable) · Serper /
 Brave Search · React 18 + Vite · Chrome MV3 · Render Free Tier · **$0 marginal
 cost** within free-tier quotas.
 
@@ -111,6 +111,8 @@ Copy `.env.example` to `.env` (never commit it):
 |---|---|---|---|
 | `LLM_PROVIDER` | yes | `gemini` | `gemini` (free) or `anthropic` (§22.1 stub) |
 | `GEMINI_API_KEY` | if gemini | — | free key at aistudio.google.com |
+| `GEMINI_MODEL` | no | `gemini-2.5-flash` | `gemini-2.5-flash-lite` is faster/cheaper. 2.0 lost free-tier quota on new keys. |
+| `GEMINI_RPM_LIMIT` | no | `10` | client-side RPM throttle (2.5-flash free ≈10, lite ≈15) |
 | `SERPER_API_KEY` | yes | — | free credits at serper.dev |
 | `BRAVE_API_KEY` | no | — | blank disables the Brave fallback (Serper-only is valid) |
 | `ALLOWED_EXTENSION_ORIGIN` | yes | — | `chrome-extension://<id>` — origin guard (NFR-15) |
@@ -119,6 +121,7 @@ Copy `.env.example` to `.env` (never commit it):
 | `CACHE_TTL_SECONDS` | no | `14400` | 4 h |
 | `LOG_LEVEL` | no | `INFO` | structured JSON logs |
 | `SENTRY_DSN` | no | — | enables Sentry alerting if set |
+| `*_TIMEOUT_S` (11 vars) | no | §13.2 values | optional pipeline timeout-budget overrides for slow/local environments — see `.env.example` |
 
 ---
 

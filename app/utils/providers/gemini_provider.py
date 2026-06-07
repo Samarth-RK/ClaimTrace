@@ -11,13 +11,22 @@ from app.models import LLMMessage, LLMResponse, LLMRole
 
 logger = logging.getLogger(__name__)
 
-_RPM_LIMIT = 14  # Gemini 2.0 Flash free-tier limit
+
+def _rpm_limit() -> int:
+    """Gemini free-tier requests-per-minute ceiling for the client-side token
+    bucket. gemini-2.5-flash free tier is ~10 RPM (gemini-2.0-flash was ~15);
+    override via GEMINI_RPM_LIMIT (raise it on paid tiers or for
+    gemini-2.5-flash-lite, which allows more). Never raises."""
+    try:
+        return max(1, int(os.getenv("GEMINI_RPM_LIMIT", "10")))
+    except ValueError:
+        return 10
 
 
 class _TokenBucket:
     """Sliding-window rate limiter to stay within Gemini free-tier RPM quota."""
 
-    def __init__(self, rpm: int = _RPM_LIMIT) -> None:
+    def __init__(self, rpm: int = 10) -> None:
         self._rpm = rpm
         self._window = 60.0
         self._timestamps: list[float] = []
@@ -40,15 +49,15 @@ class _TokenBucket:
 
 
 class GeminiProvider:
-    """Gemini 2.0 Flash provider (default free-tier LLM)."""
+    """Gemini 2.5 Flash provider (default free-tier LLM)."""
 
     name = "gemini"
 
     def __init__(self) -> None:
         api_key = os.getenv("GEMINI_API_KEY", "")
         genai.configure(api_key=api_key)
-        self._model_name: str = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
-        self._bucket = _TokenBucket(rpm=_RPM_LIMIT)
+        self._model_name: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        self._bucket = _TokenBucket(rpm=_rpm_limit())
 
     async def generate(
         self,

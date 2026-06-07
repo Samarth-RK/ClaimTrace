@@ -16,6 +16,7 @@ from app.models import (
     RawSource,
     SourceRole,
 )
+from app.utils import timeouts
 from app.utils.domain_tiers import get_domain_credibility
 from app.utils.llm import call_llm_with_retry
 from app.utils.recency import compute_composite_score, get_recency_score
@@ -58,7 +59,7 @@ async def rank_evidence(
     Never raises — returns [] on unhandled failure.
     """
     try:
-        async with asyncio.timeout(8.0):
+        async with asyncio.timeout(timeouts.ranking_hard()):
             return await _rank_evidence_inner(claim, sources, provider)
     except TimeoutError:
         logger.warning("rank_evidence hard timeout (8s) for claim %s", claim.id)
@@ -142,7 +143,7 @@ async def _rank_evidence_inner(
 
     llm_items: list[dict] = []
     try:
-        async with asyncio.timeout(1.5):
+        async with asyncio.timeout(timeouts.ranking_soft()):
             response = await call_llm_with_retry(
                 provider=provider,
                 messages=messages,

@@ -27,7 +27,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 | File | Spec | Status | Entry point → returns |
 |---|---|---|---|
 | `claim_extraction.py` | §8.1 | ✅ | `extract_claims(text, provider)` → `list[Claim]` \| `"language_not_supported"` \| `"llm_unavailable"` (v1.0.1 — provider 429/5xx/timeout at extraction; parse failure still → `[]`). Regex opinion pre-filter, langdetect gate, `verbatim_span` `str.find()` guard, ≤6 cap. |
-| `evidence_retrieval.py` | §8.2 | ✅ | `retrieve_evidence(claim, provider, serper_key, brave_key)` → `list[RawSource]`. 3 LLM queries, Serper primary + Brave fallback, dedup/clean, no LLM ranking. |
+| `evidence_retrieval.py` | §8.2 | ✅ | `retrieve_evidence(claim, provider, serper_key, brave_key)` → `list[RawSource]`. 3 LLM queries, Serper primary + Brave fallback, dedup/clean, no LLM ranking. `_gather_within()` keeps partial query results on soft-budget timeout (v1.1.0 D-3). |
 | `evidence_ranking.py` | §8.3 | ✅ | `rank_evidence(claim, sources, provider)` → top-5 `list[RankedSource]`. Deterministic credibility+recency, LLM relevance+role, URL hallucination guard, composite sort. |
 | `context_analysis.py` | §8.4 | ✅ | `analyse_context(claim, ranked, provider)` → `str \| None`. 500-char truncation, LLM gap detection, `"Context missing:"` prefix guard, 300-char cap, None on any failure. |
 | `intra_claim_conflict.py` | §8.5 | ✅ | `detect_intra_conflict(claim, ranked, provider)` → `IntraConflictResult`. cred > 6.0 pre-filter (deterministic, hardcoded), LLM conflict detection, URL hallucination guard on SourcePair URLs, conservative default on any failure. |
@@ -42,6 +42,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 | `llm_provider.py` | §7.10 | ✅ | `get_llm_provider()` factory — reads `LLM_PROVIDER`, returns the singleton provider. |
 | `domain_tiers.py` | §9.1 | ✅ | `get_domain_credibility(domain)` → `(score, domain_unknown)`. O(1) midpoint lookup, deterministic. |
 | `recency.py` | §9.2 | ✅ | `get_recency_score()` + `compute_composite_score()`. Claim-type weight vectors + recency penalties, deterministic. |
+| `timeouts.py` | §13.2 | ✅ | Env-configurable pipeline timeout budgets (v1.1.0 D-2). 11 `*_TIMEOUT_S` env vars, spec §13.2 values as defaults; agents call `timeouts.<fn>()` instead of hardcoding `asyncio.timeout(n)`. |
 | `serper.py` | §8.2 | ✅ | Serper API client + `parse_serper_results()` + tracking-param stripping. tz-aware `published_at`. |
 | `brave.py` | §8.2 | ✅ | Brave fallback client + `parse_brave_results()`. Optional (disabled when key blank). |
 | `text.py` | FR-4 | ✅ | HTML strip, normalise, SHA-256 hashing, `is_english()` language detection. |
@@ -50,7 +51,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 
 | File | Spec | Status | Purpose |
 |---|---|---|---|
-| `gemini_provider.py` | §7.10 | ✅ | `GeminiProvider.generate()` — default LLM. `google.generativeai` imported only here. Built-in 14 RPM token bucket. |
+| `gemini_provider.py` | §7.10 | ✅ | `GeminiProvider.generate()` — default LLM (`gemini-2.5-flash`, v1.1.0). `google.generativeai` imported only here. Client-side RPM token bucket, default 10, override `GEMINI_RPM_LIMIT`. |
 | `anthropic_provider.py` | §7.10, §22.1 | 🟡 | `AnthropicProvider` **stub**. Complete `generate()` per §22.1 to switch to Anthropic. `anthropic` imported only here. |
 
 ### `app/prompts/`

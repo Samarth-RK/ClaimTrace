@@ -6,6 +6,7 @@ import asyncio
 import logging
 
 from app.models import Claim, LLMMessage, LLMProvider, LLMRole, RankedSource
+from app.utils import timeouts
 from app.utils.llm import call_llm_with_retry
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ async def analyse_context(
         ]
 
         # Step 2 — LLM context gap detection (§8.4 LLM Task, §13.2 soft budget)
-        async with asyncio.timeout(1.5):
+        async with asyncio.timeout(timeouts.context_soft()):
             response = await call_llm_with_retry(
                 provider=provider,
                 messages=messages,

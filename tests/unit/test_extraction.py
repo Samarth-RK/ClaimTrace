@@ -21,7 +21,7 @@ def make_llm_response(json_text: str) -> LLMResponse:
     return LLMResponse(
         content=json_text,
         provider="mock",
-        model="gemini-2.0-flash",
+        model="gemini-2.5-flash",
         input_tokens=100,
         output_tokens=50,
     )

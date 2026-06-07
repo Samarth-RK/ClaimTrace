@@ -4,6 +4,46 @@ All notable changes to ClaimTrace are documented here.
 
 ---
 
+## [1.1.0] — unreleased — model default 2.5, configurable timeouts, partial results
+
+### CHG-011 · 2026-06-08 · Samarth-RK · Bug fix · Patch · v1.1.0 — default model → gemini-2.5-flash
+- **Reason:** A live diagnostic found the Gemini **2.0** family has zero free-tier
+  quota on new keys (`limit: 0`); the committed default `gemini-2.0-flash` was
+  therefore non-functional out of the box. Gemini **2.5** works on the free tier
+  (no billing).
+- **Description:** Default `GEMINI_MODEL` is now `gemini-2.5-flash` across
+  `app/config.py`, `app/utils/providers/gemini_provider.py`, `.env.example`, and
+  the spec. The provider's client-side RPM bucket default dropped `14 → 10`
+  (2.5-flash free ≈10 RPM) and is overridable via the new `GEMINI_RPM_LIMIT`.
+- **Affected SRS Sections:** §15.3, §7.10 (model id only). **Backward Compatible:**
+  Yes — `GEMINI_MODEL` still overrides. **Validation:** verified live (real
+  VERIFIED verdict via gemini-2.5-flash-lite + Serper).
+
+### CHG-012 · 2026-06-08 · Samarth-RK · Feature · Minor · v1.1.0 — env-configurable timeout budgets
+- **Reason:** The §13.2 timeout budgets (2 s retrieval / 8 s per-claim / 1.5 s
+  stage soft budgets) were tuned for gemini-2.0-flash on deployed Render; the
+  slower 2.5 model + local→remote latency exceeds them, dropping evidence.
+- **Description:** New `app/utils/timeouts.py` reads every budget from env
+  (`PER_CLAIM_HARD_TIMEOUT_S`, `SERPER_SOFT_TIMEOUT_S`, … 11 vars) **with the spec
+  §13.2 values as defaults**. All 11 `asyncio.timeout(...)` sites across the
+  orchestrator + 6 agents now use these. Production behaviour unchanged; slow/local
+  environments raise the values without code edits.
+- **Affected SRS Sections:** §13.2 (mechanism only — the spec's numeric budgets are
+  unchanged and remain the defaults). **Backward Compatible:** Yes. **Tests:**
+  `tests/unit/test_timeouts.py` (defaults/override/fallback).
+
+### CHG-013 · 2026-06-08 · Samarth-RK · Bug fix · Patch · v1.1.0 — retrieval partial-results robustness
+- **Reason:** The 3-query Serper gather discarded **all** results if the soft
+  budget expired before the slowest query returned — even when 2/3 succeeded.
+- **Description:** `evidence_retrieval._gather_within()` now keeps the results of
+  completed queries on timeout and cancels only the pending ones (Serper + Brave).
+- **Affected Agents:** EvidenceRetrievalAgent. **Backward Compatible:** Yes (strictly
+  more results). **Tests:** UT-ERA-09.
+
+**Gate (v1.1.0):** 135 backend + 22 frontend tests green; ruff/mypy/import-linter clean.
+
+---
+
 ## [1.0.1] — unreleased — extraction-stage LLM-outage fix
 
 ### CHG-010 · 2026-06-07 · Samarth-RK · Bug fix · Patch · v1.0.1
