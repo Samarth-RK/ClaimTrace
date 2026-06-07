@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ClaimTrace</title>
     <!-- No inline scripts (CSP: script-src 'self') -->
-    <!-- No external CDN resources in Phase 7 (Phase 8 adds fonts) -->
+    <!-- No external CDN/font resources: styles.css ships a system font stack -->
+    <!-- (CSP has no font-src for a CDN). Vite injects the bundled CSS link. -->
   </head>
   <body>
     <div id="root"></div>

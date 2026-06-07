@@ -12,6 +12,7 @@ import { ClaimCard } from "./components/ClaimCard";
 import { LoadingState } from "./components/LoadingState";
 import { RequestError } from "./components/RequestError";
 import { InterConflictBanner } from "./components/InterConflictBanner";
+import { allClaimsFailedMessage } from "./lib/resultState";
 import "./styles.css";
 
 const EXTENSION_ORIGIN = chrome.runtime.getURL("").slice(0, -1);
@@ -124,6 +125,37 @@ function Sidebar() {
     }
   };
 
+  // §5.2 / FR-35 — if every claim failed (e.g. all timed out), show a single
+  // top-level retry instead of N error cards. Otherwise render the card list.
+  const renderSuccess = (result: VerificationResult) => {
+    const allFailedMessage = allClaimsFailedMessage(result.verdicts);
+    if (allFailedMessage) {
+      return (
+        <RequestError
+          message={allFailedMessage}
+          retryAfter={null}
+          canRetry
+          onRetry={handleRetry}
+        />
+      );
+    }
+    return (
+      <>
+        <div className="ct-meta">
+          <span>
+            {result.claims_processed}{" "}
+            {result.claims_processed === 1 ? "claim" : "claims"}
+          </span>
+          <span>{(result.pipeline_duration_ms / 1000).toFixed(1)}s</span>
+        </div>
+        <InterConflictBanner conflicts={result.inter_claim_conflicts} />
+        {result.verdicts.map((v) => (
+          <ClaimCard key={v.claim_id} verdict={v} />
+        ))}
+      </>
+    );
+  };
+
   return (
     <div className="ct-root">
       <header className="ct-header">
@@ -151,21 +183,7 @@ function Sidebar() {
           />
         )}
 
-        {state.status === "success" && (
-          <>
-            <div className="ct-meta">
-              <span>
-                {state.result.claims_processed}{" "}
-                {state.result.claims_processed === 1 ? "claim" : "claims"}
-              </span>
-              <span>{(state.result.pipeline_duration_ms / 1000).toFixed(1)}s</span>
-            </div>
-            <InterConflictBanner conflicts={state.result.inter_claim_conflicts} />
-            {state.result.verdicts.map((v) => (
-              <ClaimCard key={v.claim_id} verdict={v} />
-            ))}
-          </>
-        )}
+        {state.status === "success" && renderSuccess(state.result)}
       </main>
     </div>
   );

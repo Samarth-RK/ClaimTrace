@@ -37,8 +37,9 @@ cd C:\Claude\ClaimTrace
 .\.venv\Scripts\python.exe -m pytest tests/unit/ tests/integration/ tests/contract/ -q
 ```
 
-**Expected:** `107 passed` (1 deprecation warning is fine). Phase 8 changed no backend
-code, so a failure here is unrelated to Phase 8.
+**Expected:** `109 passed` (1 deprecation warning is fine). Phase 8 added CT-08/CT-09
+(the §6.1 422 error-envelope contract tests) and the F-1 backend fix in `app/main.py`.
+To run just the 422 envelope checks: `... -m pytest tests/contract -q -k "ct_02 or ct_08 or ct_09"`.
 
 ---
 
@@ -49,7 +50,8 @@ cd C:\Claude\ClaimTrace\extension
 npm test
 ```
 
-**Expected:** `Test Files 1 passed`, `Tests 15 passed`. The 15 cover:
+**Expected:** `Test Files 2 passed`, `Tests 19 passed` (15 component + 4 `resultState`).
+The component tests cover:
 - **AC-15** — `VerdictBadge` renders all 5 verdicts with the correct `data-verdict`
   attribute (the CSS keys its colour on this attribute); 5 distinct values.
 - **ConfidenceMeter** — `0.78`→`78%` with `role="meter"`; clamps `1.5`→`100`.
@@ -62,9 +64,12 @@ npm test
 - **AC-19** — `RequestError` shows the English-only message with **no** Retry button;
   retryable failures show Retry and fire `onRetry`.
 
-> Note: the AC-19 component test renders `RequestError` directly with the message
-> hard-coded. It proves the *rendering* is correct. The *wiring* from a real backend
-> 422 is verified in §7 (and currently has a known gap — see §9 / PHASE8.md F-1).
+The `resultState` tests cover **FR-35**: a top-level retry message when *all* claims
+fail (timeout vs mixed), and `null` (normal card list) otherwise.
+
+> The end-to-end AC-19 wiring (real 422 → English-only message) is now also locked by
+> backend contract test **CT-08** (see §1). The component test proves the rendering;
+> CT-08 proves the backend emits `error="language_not_supported"`.
 
 ---
 
@@ -146,8 +151,9 @@ stats/government page, a social post — select 2–3 factual sentences and conf
 | **Rate limit (FR-35)** | Send > `RATE_LIMIT_PER_HOUR` requests/hour from the same IP | "Too many requests — please wait before trying again." + "Please wait N seconds…" + **Retry** button |
 | **Network error** | Stop the backend, then verify a selection | "No connection — check your network and retry." + **Retry** |
 | **Retry (FR-35)** | On any retryable error screen, click **Retry** | The same captured text is re-verified (no re-selection needed) |
-| **No claims** | Select an opinion-only passage ("I think this is the best film ever made, honestly.") | See §9 — currently shows the generic failure screen (known gap F-1) |
-| **Non-English (AC-19)** | Select a long French/Spanish passage | See §9 — should show "ClaimTrace currently supports English text only." (known gap F-1) |
+| **All claims time out (FR-35)** | Throttle/stall the backend so every claim hits the per-claim timeout | A single top-level "Verification timed out — please try again." with **Retry** (not N error cards) |
+| **No claims** | Select an opinion-only passage ("I think this is the best film ever made, honestly.") | "No verifiable factual claims were found in your selection." — **no** Retry (non-retryable) |
+| **Non-English (AC-19)** | Select a long French/Spanish passage | "ClaimTrace currently supports English text only." — **no** Retry (non-retryable). Fixed end-to-end (F-1) |
 
 ---
 
@@ -183,18 +189,19 @@ npx jest test_sidebar_ui.spec.ts --testTimeout=40000
 
 ---
 
-## 9. Known gap to be aware of while testing (PHASE8.md F-1)
+## 9. Resolved findings (was a known gap — now fixed)
 
-The **non-English (AC-19)** and **no-claims** paths currently show the **generic**
-"Verification failed — please try again." screen **with a Retry button**, instead of
-the intended non-retryable English-only / no-claims message.
+- **F-1 (AC-19 / 422 envelope) — FIXED.** `app/main.py` now returns the §6.1
+  `{"error", "detail", "request_id"}` body for all 422s (language / no-claims via
+  `JSONResponse`; body validation via a `RequestValidationError` handler). The frontend
+  (`api.ts` reads `body.error`) needed no change. Non-English now shows "ClaimTrace
+  currently supports English text only." with no Retry. Locked by CT-02/CT-08/CT-09.
+- **F-3 (FR-35 all-claims-failed retry) — FIXED.** `lib/resultState.ts` +
+  `renderSuccess()` in `main.tsx` show a single top-level Retry when every claim failed.
+  Locked by `lib/__tests__/resultState.test.ts`.
 
-**Why:** the backend raises `HTTPException(422, detail="…")`, whose body is
-`{"detail": "…"}`. The frontend keys on the response body's `error` field
-(`errorCode === "language_not_supported"`), which is absent, so it falls through to the
-generic branch. This is a **Phase 9 backend fix** (emit the §6.1 `{"error": …}`
-envelope); the frontend needs no change. See `PHASE8.md` §7 F-1 and the Phase 9 task
-list. Until then, treat AC-19 as verified at the component level (§2) only.
+Deferred (non-urgent, Phase 9): extension eslint/prettier + CI job, the `tests/e2e/`
+runner scaffold.
 
 ---
 
@@ -202,12 +209,12 @@ list. Until then, treat AC-19 as verified at the component level (§2) only.
 
 | Gate | Where | Status |
 |---|---|---|
-| Vitest AC-15…19 | §2 | automated ✅ |
+| Vitest AC-15…19 + FR-35 helper (19) | §2 | automated ✅ |
 | `tsc --noEmit` | §3 | automated ✅ |
 | `vite build` | §3 | automated ✅ |
-| Backend regression (107) | §1 | automated ✅ |
+| Backend regression + 422 envelope (109) | §1 | automated ✅ |
 | Frozen Phase 7 layer | §4 | automated ✅ |
 | 5 live articles render | §6 | manual |
 | Per-claim error isolation (AC-18) | §7 | manual + Vitest ✅ |
-| AC-19 end-to-end | §7, §9 | **blocked by F-1 → Phase 9** |
+| AC-19 end-to-end (422 → English-only) | §7, §9 | Vitest + CT-08 ✅; browser E2E manual |
 | E2E-EXT-02, AC-15/16/17-live, AC-23 | §8 | manual (pre-release) |

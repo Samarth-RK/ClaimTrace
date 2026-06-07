@@ -1,12 +1,12 @@
 # ClaimTrace — Phase 8 Verification and Audit Artifact
 
 **Phase:** 8 — Sidebar UI
-**Status:** COMPLETE (automated gates pass; E2E + axe-core + 5-live-article gates are manual/pre-release — see §9). **One cross-phase integration finding (F-1) affects AC-19 end-to-end — see §7.**
+**Status:** COMPLETE (automated gates pass; E2E + axe-core + 5-live-article gates are manual/pre-release — see §9). **All in-scope findings (F-1, F-3) are RESOLVED in this phase — see §7.**
 **Spec version:** ClaimTrace SRS v3.0
 **Relevant spec sections:** §5.1, §5.2, §6.1, §6.5, §7.7, §7.8, §12 Phase 8, §13.1, FR-7, FR-8a, FR-29, FR-30…FR-35, NFR-7, NFR-8a, AC-15…19, AC-23, E2E-EXT-02
 **Gate tests:** AC-15, AC-16, AC-17, AC-18, AC-19, AC-23, E2E-EXT-02
 **Branch:** phase8
-**Commit:** `624fdb2` (implementation); this audit folded into the docs commit
+**Commit:** `624fdb2` (implementation), `c084f96` (audit docs); F-1/F-3 fixes folded into the fix commit
 
 ---
 
@@ -49,6 +49,7 @@ What Phase 8 covers (per §12 Phase 8):
 |------|--------|---------|
 | `extension/sidebar/styles.css` | **new** | Design tokens + all component CSS; verdict colour pills keyed on `data-verdict` (FR-33), AA-contrast for AC-23 |
 | `extension/sidebar/lib/verdictSummary.ts` | **new** | FR-30 one-sentence summary derivation + `VERDICT_LABEL` map |
+| `extension/sidebar/lib/resultState.ts` | **new** | `allClaimsFailedMessage()` — FR-35 all-claims-failed top-level retry detection (F-3) |
 | `extension/sidebar/components/VerdictBadge.tsx` | **new** | `role="status"` colour pill, `data-verdict` attribute (AC-15) |
 | `extension/sidebar/components/ConfidenceMeter.tsx` | **new** | `role="meter"` bar; clamps `[0,1]`→% (FR-30) |
 | `extension/sidebar/components/SourceList.tsx` | **new** | Anchors `target=_blank rel="noopener noreferrer"` + cred score + role (FR-31, FR-32, AC-17) |
@@ -63,15 +64,26 @@ What Phase 8 covers (per §12 Phase 8):
 | `extension/vitest.config.ts` | **new** | Vitest + jsdom config; `include: sidebar/**/*.test.{ts,tsx}` |
 | `extension/sidebar/test/setup.ts` | **new** | `@testing-library/jest-dom` + cleanup + `chrome` stub |
 | `extension/sidebar/components/__tests__/components.test.tsx` | **new** | 15 tests: AC-15…19 |
+| `extension/sidebar/lib/__tests__/resultState.test.ts` | **new** | 4 tests: FR-35 all-claims-failed message (F-3) |
 | `extension/package.json` | **modified** | `test`/`test:watch` scripts; vitest, jsdom, @testing-library, @axe-core/puppeteer devDeps |
 | `extension/tsconfig.json` | **modified** | Exclude `vitest.config.ts` + test dirs from app typecheck |
 | `tests/e2e/test_sidebar_ui.spec.ts` | **new** | Puppeteer + axe-core: E2E-EXT-02, AC-15, AC-16, AC-17 live, AC-23 |
 | `CLAUDE.md` | **modified** | Phase 8 row → COMPLETE; build phase → 8; active phase → 9 |
 | `docs/CODEMAP.md` | **modified** | Extension + tests rows refreshed for Phase 8 |
 
+**Fix files (F-1 / F-3, applied this phase — see §7):**
+
+| File | Change | Purpose |
+|------|--------|---------|
+| `app/main.py` | **modified** | F-1: 422s now emit the §6.1 `{"error", "detail", "request_id"}` envelope (sentinels via `JSONResponse`; validation via `RequestValidationError` handler). `HTTPException` import removed |
+| `tests/contract/test_contracts.py` | **modified** | F-1: CT-08/CT-09 added (language/no-claims 422 envelope); CT-02 tightened to assert `error="validation_error"` |
+| `extension/sidebar/main.tsx` | **modified** | F-3: `renderSuccess()` shows a top-level retry when all claims failed |
+| `extension/sidebar/index.html` | **modified** | Cosmetic: corrected the font/CSS comment |
+
 **Frozen / unchanged (verified `git diff --stat` empty):**
 `extension/content.ts`, `extension/background.ts`, `extension/manifest.json`,
-`extension/vite.config.ts`, `extension/sidebar/api.ts`. No backend files changed.
+`extension/vite.config.ts`, `extension/sidebar/api.ts`. The F-1 fix is **backend-only**;
+the frontend network layer needed no change.
 
 ---
 
@@ -134,7 +146,7 @@ backend contract unchanged (no models.py edit) — see Decision D1.
 | FR-32 | Each source clickable, new tab, `rel="noopener noreferrer"` | `SourceList.tsx` anchors | ✅ |
 | FR-33 | 5-colour verdict (green/red/amber/orange/gray) | `styles.css` `.ct-badge[data-verdict=…]` | ✅ |
 | FR-34 | Per-claim error card without hiding other verdicts | `ClaimCard`→`ErrorCard`; siblings render independently | ✅ |
-| FR-35 | Retry re-issues request when request fails | `RequestError` + `handleRetry` + `lastPayload` | ⚠️ partial — see §7 F-3 (all-claims-timeout branch) |
+| FR-35 | Retry re-issues request when request fails **or all claims time out** | `RequestError` + `handleRetry` + `lastPayload`; all-failed detection via `lib/resultState.ts` (F-3 resolved) | ✅ |
 
 ---
 
@@ -151,10 +163,12 @@ consistent with `ClaimVerdict`/`VerificationResult`/`RankedSource`/`ReasoningCha
 | per-claim failure → `verdict=UNVERIFIABLE, error_flag=<flag>` (200) | `ClaimCard`→`ErrorCard` keyed on `error_flag` | ✅ |
 | 429 `{error:"rate_limit_exceeded", retry_after_seconds}` + `Retry-After` hdr | `api.ts` reads hdr; `mapError` 429 branch | ✅ |
 | network error → `VerifyError(status=0)` | `mapError` status-0 branch | ✅ |
-| **422 language gate** → `HTTPException(422, detail="…")` ⇒ body `{"detail": "…"}` | `mapError` keys on `errorCode==="language_not_supported"` | ❌ **F-1 (mismatch)** |
-| **422 no_claims** → `HTTPException(422, detail="…")` ⇒ body `{"detail": "…"}` | `mapError` keys on `errorCode==="no_claims"` | ❌ **F-1 (mismatch)** |
+| **422 language gate** → `JSONResponse(422, {"error":"language_not_supported", "detail", "request_id"})` | `mapError` keys on `errorCode==="language_not_supported"` | ✅ **(F-1 fixed)** |
+| **422 no_claims** → `JSONResponse(422, {"error":"no_claims", …})` | `mapError` keys on `errorCode==="no_claims"` | ✅ **(F-1 fixed)** |
+| **422 validation_error** → `JSONResponse(422, {"error":"validation_error", …})` (custom handler) | surfaced via `VerifyError`; falls to generic retry branch | ✅ **(F-1 fixed)** |
 
-See §7 F-1 for the full analysis and remediation.
+F-1 is now resolved end-to-end (§7). Contract tests CT-02/CT-08/CT-09 lock the 422
+envelope shape.
 
 ---
 
@@ -162,16 +176,17 @@ See §7 F-1 for the full analysis and remediation.
 
 | Gate | Method | Result |
 |------|--------|--------|
-| Vitest component tests AC-15…19 | `npm test` (extension/) | ✅ **15/15 PASS** |
+| Vitest tests AC-15…19 + FR-35 helper | `npm test` (extension/) | ✅ **19/19 PASS** (15 component + 4 resultState) |
 | `tsc --noEmit` exits 0 | `npm run typecheck` | ✅ PASS (0 errors) |
 | `vite build` succeeds | `npm run build` | ✅ PASS — `dist/sidebar/*.js` + `dist/assets/sidebar-*.css` emitted |
-| Backend regression | `pytest tests/unit tests/integration tests/contract -q` | ✅ 107 passed, 0 failed |
+| Backend regression + new 422 contract tests | `pytest tests/unit tests/integration tests/contract -q` | ✅ **109 passed**, 0 failed (CT-08/CT-09 added) |
+| ruff check / format / mypy / import-linter | backend gate suite | ✅ all pass |
 | Frozen files unchanged | `git diff --stat content.ts background.ts manifest.json vite.config.ts api.ts` | ✅ empty |
 | AC-15 all 5 colours (browser) | E2E `test_sidebar_ui.spec.ts` | ⏳ manual (§9) |
 | AC-16 panel toggle (browser) | E2E | ⏳ manual (§9) |
 | AC-17 dead-link check (live) | E2E live | ⏳ manual (§9) |
 | AC-18 error isolation | Vitest (jsdom) + visual | ✅ Vitest; ⏳ visual |
-| **AC-19 English-only msg (end-to-end)** | Vitest (component) | ✅ component; ❌ **end-to-end blocked by F-1** |
+| **AC-19 English-only msg (end-to-end)** | Vitest component + CT-08 contract | ✅ **component + backend contract; full browser E2E ⏳ manual** |
 | AC-23 axe-core 0 critical + keyboard | E2E axe + keyboard | ⏳ manual (§9) |
 | E2E-EXT-02 ClaimCard+badge renders | E2E | ⏳ manual (§9) |
 | 5 live articles render | manual | ⏳ manual (§9) |
@@ -204,43 +219,32 @@ dist/content.js  dist/background.js  dist/manifest.json
 
 ### 7.2 Findings
 
-#### F-1 — **AC-19 / 422 error envelope mismatch (cross-phase; blocks AC-19 end-to-end)** — ❗ important
-**What:** `main.tsx`'s `mapError()` shows the AC-19 "ClaimTrace currently supports
-English text only." message **only** when `err.status === 422 && err.errorCode ===
-"language_not_supported"` (and similarly `"no_claims"`). `errorCode` is populated by
-`api.ts` from the response body's `error` field (`body.error`). But the Phase 6 backend
-raises `HTTPException(status_code=422, detail="…")`, whose **default FastAPI body is
-`{"detail": "…"}` — there is no `error` field**. So `errorCode` is `null`, both 422
-branches fail, and the UI falls through to the generic **"Verification failed — please
-try again." *with* a Retry button** — i.e. the wrong message **and** wrongly retryable
-for a non-retryable language gate.
+#### F-1 — **AC-19 / 422 error envelope mismatch** — ✅ RESOLVED (this phase)
+**What it was:** `main.tsx`'s `mapError()` shows the AC-19 "ClaimTrace currently
+supports English text only." message only when `err.status === 422 && err.errorCode ===
+"language_not_supported"`. `errorCode` comes from `api.ts` reading `body.error`. But the
+backend raised `HTTPException(422, detail="…")`, whose default FastAPI body is
+`{"detail": "…"}` — no `error` field. So `errorCode` was `null`, both 422 branches
+failed, and the UI fell through to the generic "Verification failed" screen *with* a
+Retry button (wrong message + wrongly retryable). It slipped the gates because the AC-19
+Vitest test hard-codes the message and the E2E test returns a 200 fixture.
 
-**Why it slipped the gates:** the AC-19 Vitest test renders `RequestError` with the
-message hard-coded (it does not exercise `api.ts`/`mapError`), and the E2E test
-intercepts `/api/verify` with a 200 fixture (it never exercises the 422 path). So both
-suites are green while the real backend→frontend path is broken.
+**Fix applied (`app/main.py`):**
+- The two sentinel branches now return
+  `JSONResponse(status_code=422, content={"error": "language_not_supported"|"no_claims",
+  "detail": …, "request_id": …})` instead of `raise HTTPException(...)`.
+- Added a `@app.exception_handler(RequestValidationError)` that emits
+  `{"error": "validation_error", "detail": <readable>, "request_id": …}` for body
+  validation 422s — completing the §6.1 envelope for all three 422 cases.
+- `HTTPException` import removed (no longer used); `RequestValidationError` imported.
+- **No frontend change** — `api.ts` (frozen) and `main.tsx mapError()` were already
+  spec-correct and now receive the `error` code they expect.
 
-**Root cause:** this is a **known, deferred** item — the Phase 6 audit (PHASE6.md §11)
-explicitly deferred the "422/500/403 envelope" to Phase 9. The §6.1 spec envelope is
-`{"error": "validation_error", "detail": "…", "request_id": "…"}` (note the `error`
-field). The Phase 8 frontend was written to the spec contract; the backend has not yet
-emitted that envelope. The 429 path works precisely because the rate-limit middleware
-already uses `JSONResponse(content={"error": "rate_limit_exceeded", …})` rather than
-`HTTPException`.
-
-**Remediation (Phase 9, required for AC-19 to pass end-to-end):** in `app/main.py`,
-return the §6.1 envelope for the language/no-claims/validation 422s — i.e. a body
-containing `"error": "language_not_supported" | "no_claims" | "validation_error"`
-(plus `detail` and `request_id`). The cleanest implementation is a custom
-`HTTPException`/`RequestValidationError` handler (or replacing the two `raise
-HTTPException(...)` calls with `JSONResponse(status_code=422, content={"error": …})`).
-**No frontend change is needed** — `api.ts` + `mapError()` already key on `error`.
-Add a contract test asserting the 422 body shape, and an integration test that drives
-a non-English input through the real route and asserts `error == "language_not_supported"`.
-
-**Status:** does **not** require a code change *inside Phase 8* (the frozen `api.ts`
-and the spec-aligned `main.tsx` are correct). It **does** require the Phase 9 envelope
-work before AC-19 can be claimed end-to-end. Tracked as the top Phase 9 item.
+**Tests added:** CT-08 (non-English → `error="language_not_supported"`), CT-09
+(`error="no_claims"`), and CT-02 tightened to assert `error="validation_error"` +
+`detail` + `request_id`. Backend suite now **109 passed**. AC-19 holds end-to-end:
+real 422 → `errorCode` populated → English-only message, non-retryable. (Full headful
+browser E2E remains a manual pre-release check, §9.)
 
 #### F-2 — ErrorCard role nesting (resolved during implementation) — informational
 The prompt's `ErrorCard` put `role="alert"` directly on the `<article>`. An explicit
@@ -249,31 +253,29 @@ counts (AC-18 isolation test expected 6 articles, got 5). Fixed by nesting:
 `<article aria-label=…><div role="alert">…</div></article>`. Both `getByRole("article")`
 and `getByRole("alert")` now resolve; AC-18 Vitest passes. No spec impact.
 
-#### F-3 — FR-35 "all claims time out" branch not specially handled — minor deviation
+#### F-3 — FR-35 "all claims time out" branch — ✅ RESOLVED (this phase)
 FR-35 and §5.2 ("All claims time out → 'Verification timed out — please try again.'
-with Retry") call for a **request-level** retry screen when *every* claim times out.
-But per §6.1, per-claim timeouts return **200** with each verdict `UNVERIFIABLE
-(error_flag="timeout")` — not a request failure. The current UI renders that as a
-`success` result: N `ErrorCard`s ("Verification timed out for this claim."), with **no
-single top-level Retry**. This is arguably more informative, but it diverges from the
-literal §5.2 row. **Recommendation:** in Phase 9, detect "all verdicts errored / all
-timeout" in the success branch and surface a top-level Retry banner (reusing
-`RequestError`/`handleRetry`). Non-blocking for Phase 8 gates.
+with Retry") call for a request-level retry when *every* claim fails. Per §6.1 these are
+200s with each verdict `UNVERIFIABLE(error_flag=…)`. **Fix:** `lib/resultState.ts`
+exports `allClaimsFailedMessage(verdicts)` — returns the timeout message when every
+claim's `error_flag === "timeout"`, a generic "We couldn't verify any of these claims —
+please try again." for any other all-failed mix, or `null` to render the normal card
+list. `main.tsx`'s success branch (`renderSuccess`) calls it and shows a top-level
+`RequestError` (with Retry → `handleRetry`) when all claims failed. Covered by 4 Vitest
+cases in `lib/__tests__/resultState.test.ts`. Mixed success/failure still renders the
+per-claim cards (FR-34 unaffected).
 
-### 7.3 Nits (non-blocking)
-1. **eslint/prettier still absent.** Phase 7 Decision D2 proposed adding them "in
-   Phase 8 alongside the component tree." The Phase 8 prompt did not request it and it
-   was not added. → roll into Phase 9 CI/lint hardening (Phase 7 D1).
+### 7.3 Nits
+1. **eslint/prettier still absent.** Phase 7 Decision D2 proposed adding them in Phase 8.
+   The Phase 8 prompt did not request it. → **deferred** to Phase 9 CI/lint hardening
+   (Phase 7 D1). Non-blocking.
 2. **E2E spec not wired to a runner.** `tests/e2e/` has no `package.json`/jest config
-   (same as Phase 7's `test_extension_core.spec.ts`). The Phase 8 gate command
-   `cd tests/e2e && npm install` therefore needs a runner scaffold first. Consistent
-   with §16.6 (E2E = pre-release/manual), but the manual guide flags the setup.
-3. **`index.html` comment** still reads "Phase 8 adds fonts" — Phase 8 deliberately
-   shipped the system font stack (CSP: no external font CDN). Cosmetic only.
-4. **LoadingState timeline is estimated, not driven by backend progress.** The backend
-   returns a single response (no streaming), so stages advance on a fixed ~6 s timeline
-   (§13.1 budget) and hold on the final stage until the result swaps in. This is by
-   design and matches the prompt; it is not a true progress signal.
+   (same as Phase 7's `test_extension_core.spec.ts`). → **deferred** (E2E is pre-release/
+   manual per §16.6); the manual guide flags the scaffold setup. Non-blocking.
+3. **`index.html` comment** — **FIXED** this phase: now states it ships a system font
+   stack (no external font CDN) and Vite injects the bundled CSS link.
+4. **LoadingState timeline is estimated, not backend-driven** (no streaming response);
+   stages advance on the ~6 s §13.1 budget and hold on the final stage. By design.
 
 ### 7.4 No architecture drift
 No agent count/order change, no backend change, no new permission, no models.py edit,
@@ -288,9 +290,9 @@ untouched.
 |---|----------|-----------|
 | **D1** | FR-30 one-sentence summary — backend field vs client derivation | **DONE: client-derived** in `verdictSummary.ts`. Keeps the §7.7 contract unchanged; the spec does not mandate a backend summary field. |
 | **D2** | ErrorCard alert vs article role | **DONE:** nested `role="alert"` inside `<article>` (F-2). |
-| **D3** | 422 envelope fix location | **DECIDED: Phase 9, backend only.** Fix `app/main.py` to emit the §6.1 `{"error": …}` envelope; no Phase 8 frontend change (api.ts is frozen and already spec-correct). Blocks AC-19 end-to-end (F-1). |
-| **D4** | FR-35 all-timeout top-level retry | **DECIDED: Phase 9.** Add an "all errored" detector in the success branch (F-3). |
-| **D5** | eslint/prettier + extension CI job | **DECIDED: Phase 9** (carried from Phase 7 D1/D2). |
+| **D3** | 422 envelope fix location | **DONE (this phase), backend only.** `app/main.py` now emits the §6.1 `{"error": …}` envelope (sentinels via `JSONResponse`; validation via a `RequestValidationError` handler). No frontend change (F-1). |
+| **D4** | FR-35 all-timeout top-level retry | **DONE (this phase).** `lib/resultState.ts` + `renderSuccess` in `main.tsx` (F-3). |
+| **D5** | eslint/prettier + extension CI job | **DECIDED: Phase 9** (carried from Phase 7 D1/D2) — not in scope now, non-blocking. |
 
 ---
 
@@ -309,30 +311,32 @@ untouched.
 ---
 
 ## 10. Regression Checks
-- ✅ `pytest tests/unit tests/integration tests/contract -q` → **107 passed**, 1 warning
-  (known `google.generativeai` deprecation), 0 failures.
-- ✅ No backend source files modified in Phase 8 (extension + e2e + docs only).
+- ✅ `pytest tests/unit tests/integration tests/contract -q` → **109 passed**, 1 warning
+  (known `google.generativeai` deprecation), 0 failures (CT-08/CT-09 added).
+- ✅ `app/main.py` modified for the F-1 fix (backend); behaviour covered by CT-02/08/09.
+- ✅ `ruff check` / `ruff format --check` / `mypy app/ --ignore-missing-imports` /
+  `lint-imports` → all clean (import boundary: 2 contracts kept, 0 broken).
 - ✅ `npm run typecheck` (extension) → 0 errors.
 - ✅ `npm run build` (extension) → `dist/` emitted with sidebar bundle + CSS.
-- ✅ `npm test` (extension) → 15/15 Vitest pass.
+- ✅ `npm test` (extension) → **19/19** Vitest pass.
 - ✅ Frozen files (`content.ts`, `background.ts`, `manifest.json`, `vite.config.ts`,
   `api.ts`) — `git diff --stat` empty.
-- ✅ import-linter boundary unaffected (no Python imports added).
 
 ---
 
 ## 11. Are We Ready for Phase 9?
 
-**Yes, with one mandatory carry-over.** Every Phase 8 automated gate is green
-(Vitest 15/15, `tsc` clean, `vite build` clean, 107 backend tests, frozen layer intact),
-and the component tree is spec-aligned with §7.7/§7.8 and FR-7/FR-8a/FR-29/FR-30…FR-35.
+**Yes.** Every Phase 8 automated gate is green and **both in-scope findings are now
+fixed**:
+- Vitest **19/19** (15 component + 4 `resultState`), `tsc` clean, `vite build` clean.
+- Backend **109 passed** (CT-08/CT-09 added for the 422 envelope), plus ruff / mypy /
+  import-linter all clean.
+- F-1 (AC-19 422 envelope) — **resolved** in `app/main.py`; AC-19 now holds end-to-end.
+- F-3 (FR-35 all-timeout retry) — **resolved** via `lib/resultState.ts` + `renderSuccess`.
+- Frozen Phase 7 layer (`content.ts`, `background.ts`, `manifest.json`, `vite.config.ts`,
+  `api.ts`) intact (`git diff --stat` empty).
 
-The Phase 8 **code** has no blocking defect. The one important finding (F-1) is a
-**backend** envelope gap that was already on the Phase 9 list (PHASE6.md §11): until
-`app/main.py` emits the §6.1 `{"error": …}` body for the 422 language/no-claims cases,
-**AC-19 cannot be claimed end-to-end** even though its component test is green. This is
-the **first task of Phase 9** (Decision D3) and needs no frontend change.
-
-Secondary Phase 9 carry-overs: FR-35 all-timeout top-level retry (F-3 / D4), and the
-extension eslint/prettier + CI job (D5). The browser E2E/axe/keyboard and 5-live-article
-gates run as the Phase 9 pre-release validation (§16.10).
+No blocking defects remain. The deferred, non-urgent carry-overs are correctly **out of
+Phase 8 scope**: extension eslint/prettier + CI job (D5, from Phase 7), the `tests/e2e/`
+runner scaffold, and execution of the headful browser E2E / axe-core / keyboard /
+5-live-article gates — all of which belong to Phase 9's pre-release validation (§16.10).

@@ -5,7 +5,8 @@ import uuid
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -103,6 +104,35 @@ app.add_middleware(OriginCheckMiddleware)
 
 
 # ---------------------------------------------------------------------------
+# Exception handlers — emit the §6.1 error envelope ({"error", "detail",
+# "request_id"}) instead of FastAPI's default {"detail": ...} so the extension
+# can key on body.error (api.ts). See PHASE8.md F-1.
+# ---------------------------------------------------------------------------
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """§6.1 — request body validation failures return a 422 with `error`."""
+    request_id = getattr(request.state, "request_id", "unknown")
+    errors = exc.errors()
+    if errors:
+        first = errors[0]
+        loc = ".".join(str(p) for p in first.get("loc", ()) if p != "body")
+        msg = first.get("msg", "Invalid request")
+        detail = f"{loc}: {msg}" if loc else msg
+    else:
+        detail = "Invalid request"
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "validation_error",
+            "detail": detail,
+            "request_id": request_id,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
 
@@ -155,15 +185,26 @@ async def verify(request: Request, body: VerifyRequest):
     )
 
     if isinstance(result, dict) and "error" in result:
+        # §6.1 — 422 bodies carry the machine-readable `error` code the extension
+        # keys on (api.ts reads body.error). NOT FastAPI's default {"detail": ...}.
+        request_id = getattr(request.state, "request_id", "unknown")
         if result["error"] == "language_not_supported":
-            raise HTTPException(
+            return JSONResponse(
                 status_code=422,
-                detail="ClaimTrace currently supports English text only.",
+                content={
+                    "error": "language_not_supported",
+                    "detail": "ClaimTrace currently supports English text only.",
+                    "request_id": request_id,
+                },
             )
         if result["error"] == "no_claims":
-            raise HTTPException(
+            return JSONResponse(
                 status_code=422,
-                detail="No verifiable factual claims found in the selected text.",
+                content={
+                    "error": "no_claims",
+                    "detail": "No verifiable factual claims found in the selected text.",
+                    "request_id": request_id,
+                },
             )
 
     # At this point result is always VerificationResult (dict cases raised above)

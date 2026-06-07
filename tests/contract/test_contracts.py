@@ -127,7 +127,7 @@ async def test_ct_01_verify_200_schema(ext_headers):
     assert "sources" in v
 
 
-# CT-02: POST /api/verify with text < 20 chars → 422
+# CT-02: POST /api/verify with text < 20 chars → 422 with §6.1 error envelope
 @pytest.mark.asyncio
 async def test_ct_02_validation_error_422(ext_headers):
     with patch.dict(
@@ -146,6 +146,11 @@ async def test_ct_02_validation_error_422(ext_headers):
                 headers=ext_headers,
             )
     assert response.status_code == 422
+    # §6.1 — body carries a machine-readable `error` code (not just `detail`)
+    data = response.json()
+    assert data["error"] == "validation_error"
+    assert "detail" in data
+    assert "request_id" in data
 
 
 # CT-03: Rate limiting → 429 with Retry-After header (soft check — depends on env)
@@ -263,3 +268,77 @@ async def test_ct_06_openapi_schema():
     schema = response.json()
     assert "/api/verify" in schema["paths"]
     assert "post" in schema["paths"]["/api/verify"]
+
+
+# CT-08: non-English input → 422 with error="language_not_supported" (§6.1, AC-19)
+# The body must carry the machine-readable `error` code so the extension
+# (api.ts reads body.error) can render the AC-19 English-only message.
+@pytest.mark.asyncio
+async def test_ct_08_language_not_supported_envelope(ext_headers):
+    mock_cache = MagicMock()
+    mock_cache.get = AsyncMock(return_value=None)
+    mock_cache.set = AsyncMock()
+    mock_cache.make_key = MagicMock(return_value="key")
+
+    with (
+        patch("app.main.run_pipeline", new_callable=AsyncMock) as mock_pipeline,
+        patch("app.main.get_cache", return_value=mock_cache),
+        patch.dict(
+            "os.environ",
+            {"ALLOWED_EXTENSION_ORIGIN": "chrome-extension://test-extension-id"},
+        ),
+    ):
+        mock_pipeline.return_value = {"error": "language_not_supported"}
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/verify",
+                json={
+                    "highlighted_text": "Ceci est un texte en français de longueur suffisante.",
+                    "source_url": "https://example.com",
+                },
+                headers=ext_headers,
+            )
+
+    assert response.status_code == 422
+    data = response.json()
+    assert data["error"] == "language_not_supported"
+    assert "detail" in data
+    assert "request_id" in data
+
+
+# CT-09: no falsifiable claims → 422 with error="no_claims" (§6.1)
+@pytest.mark.asyncio
+async def test_ct_09_no_claims_envelope(ext_headers):
+    mock_cache = MagicMock()
+    mock_cache.get = AsyncMock(return_value=None)
+    mock_cache.set = AsyncMock()
+    mock_cache.make_key = MagicMock(return_value="key")
+
+    with (
+        patch("app.main.run_pipeline", new_callable=AsyncMock) as mock_pipeline,
+        patch("app.main.get_cache", return_value=mock_cache),
+        patch.dict(
+            "os.environ",
+            {"ALLOWED_EXTENSION_ORIGIN": "chrome-extension://test-extension-id"},
+        ),
+    ):
+        mock_pipeline.return_value = {"error": "no_claims"}
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/verify",
+                json={
+                    "highlighted_text": "I think this is the best film ever made, honestly.",
+                    "source_url": "https://example.com",
+                },
+                headers=ext_headers,
+            )
+
+    assert response.status_code == 422
+    data = response.json()
+    assert data["error"] == "no_claims"
+    assert "detail" in data
+    assert "request_id" in data
