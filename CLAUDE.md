@@ -78,6 +78,9 @@ Permanent verification and handoff document for Phase 9 (Hardening & Ship — v1
 **Phase 9 manual test guide:** `docs/Phase9/phase9_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 9 gate: the security suite (incl. the rate-limiter bucket-reset note), the §10 failure-matrix, lint/type/import, building + loading the extension, the live-staging performance/golden/E2E gates (with the skip-guard note), the observability + PII-audit run, and the single certifying `scripts/release_checklist.py` command.
 
+**Phase 9 live-run diagnosis & handoff:** `docs/Phase9/HANDOFF.md`
+**READ THIS at the start of any session continuing the work.** Records a real end-to-end run with live Gemini + Serper keys: the app works (real VERIFIED verdict, 5 sources). Two environment gotchas + carry-forward decisions: (D-1) **Gemini 2.0 models have ZERO free quota on the current key (`limit: 0`); 2.5 models work free — no billing — so `GEMINI_MODEL` MUST be set to `gemini-2.5-flash`/`-flash-lite` (committed default is still the dead `gemini-2.0-flash`)**; (D-2) the §13.2 timeout budgets (2 s retrieval / 8 s per-claim) are tuned for 2.0-flash on Render and are too tight for local→remote-API latency + the slower 2.5 model — recommend making them env-configurable; (D-3) retrieval drops ALL Serper results if the 3-query gather doesn't finish within 2 s even when 2/3 succeeded (partial-results robustness). Includes the git/release state, repro commands, and a status board.
+
 ---
 
 ## Stack
