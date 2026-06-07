@@ -1,6 +1,7 @@
 # §12 Phase 6 — FastAPI application. /api/verify fully wired.
 import logging
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -16,7 +17,14 @@ load_dotenv()
 from app.cache import get_cache  # noqa: E402
 from app.config import startup_validation  # noqa: E402
 from app.logging_setup import configure_logging  # noqa: E402
-from app.metrics import get_metrics  # noqa: E402
+from app.metrics import (  # noqa: E402
+    cache_hits_total,
+    cache_misses_total,
+    get_metrics,
+    request_duration_seconds,
+    requests_total,
+    verdict_total,
+)
 from app.models import VerifyRequest  # noqa: E402
 from app.orchestrator import run_pipeline  # noqa: E402
 from app.ratelimit import RateLimitMiddleware  # noqa: E402
@@ -165,6 +173,8 @@ async def metrics():
 @app.post("/api/verify")
 async def verify(request: Request, body: VerifyRequest):
     """§6.1 — Full verification pipeline with LRU cache and rate limiting."""
+    # §14.2 — observability: time the request and count outcomes/verdicts.
+    start = time.monotonic()
     cache = get_cache()
     cache_key = cache.make_key(body.highlighted_text, body.source_url)
 
@@ -174,9 +184,13 @@ async def verify(request: Request, body: VerifyRequest):
             "Cache hit request_id=%s",
             getattr(request.state, "request_id", "unknown"),
         )
+        cache_hits_total.inc()
+        requests_total.labels(status="200").inc()
+        request_duration_seconds.observe(time.monotonic() - start)
         # §6.1 — a cache hit returns the stored result with cache_hit=true
         return cached.model_copy(update={"cache_hit": True})
 
+    cache_misses_total.inc()
     provider = get_llm_provider()
     result = await run_pipeline(
         highlighted_text=body.highlighted_text,
@@ -185,6 +199,8 @@ async def verify(request: Request, body: VerifyRequest):
     )
 
     if isinstance(result, dict) and "error" in result:
+        requests_total.labels(status="422").inc()
+        request_duration_seconds.observe(time.monotonic() - start)
         # §6.1 — 422 bodies carry the machine-readable `error` code the extension
         # keys on (api.ts reads body.error). NOT FastAPI's default {"detail": ...}.
         request_id = getattr(request.state, "request_id", "unknown")
@@ -212,4 +228,8 @@ async def verify(request: Request, body: VerifyRequest):
 
     assert isinstance(result, VerificationResult)
     await cache.set(cache_key, result)
+    requests_total.labels(status="200").inc()
+    for verdict in result.verdicts:
+        verdict_total.labels(verdict=verdict.verdict.value).inc()
+    request_duration_seconds.observe(time.monotonic() - start)
     return result

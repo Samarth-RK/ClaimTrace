@@ -1,1 +1,114 @@
-[]
+[
+  {
+    "id": "gs-01",
+    "claim_text": "Water is composed of hydrogen and oxygen, with the chemical formula H2O.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Water"
+  },
+  {
+    "id": "gs-02",
+    "claim_text": "The Earth orbits the Sun once approximately every 365.25 days.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Earth"
+  },
+  {
+    "id": "gs-03",
+    "claim_text": "The United States declared its independence from Great Britain in 1776.",
+    "type": "historical",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/United_States_Declaration_of_Independence"
+  },
+  {
+    "id": "gs-04",
+    "claim_text": "Mount Everest is the highest mountain above sea level on Earth.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Mount_Everest"
+  },
+  {
+    "id": "gs-05",
+    "claim_text": "The Great Wall of China is the only man-made structure visible from the Moon with the naked eye.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Great_Wall_of_China"
+  },
+  {
+    "id": "gs-06",
+    "claim_text": "Humans only use ten percent of their brains.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Ten_percent_of_the_brain_myth"
+  },
+  {
+    "id": "gs-07",
+    "claim_text": "Vaccines cause autism in children.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/MMR_vaccine_and_autism"
+  },
+  {
+    "id": "gs-08",
+    "claim_text": "The Sun revolves around the Earth at the centre of the solar system.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Geocentric_model"
+  },
+  {
+    "id": "gs-09",
+    "claim_text": "Violent crime rose 100 percent in the town last year, from one incident to two incidents.",
+    "type": "political",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://example.com/crime-statistics"
+  },
+  {
+    "id": "gs-10",
+    "claim_text": "The company doubled its number of female engineers last year, growing from one to two.",
+    "type": "economic",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://example.com/diversity-report"
+  },
+  {
+    "id": "gs-11",
+    "claim_text": "Coffee consumption is definitively proven to be the single largest cause of long-term health benefits.",
+    "type": "medical",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Health_effects_of_coffee"
+  },
+  {
+    "id": "gs-12",
+    "claim_text": "A minimum wage increase always reduces total employment in every local labour market.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Minimum_wage"
+  },
+  {
+    "id": "gs-13",
+    "claim_text": "My neighbour Dave secretly won the regional chess championship in 2019.",
+    "type": "other",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://example.com/no-such-record"
+  },
+  {
+    "id": "gs-14",
+    "claim_text": "An unnamed startup in a small town will become the most valuable company in the world next year.",
+    "type": "economic",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://example.com/speculation"
+  },
+  {
+    "id": "gs-15",
+    "claim_text": "The boiling point of water at standard atmospheric pressure is 100 degrees Celsius.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Boiling_point"
+  },
+  {
+    "id": "gs-16",
+    "claim_text": "Antibiotics are effective at curing viral infections such as the common cold.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Antibiotic_misuse"
+  }
+]

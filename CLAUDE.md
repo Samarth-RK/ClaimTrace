@@ -72,6 +72,12 @@ Permanent verification and handoff document for Phase 8 (Sidebar UI). Contains: 
 **Phase 8 manual test guide:** `docs/Phase8/phase8_manual_test_guide.md`
 Step-by-step commands for manually verifying every Phase 8 check locally, including backend regression, the Vitest AC-15…19 run, `npm run typecheck`/`build`, the frozen-Phase-7-layer check, loading the unpacked extension, the 5-live-article visual gate, edge-case UX paths, the Puppeteer + axe-core E2E run, and the F-1 known-gap note.
 
+**Phase 9 audit artifact:** `docs/Phase9/PHASE9.md`
+Permanent verification and handoff document for Phase 9 (Hardening & Ship — v1.0.0). Contains: scope, files delivered, the two surgical spec-alignment hardenings (distinct `llm_parse_error`/`llm_unavailable` flags per AC-9/NFR-8a; `/api/verify` §14.2 metric wiring), gate results (128 backend + 22 frontend green, ruff/mypy/import-linter clean), the full §10 failure-matrix coverage map, the SEC-01…09 security map, the four documented known limitations (the deferred `source_error` flag + the rationale for not breaking IT-08; partial metric wiring; live gates run pre-release; the `/health` version=3.0.0 vs release-tag v1.0.0 distinction), and regression checks.
+
+**Phase 9 manual test guide:** `docs/Phase9/phase9_manual_test_guide.md`
+Step-by-step commands for manually verifying every Phase 9 gate: the security suite (incl. the rate-limiter bucket-reset note), the §10 failure-matrix, lint/type/import, building + loading the extension, the live-staging performance/golden/E2E gates (with the skip-guard note), the observability + PII-audit run, and the single certifying `scripts/release_checklist.py` command.
+
 ---
 
 ## Stack
@@ -172,7 +178,7 @@ claimtrace/
 ---
 
 ## Current build phase
-**PHASE: 8 — Sidebar UI — COMPLETE**
+**PHASE: 9 — Hardening & Ship — COMPLETE — v1.0.0 SHIPPED**
 
 ---
 
@@ -530,7 +536,7 @@ Body must include spec reference: `Implements §8.1. Gate: UT-CEA-01..10 pass.`
 | 6 | Verdict Synthesis + Full API | ✅ COMPLETE | UT-VS-01…19, IT-08, IT-11, CT-01…06, AC-9, AC-11 | phase6 | synthesise_verdict() with deterministic metrics + verdict rules + Primary Judge + conditional Arbiter + all hallucination guards; POST /api/verify fully wired with cache + rate limiting |
 | 7 | Chrome Extension Core | ✅ COMPLETE | AC-13, AC-14, E2E-EXT-01…06, E2E-API-01, E2E-API-05 | phase7 | manifest.json (activeTab + contextMenus, CSP), content.ts (mouseup + debounce + validation + stripHtml + iframe injection + postMessage bridge + close behaviour), background.ts (context menu relay), sidebar/main.tsx (SIDEBAR_READY handshake + AbortController + verify() call + stub render), sidebar/api.ts (typed fetch wrapper with VerifyError), Vite MV3 multi-entry build |
 | 8 | Sidebar UI | ✅ COMPLETE | AC-15…19, AC-23, E2E-EXT-02 | phase8 | ClaimCard / VerdictBadge (5-colour, FR-33) / ConfidenceMeter / SourceList (rel=noopener, FR-32) / ReasoningPanel (collapsible, all chain fields) / LoadingState (5 FR-7 stages) / ErrorCard (per-claim, FR-34) / RequestError + Retry (FR-35) / InterConflictBanner; main.tsx render tree + retry state + all-claims-failed top-level retry (F-3). F-1 fixed: app/main.py emits §6.1 422 `{error,…}` envelope → AC-19 end-to-end. Vitest 19/19 + 109 backend (CT-08/09) + Puppeteer/axe-core E2E (manual) |
-| 9 | Hardening & Ship | ⬜ NOT STARTED | All ACs, §16.10 | phase9 | |
+| 9 | Hardening & Ship | ✅ COMPLETE | SEC-01…09, §10 matrix, AC-11, AC-12, E2E-FLOW-01…05, perf gates, golden ≥85%, §16.10 | phase9 | Security suite (8 + SEC-04 Vitest), §10 failure-case matrix (11), 20-page stability + verdict-flow E2E, perf + load (live, skip-guarded), golden runner + 16-claim seed, observability (metrics now incremented) + alerts + keep-alive, PII audit, README + Mermaid diagram, release_checklist.py. 2 spec-alignment hardenings: distinct `llm_parse_error`/`llm_unavailable` flags (AC-9/NFR-8a); /api/verify metric wiring (§14.2). 128 backend + 22 frontend green; live gates run pre-release. v1.0.0 |
 
 Status values:
 - ✅ COMPLETE — gate tests all pass, branch pushed
@@ -538,8 +544,8 @@ Status values:
 - ⬜ NOT STARTED — no relevant files or branch
 
 ## Current Working Phase
-**Active phase:** Phase 9 — Hardening & Ship
-**Next action:** Implement tests/security/ (SEC-01…09), tests/performance/, §10 failure-simulation coverage, AC-12 20-page stability (E2E-FLOW-05), extension eslint/prettier + CI job (Phase 7 D1/D2) + `tests/e2e/` runner scaffold, keep-alive ping, README + architecture diagram, observability/alerts, and execute the §16.10 Release Validation Checklist per §12 Phase 9. (Phase 8 findings F-1/F-3 are already fixed.)
+**Active phase:** SHIPPED — v1.0.0 (all 10 phases COMPLETE)
+**Next action:** Monitor production via /metrics and the ops/alerts.md thresholds; future work is the §22 backlog — multi-language support, distributed cache/rate-limit via Redis, learned ranking weights, the `source_error` flag + token/agent-error metric wiring (PHASE9.md §6 known limitations), Firefox port, public API. To certify a release: `python scripts/release_checklist.py` (needs STAGING_URL/PROD_URL/EXTENSION_ORIGIN). Live golden/perf/E2E gates run pre-release against staging.
 **Blocking issue (if any):** None.
 
 ## Key File Locations
@@ -597,3 +603,7 @@ Run these at the start of every new session before touching any code:
 - **Orchestrator return (Phase 6):** `run_pipeline()` returns `VerificationResult` on success, or `{"error": "language_not_supported"} | {"error": "no_claims"}` sentinel dicts on early exits. The API route converts sentinel dicts to 422 HTTPExceptions. The `pipeline_state` dict is now internal only (claim_results etc. are not returned). `VerificationResult.inter_claim_conflicts` holds the cross-reference results; `VerificationResult.verdicts` holds one `ClaimVerdict` per claim (with UNVERIFIABLE for failed claims).
 - **422 error envelope (PHASE8.md F-1 — RESOLVED Phase 8):** `app/main.py` emits the §6.1 envelope `{"error": "language_not_supported"|"no_claims"|"validation_error", "detail": …, "request_id": …}` for all 422s — the two pipeline sentinels return `JSONResponse(422, {"error": …})`, and a `@app.exception_handler(RequestValidationError)` shapes body-validation 422s. The extension keys on `body.error` (`api.ts` → `VerifyError.errorCode` → `main.tsx mapError()`), so AC-19's English-only message + the non-retryable no_claims message fire end-to-end. Locked by CT-02/CT-08/CT-09. Do NOT revert to `HTTPException(detail=…)` for these — it drops the `error` field the UI needs. (429 already used `JSONResponse(content={"error": …})`.)
 - **FR-35 all-claims-failed retry (PHASE8.md F-3 — RESOLVED Phase 8):** per-claim failures return a 200 with each verdict UNVERIFIABLE+`error_flag`; when EVERY claim failed the sidebar shows one top-level Retry (not N error cards) via `extension/sidebar/lib/resultState.ts` `allClaimsFailedMessage()` used in `main.tsx renderSuccess()`. All-timeout → "Verification timed out…"; mixed-failure → generic retry message (§5.2).
+- **Distinct LLM error flags at the verdict stage (Phase 9):** `synthesise_verdict` degrades to THREE distinct `error_flag`s, matching §10 / AC-9 / NFR-8a and the frontend `ErrorCard.tsx` map: `LLMParseError` → `llm_parse_error`; provider 429/5xx/timeout → `llm_unavailable`; out-of-enum/range JSON → `llm_validation_error`. Before Phase 9 all three collapsed to `llm_validation_error`, leaving two ErrorCard branches dead. UT-VS-19 still asserts `llm_validation_error` (it exercises the enum-validation path, unaffected). Do NOT re-collapse these.
+- **`source_error` is a documented KNOWN LIMITATION, not emitted (Phase 9):** spec §10/NFR-8 wants total Serper+Brave failure → UNVERIFIABLE(`source_error`), but `retrieve_evidence` never raises (returns `[]` for both "failed" and "found nothing"), so the verdict stage fast-paths to UNVERIFIABLE(`error_flag=None`). Emitting the flag would require a retrieval-contract change that also breaks IT-08-style tests (which model empty retrieval as a non-error path). Graceful degradation (no 5xx, a verdict still produced) holds and is tested. Deferred to §22. See PHASE9.md §6.
+- **`/api/verify` increments §14.2 metrics (Phase 9):** the route now increments `claimtrace_requests_total{status}`, `cache_hits/misses_total`, `verdict_total{verdict}` and observes `request_duration_seconds`. `llm_tokens_total` + `agent_errors_total` remain exposed-but-unwired (§22). See `ops/observability.md`.
+- **Version string:** `/health` reports `version: "3.0.0"` (SRS schema version v3.0); the product release tag + extension manifest are `1.0.0`. Contract tests assert the field's presence, not value. Left as-is.

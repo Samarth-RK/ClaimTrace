@@ -75,10 +75,15 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 | `unit/test_verdict_synthesizer.py` | ✅ | UT-VS-01…19 (Phase 6). |
 | `integration/test_pipeline.py` | ✅ | IT-01, IT-02, IT-09 (Phase 4); IT-05, IT-06 (Phase 4.5); IT-12 (Phase 5); IT-08, IT-11 (Phase 6). |
 | `contract/test_contracts.py` | ✅ | CT-01…09 — `/api/verify` 200/422/429/403 shapes, `/health`/`/ready`, cache_hit; CT-08/09 (Phase 8) assert the §6.1 422 `{"error":…}` envelope for language_not_supported / no_claims. |
-| `golden_set/claims.json` | 🧩 | Golden dataset for §16.7 validation (Phase 9). |
+| `integration/test_failure_cases.py` | ✅ | §10 failure-matrix (Phase 9) — 11 tests: no-claims, non-English, per-claim timeout, search failure (graceful), the 3 distinct LLM flags, hallucinated-URL removal, crossref non-fatality, <2-source UNVERIFIABLE + rows-11–15 pointers. |
+| `security/test_security.py` | ✅ | SEC-01…03,05…09 (Phase 9). Async cache mocks; autouse rate-limiter bucket reset; SEC-08 feeds 2 sources so the judge LLM path runs and asserts USER/SYSTEM isolation (NFR-20). |
+| `golden_set/claims.json` | ✅ | 16-claim golden set across all 5 verdict types (Phase 9, §16.7). Run via `scripts/run_golden.py` vs staging. |
+| `performance/test_performance.py` | 🧩 | p50/p95, cold start, 5-concurrent (Phase 9). Live-staging; skipped unless `PERF_BASE_URL` set. |
+| `performance/load_test.py` | 🧩 | 20-concurrent load script (§16.8). Manual pre-release. |
 | `e2e/test_extension_core.spec.ts` | 🧩 | E2E-EXT-01…06 + E2E-API-01/05 (Puppeteer). Pre-release/manual: needs headful Chrome + loaded extension + live backend; not in per-commit CI (§16.6). |
-| `e2e/test_sidebar_ui.spec.ts` | 🧩 | E2E-EXT-02, AC-15, AC-16, AC-17(live), AC-23 (Puppeteer + axe-core). Pre-release/manual; intercepts `/api/verify` with a fixture for the offline checks, live verification for AC-17. `tests/e2e/` has no runner scaffold yet (set up per phase8_manual_test_guide.md §8). |
-| `performance/ · security/ · fixtures/` | ⬜ | `.gitkeep` placeholders — populated in Phase 9. |
+| `e2e/test_sidebar_ui.spec.ts` | 🧩 | E2E-EXT-02, AC-15, AC-16, AC-17(live), AC-23 (Puppeteer + axe-core). Pre-release/manual. |
+| `e2e/test_flows.spec.ts` | 🧩 | E2E-FLOW-01…04 verdict-type flows (Phase 9, Puppeteer, live). |
+| `e2e/test_stability.spec.ts` | 🧩 | E2E-FLOW-05 / AC-12 — 20-page stability, 0 unhandled exceptions (Phase 9, live). |
 
 **Test pattern:** patch `app.agents.<module>.call_llm_with_retry` with `AsyncMock` returning `MagicMock(content=...)`; use local `make_*` factories. See CLAUDE.md → Testing conventions.
 
@@ -100,6 +105,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 | `sidebar/components/` | ✅ | `VerdictBadge` (FR-33), `ConfidenceMeter` (FR-30), `SourceList` (FR-31/32), `ReasoningPanel` (FR-31/AC-16), `ClaimCard` (FR-30/34), `ErrorCard` (FR-34/AC-18; `role=alert` nested in `<article>`), `LoadingState` (FR-7, 5 stages), `RequestError` (FR-35/AC-19), `InterConflictBanner` (FR-29). |
 | `sidebar/components/__tests__/components.test.tsx` | ✅ | 15 Vitest tests: AC-15…19 (jsdom). |
 | `sidebar/lib/__tests__/resultState.test.ts` | ✅ | 4 Vitest tests: FR-35 all-claims-failed message. |
+| `sidebar/security/origin_validation.test.tsx` | ✅ | SEC-04 (Phase 9) — 3 Vitest tests: sidebar ignores foreign-origin postMessages (NFR-16). |
 | `sidebar/fixtures.ts` | ✅ | Sample `VerificationResult`s (all 5 verdicts + 1 error claim) for component + E2E tests. |
 | `sidebar/test/setup.ts` · `vitest.config.ts` | ✅ | Testing-Library + jsdom setup; Vitest config (`include: sidebar/**/*.test.{ts,tsx}`). |
 | `vite.config.ts` | ✅ | **Frozen (Phase 7).** MV3 multi-entry build: content/background flat outputs, sidebar HTML SPA; `VITE_BACKEND_URL` define. |
@@ -108,6 +114,16 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 
 ---
 
+## `scripts/` · `ops/` (Phase 9)
+| File | Purpose |
+|---|---|
+| `scripts/run_golden.py` | §16.7 golden runner + regression gate vs staging; appends to `results_history.json`. |
+| `scripts/audit_log_pii.py` | §14.1 structured-log PII auditor (sentinel + stdin logs). |
+| `scripts/release_checklist.py` | §16.10 single certifying command — runs every gate in order, fails on first miss. |
+| `ops/keepalive.md` | §15.4 UptimeRobot `/health` keep-alive setup. |
+| `ops/observability.md` | §14.2 `/metrics` families + which are wired vs deferred. |
+| `ops/alerts.md` | §14.5 alert thresholds + wiring. |
+
 ## Root & ops
 | File | Purpose |
 |---|---|
@@ -115,5 +131,7 @@ _Last updated: Phase 8 complete (Sidebar UI). Phases 6–8 reflected below._
 | `.github/workflows/ci.yml` | 7 jobs: lint, imports, typecheck, unit (cov≥35), integration, contract, build. |
 | `requirements.txt` · `render.yaml` · `Dockerfile` | Deps · Render free-tier config · local-parity image. |
 | `.env.example` | Env template (copy to `.env`, never commit `.env`). |
+| `README.md` | Phase 9 full rewrite — Mermaid architecture, setup, env table, test matrix, deploy, provider-swap. |
+| `CHANGELOG.md` | v1.0.0 release entry (§18.4 template) + known-limitations note. |
 | `docs/ClaimTrace_Final_Engineering_Specification_v3.0.md` | **Authoritative spec.** Wins over CLAUDE.md. |
-| `docs/Phase{0..4}/PHASE*.md` | Permanent per-phase audit + handoff artifacts. |
+| `docs/Phase{0..9}/PHASE*.md` | Permanent per-phase audit + handoff artifacts. |

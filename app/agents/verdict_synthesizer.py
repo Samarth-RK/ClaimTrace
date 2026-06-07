@@ -21,7 +21,7 @@ from app.models import (
     SourceRole,
     Verdict,
 )
-from app.utils.llm import call_llm_with_retry
+from app.utils.llm import LLMParseError, call_llm_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -308,10 +308,21 @@ async def _run(
                     max_tokens=512,
                     parse_json=True,
                 )
+        except LLMParseError as exc:
+            # §10 / AC-9 — invalid JSON after the in-call retry degrades to
+            # UNVERIFIABLE(llm_parse_error), distinct from validation/unavailable.
+            logger.warning(
+                "Primary Judge attempt %d JSON parse failed: %s", attempt + 1, exc
+            )
+            if attempt == 1:
+                error_flag = "llm_parse_error"
+            continue
         except Exception as exc:
+            # §10 / NFR-8a — provider 429/5xx/timeout degrades to
+            # UNVERIFIABLE(llm_unavailable). (asyncio.timeout raises TimeoutError.)
             logger.warning("Primary Judge attempt %d failed: %s", attempt + 1, exc)
             if attempt == 1:
-                error_flag = "llm_validation_error"
+                error_flag = "llm_unavailable"
             continue
 
         try:
