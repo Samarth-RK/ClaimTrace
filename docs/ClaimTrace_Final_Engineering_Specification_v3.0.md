@@ -629,12 +629,25 @@ Authoritative for all verdict assignment. Where the LLM conflicts with these, th
 | International bodies / professional orgs | imf.org, oecd.org, worldbank.org | 7.5–9.0 |
 | Established major press (editorial standards) | reuters.com, apnews.com, bbc.com, nytimes.com | 7.0–8.5 |
 | Regional / specialist press | local broadsheets, trade press | 5.5–7.0 |
-| Wikipedia / secondary aggregators | wikipedia.org, britannica.com | 4.0–5.5 |
-| **Unknown / unclassified domain** | any domain not in the table | **4.0 (flagged `domain_unknown`)** |
+| Wikipedia / secondary aggregators | wikipedia.org, britannica.com | 5.0–6.5 |
+| **Unknown domain — structural heuristic** | unrecognised `.gov`/`.edu`/`.mil`/`.int` etc. (see §9.1.1) | **per heuristic band** |
+| **Unknown / unclassified domain** | generic domain with no signal | **4.0 (flagged `domain_unknown`)** |
 | Blogs / Substack / personal | *.substack.com, medium.com personal | 1.0–3.0 |
 | Social media / forums | twitter.com, x.com, reddit.com, facebook.com | 0.0–1.5 |
 
 Implementation: `domain_tiers.py` maps exact root domains and suffix patterns to a fixed point score (midpoint of the range, adjustable per entry). Lookup is O(1). The midpoint is the assigned `credibility_score`; ranges document intended placement only.
+
+#### 9.1.1 Layered resolver & structural (TLD) heuristic
+`get_domain_credibility(domain)` resolves in four deterministic steps (all before any LLM call, FR-17): **(1)** exact-domain lookup in the curated table (expanded with a WP:RSP-informed set of well-known reliable/unreliable outlets); **(2)** suffix-pattern lookup (blogs/Substack/etc.); **(3)** a structural TLD heuristic for domains still unmatched; **(4)** the generic unknown default `(4.0, domain_unknown=True)`. The heuristic exploits *registration-restricted* TLDs — these cannot be obtained without institutional verification, so an unrecognised one is far more trustworthy than a generic `.com`:
+
+| TLD pattern (plain or ccTLD form) | Category | Score | `domain_unknown` |
+|---|---|---|---|
+| `.gov`, `.gov.<cc>`, `.mil`, `.mil.<cc>`, `.nic.in` | Government / military | 8.5 | False |
+| `.int` | International treaty body | 8.0 | False |
+| `.edu`, `.edu.<cc>`, `.ac.<cc>` (e.g. `ac.uk`, `ac.in`) | Accredited academic | 7.5 | False |
+| any other unmatched domain | Generic unknown | 4.0 | **True** |
+
+Heuristic hits set `domain_unknown=False` (the domain WAS classified). Only the generic default keeps the flag. The heuristic is pure string logic — no network, no per-request cost.
 
 ### 9.2 Claim-Type Weight Vectors & Recency Penalty
 
