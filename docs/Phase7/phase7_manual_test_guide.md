@@ -130,16 +130,16 @@ curl http://localhost:8000/health        # {"status":"ok","version":"3.0.0"}
 
 Navigate to `https://en.wikipedia.org/wiki/Inflation`.
 
-| # | Action | Expected (spec ref) |
-|---|--------|---------------------|
-| 6.1 | Select 2–3 sentences from the article body | Sidebar iframe slides in on the right **within ~300 ms** (FR-5, AC-13) |
-| 6.2 | Wait up to ~10 s | Raw `VerificationResult` JSON appears in the sidebar with a `"verdicts"` key (Phase 7 stub) |
-| 6.3 | Observe the article layout | Page text/columns are **unchanged** — no reflow, no horizontal scrollbar (FR-6, AC-14) |
-| 6.4 | Click anywhere on the article (outside the sidebar) | Sidebar closes (FR-8) |
-| 6.5 | Re-open, then press **Escape** | Sidebar closes (FR-8) |
-| 6.6 | Select fewer than 20 characters | **No** sidebar; a bottom-right toast: "select at least 20 characters" (FR-3) |
-| 6.7 | Select > 2000 characters | **No** sidebar; toast: "please select a shorter passage" (FR-3) |
-| 6.8 | Right-click a selection → **"Verify with ClaimTrace"** | Same behaviour as 6.1 (FR-4b) |
+| #   | Action                                                 | Expected (spec ref)                                                                         |
+|-----|--------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| 6.1 | Select 2–3 sentences from the article body             | Sidebar iframe slides in on the right **within ~300 ms** (FR-5, AC-13)                      |
+| 6.2 | Wait up to ~10 s                                       | Raw `VerificationResult` JSON appears in the sidebar with a `"verdicts"` key (Phase 7 stub) |
+| 6.3 | Observe the article layout                             | Page text/columns are **unchanged** — no reflow, no horizontal scrollbar (FR-6, AC-14)      |
+| 6.4 | Click anywhere on the article (outside the sidebar)    | Sidebar closes (FR-8)                                                                       |
+| 6.5 | Re-open, then press **Escape**                         | Sidebar closes (FR-8)                                                                       |
+| 6.6 | Select fewer than 20 characters                        | **No** sidebar; a bottom-right toast: "select at least 20 characters" (FR-3)                |
+| 6.7 | Select > 2000 characters                               | **No** sidebar; toast: "please select a shorter passage" (FR-3)                             |
+| 6.8 | Right-click a selection → **"Verify with ClaimTrace"** | Same behaviour as 6.1 (FR-4b)                                                               |
 
 ---
 
@@ -160,13 +160,13 @@ Navigate to `https://en.wikipedia.org/wiki/Inflation`.
 
 ## 8. Edge-case checks (covers §5.2 / §10 UX paths)
 
-| Trigger | How | Expected sidebar text |
-|---------|-----|-----------------------|
-| Rate limit | Fire 21 verifications within an hour from the same IP | "Too many requests — please wait before retrying." + retry seconds (429, AC-11) |
-| Non-English | Select a long French/German passage | Verification fails with a 422 surfaced as an error line (`language_not_supported`) |
-| No claims | Select text with no falsifiable claims (e.g. pure opinion) | 422 surfaced as an error line (`no_claims`) |
-| Offline | Stop the backend, then verify | "No connection — check your network and retry." |
-| Cross-origin iframe | Select text inside a cross-origin embed | Toast: "ClaimTrace can't read this selection." (FR-4a) |
+| Trigger             | How                                                        | Expected sidebar text                                                              |
+|---------------------|------------------------------------------------------------|------------------------------------------------------------------------------------|
+| Rate limit          | Fire 21 verifications within an hour from the same IP      | "Too many requests — please wait before retrying." + retry seconds (429, AC-11)    |
+| Non-English         | Select a long French/German passage                        | Verification fails with a 422 surfaced as an error line (`language_not_supported`) |
+| No claims           | Select text with no falsifiable claims (e.g. pure opinion) | 422 surfaced as an error line (`no_claims`)                                        |
+| Offline             | Stop the backend, then verify                              | "No connection — check your network and retry."                                    |
+| Cross-origin iframe | Select text inside a cross-origin embed                    | Toast: "ClaimTrace can't read this selection." (FR-4a)                             |
 
 ---
 

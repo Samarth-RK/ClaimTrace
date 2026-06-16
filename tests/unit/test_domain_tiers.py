@@ -21,7 +21,7 @@ def test_reuters_score():
 
 def test_unknown_domain():
     score, unknown = get_domain_credibility("obscuresite123.io")
-    assert score == 4.0
+    assert score == 4.5  # raised from 4.0 so moderate-relevance unknown sources clear UNVERIFIABLE
     assert unknown
 
 
@@ -55,17 +55,17 @@ def test_int_tld_scores_high():
 
 
 def test_generic_unknown_still_flagged_4():
-    # Genuine long-tail commercial domains stay at the flagged 4.0 default.
+    # Genuine long-tail commercial domains stay at the flagged 4.5 default.
     for dom in ("getyourguide.com", "study.com", "randomblog.io"):
         score, unknown = get_domain_credibility(dom)
-        assert score == 4.0, dom
+        assert score == 4.5, dom
         assert unknown, dom
 
 
 def test_heuristic_no_false_positive():
     # ".in" that is not a gov/academic ccTLD must NOT trip the heuristic.
     score, unknown = get_domain_credibility("panic.in")
-    assert score == 4.0
+    assert score == 4.5
     assert unknown
 
 

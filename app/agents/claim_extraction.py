@@ -8,36 +8,75 @@ from typing import Literal
 
 from app.models import Claim, ClaimType, LLMMessage, LLMProvider, LLMRole
 from app.utils.llm import LLMParseError, call_llm_with_retry
-from app.utils.text import is_english
+from app.utils.text import clean_for_llm, is_english
 
 logger = logging.getLogger(__name__)
 
-# §8.1 Deterministic: opinion/prediction markers (whole-word, case-insensitive)
+# §8.1 Deterministic: strong-opinion markers only (whole-word, case-insensitive).
+# Deliberately narrow — "will/would/suggest/expect/argue" appear in legitimate
+# factual sentences ("temperatures will reach…", "studies suggest…") and must
+# NOT be used as filters here.  Only markers that reliably signal the sentence
+# is non-factual are kept.
 _OPINION_MARKERS = re.compile(
-    r"\b(should|ought|believe|feel|will|would|predict|think|hope|expect|opinion|suggest|argue|claim\s+that)\b",
+    r"\b(should|ought|believe|feel|think|hope|in my opinion)\b",
     re.IGNORECASE,
 )
 
-_SYSTEM_PROMPT = """You are a claim extraction specialist. Your task is to identify falsifiable factual claims in the provided text.
+# §8.1 FR-12 — span normalisation helpers.
+# Applied to BOTH llm_text and verbatim_span before str.find() so minor
+# Unicode-punctuation differences (curly quotes, en/em-dashes, soft hyphens,
+# zero-width joiners) don't silently drop valid claims.
+_SPAN_REFS = re.compile(r"\[\d+(?:,\s*\d+)*\]|\[nb\s+\d+\]|\[note\s+\d+\]")
+_SPAN_QUOTES = re.compile(r"[‘’“”`´]")  # curly/smart quotes
+_SPAN_DASHES = re.compile(r"[–—―‒]")  # en/em/horizontal dashes
+_SPAN_INVISIBLE = re.compile(r"[­​‌‍⁠﻿]")  # soft-hyphen, ZWJ etc.
 
-A falsifiable factual claim is a statement that:
-- Asserts a specific fact that can be verified against evidence
-- Contains concrete entities, quantities, dates, or relationships
-- Is NOT an opinion, prediction, normative statement, or expression of belief
 
-You must return a JSON array only — no markdown, no preamble, no explanation.
-Each element must have exactly these fields:
-{
-  "text": "the extracted claim as a complete sentence",
-  "type": one of ["economic", "scientific", "historical", "political", "medical", "other"],
-  "verbatim_span": "a substring that appears WORD-FOR-WORD in the original input text"
-}
+def _normalise_for_span(s: str) -> str:
+    """§8.1 FR-12 — normalise text for verbatim_span comparison.
 
+    Strips reference brackets and unifies Unicode punctuation variants so
+    the hallucination guard isn't defeated by formatting differences between
+    the LLM's output and the source text.
+    """
+    s = _SPAN_REFS.sub("", s)
+    s = _SPAN_QUOTES.sub("'", s)
+    s = _SPAN_DASHES.sub("-", s)
+    s = _SPAN_INVISIBLE.sub("", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+_SYSTEM_PROMPT = """You are a fact-checking extraction engine. Your sole job is to extract factual assertions from text so they can be verified against evidence. You extract claims whether they are TRUE, FALSE, or DISPUTED — the verification pipeline decides truth, not you.
+
+CRITICAL: Never return [] because a claim sounds false, is a known myth, or is misinformation. Those are exactly the claims that need fact-checking. Extract them.
+
+A GOOD claim to extract:
+✓ States something as a fact — true, false, or disputed are all valid
+✓ Is specific enough to search for in news archives, databases, or official records
+✓ Is a complete grammatical sentence (subject + verb + object/predicate)
+✓ Includes medical myths, conspiracy theories, historical misconceptions — these MUST be extracted
+✓ Claims about the EFFECT of an intervention (education, medicine, economics, policy) are empirical and MUST be extracted even when they read like an opinion — "X improves Y" / "X reduces Y" is a testable cause-effect assertion, not a value judgement
+
+Do NOT extract:
+✗ Pure opinions or evaluations ("X is the best", "it is important", "arguably")
+✗ Vague generalities with no concrete content ("many people believe", "this is significant")
+✗ Noun phrases or sentence fragments — only full sentences
+
+For verbatim_span: copy a SHORT PHRASE of 5–15 words EXACTLY as it appears in the input.
+
+Examples:
+[
+  {"text": "Vaccines cause autism in children.", "type": "medical", "verbatim_span": "Vaccines cause autism in children"},
+  {"text": "The Eiffel Tower stands 330 metres tall.", "type": "other", "verbatim_span": "stands 330 metres tall"},
+  {"text": "Cutting tax rates always increases government revenue.", "type": "economic", "verbatim_span": "Cutting tax rates always increases government revenue"},
+  {"text": "Homework improves academic achievement for primary-school children.", "type": "other", "verbatim_span": "Homework improves academic achievement"}
+]
+
+Claim types: "economic", "scientific", "historical", "political", "medical", "other"
 Rules:
-- Maximum 6 claims. If more than 6 falsifiable claims exist, select the 6 most specific (most concrete entities, quantities, dates).
-- Exclude opinions, predictions, normative statements, and expressions of belief.
-- verbatim_span must be an exact substring of the input — not paraphrased, not reconstructed.
-- If no falsifiable claims exist, return an empty array: []"""
+- Maximum 6 claims. Select the most specific and concrete ones.
+- Return [] ONLY if the entire input is pure opinion with zero factual assertions.
+- NEVER skip a claim because you think it is false or implausible."""
 
 
 def _build_messages(filtered_text: str) -> list[LLMMessage]:
@@ -46,7 +85,7 @@ def _build_messages(filtered_text: str) -> list[LLMMessage]:
         LLMMessage(
             role=LLMRole.USER,
             content=(
-                "Extract all falsifiable factual claims from this text:\n\n"
+                "Extract all independently verifiable facts from this text:\n\n"
                 f"<text>\n{filtered_text}\n</text>\n\n"
                 "Return JSON array only."
             ),
@@ -83,17 +122,30 @@ async def extract_claims(
         # Step 1: regex pre-filter (§8.1 Deterministic)
         filtered = _pre_filter_sentences(highlighted_text)
         if not filtered.strip():
+            logger.info("claim_extraction: pre-filter removed all sentences → []")
             return []
 
-        # Step 2: language detection gate (§8.1 Deterministic, FR-9)
-        # Skip langdetect for very short texts (< 40 chars) — spec §8.1
-        if len(highlighted_text) >= 40 and not is_english(
-            highlighted_text, threshold=0.9
-        ):
+        # Step 2: strip Wikipedia-style annotations (IPA, refs, icon chars)
+        # BEFORE language detection — raw text may contain embedded foreign-
+        # language phonetics (e.g. "French: Tour Eiffel [tuʁ ɛfɛl]") that
+        # would push langdetect's English confidence below the threshold even
+        # though the article is overwhelmingly English.
+        llm_text = clean_for_llm(filtered)
+        if not llm_text:
+            logger.info("claim_extraction: clean_for_llm produced empty text → []")
+            return []
+
+        # Step 3: language detection gate (§8.1 Deterministic, FR-9)
+        # Run on cleaned text (not raw) and use 0.7 threshold — articles about
+        # non-English topics (Paris, Rome, etc.) often contain foreign proper
+        # nouns that lower langdetect confidence without making the article
+        # non-English.  Skip detection for short texts (< 40 chars).
+        if len(llm_text) >= 40 and not is_english(llm_text, threshold=0.7):
+            logger.info("claim_extraction: language gate rejected text → language_not_supported")
             return "language_not_supported"
 
         # Step 3: LLM extraction call
-        messages = _build_messages(filtered)
+        messages = _build_messages(llm_text)
         try:
             response = await call_llm_with_retry(
                 provider=provider,
@@ -131,15 +183,38 @@ async def extract_claims(
             logger.warning("claim_extraction: LLM returned non-list JSON")
             return []
 
+        logger.info(
+            "claim_extraction: LLM returned %d raw item(s) for text len=%d",
+            len(raw_claims),
+            len(highlighted_text),
+        )
+
+        norm_text = _normalise_for_span(llm_text)
         validated: list[Claim] = []
         for item in raw_claims:
             if not isinstance(item, dict):
                 continue
             span = item.get("verbatim_span", "")
-            if not span or highlighted_text.find(span) == -1:
-                logger.warning(
-                    "claim_extraction: dropping claim — verbatim_span not found in original text: %r",
+            # §8.1 FR-12 — hallucination guard: span must locate to the
+            # cleaned text the LLM actually saw.  Normalise both sides first
+            # so Unicode punctuation variants (curly quotes, em-dashes, soft
+            # hyphens) don't silently discard valid claims.
+            norm_span = _normalise_for_span(span)
+            if not norm_span or norm_text.find(norm_span) == -1:
+                logger.info(
+                    "claim_extraction: DROP span-mismatch | claim=%r | span=%r",
                     item.get("text", ""),
+                    span,
+                )
+                continue
+
+            # Quality gate: require a complete sentence (≥ 5 words).
+            # Noun phrases and short fragments reach no verdict quality.
+            claim_text = item.get("text", "")
+            if len(claim_text.split()) < 5:
+                logger.info(
+                    "claim_extraction: DROP too-short | claim=%r",
+                    claim_text,
                 )
                 continue
 

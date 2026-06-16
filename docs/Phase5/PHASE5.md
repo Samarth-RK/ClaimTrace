@@ -30,13 +30,13 @@ from Phase 0 (§7.5).
 
 ## 2. Files Delivered
 
-| File | Change | Purpose |
-|------|--------|---------|
-| `app/agents/cross_reference.py` | **new** | `cross_reference()` — sparse-input guard → URL dedup tables → LLM cross-claim detection → hallucination/dedup guards → deterministic credibility-weighted severity → conservative `[]` on failure |
-| `app/orchestrator.py` | **modified** | After the per-claim `asyncio.gather`, builds `dict[claim_id, list[RankedSource]]` from `claim_results` and calls `cross_reference` when `len(claims) >= 2`; `cross_conflicts` added to every `pipeline_state` return path |
-| `tests/unit/test_cross_reference.py` | **new** | 5 unit tests (UT-CRA-01…05), LLM mocked |
-| `tests/integration/test_pipeline.py` | **modified** | IT-12 appended (existing IT-01/02/05/06/09 untouched) |
-| `CLAUDE.md`, `docs/CODEMAP.md` | **modified** | Phase 5 marked COMPLETE; status rows + pipeline-state shape updated; active phase advanced to Phase 6 |
+| File                                 | Change       | Purpose                                                                                                                                                                                                                   |
+|--------------------------------------|--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/agents/cross_reference.py`      | **new**      | `cross_reference()` — sparse-input guard → URL dedup tables → LLM cross-claim detection → hallucination/dedup guards → deterministic credibility-weighted severity → conservative `[]` on failure                         |
+| `app/orchestrator.py`                | **modified** | After the per-claim `asyncio.gather`, builds `dict[claim_id, list[RankedSource]]` from `claim_results` and calls `cross_reference` when `len(claims) >= 2`; `cross_conflicts` added to every `pipeline_state` return path |
+| `tests/unit/test_cross_reference.py` | **new**      | 5 unit tests (UT-CRA-01…05), LLM mocked                                                                                                                                                                                   |
+| `tests/integration/test_pipeline.py` | **modified** | IT-12 appended (existing IT-01/02/05/06/09 untouched)                                                                                                                                                                     |
+| `CLAUDE.md`, `docs/CODEMAP.md`       | **modified** | Phase 5 marked COMPLETE; status rows + pipeline-state shape updated; active phase advanced to Phase 6                                                                                                                     |
 
 No changes to `models.py` were required.
 
@@ -117,14 +117,14 @@ always present for Phase 6 to consume.
 
 ## 4. Deterministic Contract (the part the LLM cannot touch)
 
-| Rule | Value | Source |
-|------|-------|--------|
-| Agent runs only when claims ≥ 2 | orchestrator `len(claims) >= 2` | FR-23, §8.6 |
-| Minimum claims-with-sources to call the LLM | `2` | §8.6 (need 2 sides) |
-| Dedup before comparison (no self-conflict) | guards 4b + 4d | §8.6 Deterministic |
-| Final severity | `severity_llm × (mean_cred / 10.0)` | §8.6 Deterministic |
-| DISPUTED threshold (≥ 0.6) / Arbiter trigger | **NOT applied here** — Phase 6 only | §9.3, FR-27 |
-| LLM timeout | `asyncio.timeout(2.5s)` | §8.6, §13 |
+| Rule                                         | Value                               | Source              |
+|----------------------------------------------|-------------------------------------|---------------------|
+| Agent runs only when claims ≥ 2              | orchestrator `len(claims) >= 2`     | FR-23, §8.6         |
+| Minimum claims-with-sources to call the LLM  | `2`                                 | §8.6 (need 2 sides) |
+| Dedup before comparison (no self-conflict)   | guards 4b + 4d                      | §8.6 Deterministic  |
+| Final severity                               | `severity_llm × (mean_cred / 10.0)` | §8.6 Deterministic  |
+| DISPUTED threshold (≥ 0.6) / Arbiter trigger | **NOT applied here** — Phase 6 only | §9.3, FR-27         |
+| LLM timeout                                  | `asyncio.timeout(2.5s)`             | §8.6, §13           |
 
 The credibility weighting guarantees `severity_final ≤ severity_llm`: a contradiction
 between two weak sources is automatically de-rated, so only high-credibility
@@ -148,17 +148,17 @@ contradictions can reach the Phase-6 DISPUTED/Arbiter threshold of 0.6.
 
 ## 6. Hallucination / Dedup Guard & Failure Handling
 
-| Condition | Behaviour | Guard |
-|-----------|-----------|-------|
-| < 2 claims with non-empty source sets | `[]`; **LLM never called** | Step 1 |
-| `source_a_url` or `source_b_url` ∉ input set | Whole pair rejected + logged | 4a |
-| `url_a == url_b` (same source on both sides) | Pair rejected + logged (UT-CRA-03) | 4b |
-| `claim_a_id` or `claim_b_id` not a known claim | Pair rejected + logged | 4c |
-| Both URLs share identical claim-membership | Pair rejected + logged (intra-claim mislabel) | 4d |
-| LLM `severity` outside [0,1] | Clamped to [0,1] before weighting | Step 5 |
-| `conflict_description` > 500 chars | Truncated to 500 (Pydantic-bounded field) | Step 5 |
-| LLM timeout (2.5 s) / call failure / parse error | `[]` (UT-CRA-05) | outer guard |
-| Any unhandled exception (incl. Pydantic) | `[]` via outer guard; never raises | outer guard |
+| Condition                                        | Behaviour                                     | Guard       |
+|--------------------------------------------------|-----------------------------------------------|-------------|
+| < 2 claims with non-empty source sets            | `[]`; **LLM never called**                    | Step 1      |
+| `source_a_url` or `source_b_url` ∉ input set     | Whole pair rejected + logged                  | 4a          |
+| `url_a == url_b` (same source on both sides)     | Pair rejected + logged (UT-CRA-03)            | 4b          |
+| `claim_a_id` or `claim_b_id` not a known claim   | Pair rejected + logged                        | 4c          |
+| Both URLs share identical claim-membership       | Pair rejected + logged (intra-claim mislabel) | 4d          |
+| LLM `severity` outside [0,1]                     | Clamped to [0,1] before weighting             | Step 5      |
+| `conflict_description` > 500 chars               | Truncated to 500 (Pydantic-bounded field)     | Step 5      |
+| LLM timeout (2.5 s) / call failure / parse error | `[]` (UT-CRA-05)                              | outer guard |
+| Any unhandled exception (incl. Pydantic)         | `[]` via outer guard; never raises            | outer guard |
 
 The agent **never raises** to the orchestrator. Worst case = empty list, which by design
 **cannot fabricate** a DISPUTED verdict — a missed conflict fails safe (FR-24, NFR-6).
@@ -175,18 +175,18 @@ appears. The import-linter `Vendor LLM SDKs only in providers` contract passes
 
 ## 8. Test Coverage Map
 
-| Test ID | Spec ref | What it proves | Type |
-|---------|----------|----------------|------|
-| UT-CRA-01 | §8.6 | cross-claim contradiction, both cred > 7 → exactly 1 `ConflictPair` with correct claim/source ids | agent (mocked) |
-| UT-CRA-02 | §8.6 | no contradictions → empty list | agent (mocked) |
-| UT-CRA-03 | §8.6 dedup | same URL on both sides of a pair → rejected (no self-conflict) | agent (mocked) |
-| UT-CRA-04 | §8.6 Deterministic | `0.8 × (7.5/10) = 0.60` severity weighting exact | agent (mocked) |
-| UT-CRA-05 | §8.6, NFR-6 | `asyncio.TimeoutError` → `[]`, no exception escapes | agent (mocked) |
-| UT-CRA-06 | §8.6 guard | pairs citing a URL not in the input set (source_a *and* source_b) → all rejected | agent (mocked) |
-| UT-CRA-07 | §8.6 guard | pair citing an unknown `claim_id` → rejected | agent (mocked) |
-| UT-CRA-08 | §8.6 dedup | two distinct URLs with identical claim-membership (intra-claim mislabel) → rejected (guard 4d) | agent (mocked) |
-| UT-CRA-09 | §8.6, FR-23 | < 2 claims with non-empty sources → LLM **not called**, `[]` returned | agent (no LLM) |
-| IT-12 | §16.4, FR-23 | single-claim request → `cross_reference` **not called**; `cross_conflicts == []` | integration |
+| Test ID   | Spec ref           | What it proves                                                                                    | Type           |
+|-----------|--------------------|---------------------------------------------------------------------------------------------------|----------------|
+| UT-CRA-01 | §8.6               | cross-claim contradiction, both cred > 7 → exactly 1 `ConflictPair` with correct claim/source ids | agent (mocked) |
+| UT-CRA-02 | §8.6               | no contradictions → empty list                                                                    | agent (mocked) |
+| UT-CRA-03 | §8.6 dedup         | same URL on both sides of a pair → rejected (no self-conflict)                                    | agent (mocked) |
+| UT-CRA-04 | §8.6 Deterministic | `0.8 × (7.5/10) = 0.60` severity weighting exact                                                  | agent (mocked) |
+| UT-CRA-05 | §8.6, NFR-6        | `asyncio.TimeoutError` → `[]`, no exception escapes                                               | agent (mocked) |
+| UT-CRA-06 | §8.6 guard         | pairs citing a URL not in the input set (source_a *and* source_b) → all rejected                  | agent (mocked) |
+| UT-CRA-07 | §8.6 guard         | pair citing an unknown `claim_id` → rejected                                                      | agent (mocked) |
+| UT-CRA-08 | §8.6 dedup         | two distinct URLs with identical claim-membership (intra-claim mislabel) → rejected (guard 4d)    | agent (mocked) |
+| UT-CRA-09 | §8.6, FR-23        | < 2 claims with non-empty sources → LLM **not called**, `[]` returned                             | agent (no LLM) |
+| IT-12     | §16.4, FR-23       | single-claim request → `cross_reference` **not called**; `cross_conflicts == []`                  | integration    |
 
 UT-CRA-01…05 are the spec-named gate. UT-CRA-06…09 were **added during the audit** to
 close the four defensive branches (URL hallucination 4a, invalid claim id 4c, identical-
@@ -199,15 +199,15 @@ membership dedup 4d, sparse-input short-circuit), bringing agent line coverage t
 
 ## 9. Acceptance / Gate Status
 
-| Item | Requirement | Result |
-|------|-------------|--------|
-| UT-CRA-01…05 | All five spec-gate unit tests pass | **PASS** (5/5) |
-| UT-CRA-06…09 | Audit-added defensive-guard tests pass | **PASS** (4/4) |
-| IT-12 | single-claim → cross-reference not called, `cross_conflicts == []` | **PASS** |
-| Regressions | IT-01/02/05/06/09 + all prior unit tests still green | **PASS** (78/78 total) |
-| FR-23 | runs only when claims_processed ≥ 2 | **PASS** (orchestrator gate + IT-12 + UT-CRA-09) |
-| FR-24 | agent emits signal only, never decides verdict | **PASS** (returns `list[ConflictPair]` only) |
-| Coverage | `cross_reference.py` line coverage | **100%** |
+| Item         | Requirement                                                        | Result                                           |
+|--------------|--------------------------------------------------------------------|--------------------------------------------------|
+| UT-CRA-01…05 | All five spec-gate unit tests pass                                 | **PASS** (5/5)                                   |
+| UT-CRA-06…09 | Audit-added defensive-guard tests pass                             | **PASS** (4/4)                                   |
+| IT-12        | single-claim → cross-reference not called, `cross_conflicts == []` | **PASS**                                         |
+| Regressions  | IT-01/02/05/06/09 + all prior unit tests still green               | **PASS** (78/78 total)                           |
+| FR-23        | runs only when claims_processed ≥ 2                                | **PASS** (orchestrator gate + IT-12 + UT-CRA-09) |
+| FR-24        | agent emits signal only, never decides verdict                     | **PASS** (returns `list[ConflictPair]` only)     |
+| Coverage     | `cross_reference.py` line coverage                                 | **100%**                                         |
 
 > **Phase 5 spec-gate caveat.** §12 phrases the Phase 5 gate as "UT-CRA-01…05 pass; full
 > `POST /api/verify` returns valid `VerificationResult`." The `/api/verify` half depends
@@ -221,14 +221,14 @@ membership dedup 4d, sparse-input short-circuit), bringing agent line coverage t
 
 ## 10. CI / Gate Results (Phase 5)
 
-| Job | Command | Result |
-|-----|---------|--------|
-| lint | `ruff check app/ tests/` | PASS — All checks passed! |
-| format | `ruff format --check app/ tests/` | PASS — 46 files already formatted |
-| imports | `lint-imports --config .importlinter` | PASS — 2 kept, 0 broken |
-| typecheck | `mypy app/ --ignore-missing-imports` | PASS — 0 issues, 28 files |
-| unit + integration | `pytest tests/unit tests/integration` | PASS — 78/78 (71 unit + 7 integration) |
-| smoke | `import cross_reference, run_pipeline` | PASS |
+| Job                | Command                                | Result                                 |
+|--------------------|----------------------------------------|----------------------------------------|
+| lint               | `ruff check app/ tests/`               | PASS — All checks passed!              |
+| format             | `ruff format --check app/ tests/`      | PASS — 46 files already formatted      |
+| imports            | `lint-imports --config .importlinter`  | PASS — 2 kept, 0 broken                |
+| typecheck          | `mypy app/ --ignore-missing-imports`   | PASS — 0 issues, 28 files              |
+| unit + integration | `pytest tests/unit tests/integration`  | PASS — 78/78 (71 unit + 7 integration) |
+| smoke              | `import cross_reference, run_pipeline` | PASS                                   |
 
 ---
 

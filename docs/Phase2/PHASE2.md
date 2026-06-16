@@ -20,13 +20,13 @@ Given a single `Claim`, the agent generates 3 targeted search queries (LLM), exe
 
 ## 2. Files Delivered
 
-| File | Purpose |
-|------|---------|
-| `app/utils/serper.py` | Serper POST wrapper, error types, tracking-param stripping, result parser |
-| `app/utils/brave.py` | Brave GET fallback wrapper, error types, result parser |
+| File                               | Purpose                                                                    |
+|------------------------------------|----------------------------------------------------------------------------|
+| `app/utils/serper.py`              | Serper POST wrapper, error types, tracking-param stripping, result parser  |
+| `app/utils/brave.py`               | Brave GET fallback wrapper, error types, result parser                     |
 | `app/agents/evidence_retrieval.py` | `retrieve_evidence()` — orchestrates query gen → search → fallback → dedup |
-| `tests/unit/test_retrieval.py` | 8 unit tests (UT-ERA-01…08), all HTTP + LLM mocked |
-| `requirements.txt` | Added `python-dateutil>=2.9.0` for date parsing |
+| `tests/unit/test_retrieval.py`     | 8 unit tests (UT-ERA-01…08), all HTTP + LLM mocked                         |
+| `requirements.txt`                 | Added `python-dateutil>=2.9.0` for date parsing                            |
 
 No new Pydantic models were added — `RawSource` already existed in `app/models.py` from Phase 0.
 
@@ -111,16 +111,16 @@ Step 6: Return list[RawSource]
 
 ## 5. Failure Modes and Handling
 
-| Failure | Behaviour |
-|---------|-----------|
+| Failure                                                 | Behaviour                                                                             |
+|---------------------------------------------------------|---------------------------------------------------------------------------------------|
 | LLM query generation fails (parse error, provider down) | Deterministic fallback queries: claim text + "official statistics" + "research study" |
-| One Serper query returns 429/5xx | That query yields `[]`; other two proceed (no abort) |
-| All 3 Serper queries fail / return nothing | `serper_failed=True` → Brave fallback (if key set) |
-| Serper soft 2s timeout | Treated as Serper failure → Brave fallback path |
-| Brave also fails / returns nothing | Empty list returned → claim → UNVERIFIABLE downstream |
-| `brave_api_key` is `None` and Serper fails | Empty list returned (no fallback attempted) |
-| Hard 8s timeout exceeded | `[]` returned, warning logged (NFR-3) |
-| Any unhandled exception | `[]` returned via outer `except`; never raises |
+| One Serper query returns 429/5xx                        | That query yields `[]`; other two proceed (no abort)                                  |
+| All 3 Serper queries fail / return nothing              | `serper_failed=True` → Brave fallback (if key set)                                    |
+| Serper soft 2s timeout                                  | Treated as Serper failure → Brave fallback path                                       |
+| Brave also fails / returns nothing                      | Empty list returned → claim → UNVERIFIABLE downstream                                 |
+| `brave_api_key` is `None` and Serper fails              | Empty list returned (no fallback attempted)                                           |
+| Hard 8s timeout exceeded                                | `[]` returned, warning logged (NFR-3)                                                 |
+| Any unhandled exception                                 | `[]` returned via outer `except`; never raises                                        |
 
 The agent **never raises** to the orchestrator. Total failure = empty list.
 
@@ -134,16 +134,16 @@ The agent **never raises** to the orchestrator. Total failure = empty list.
 
 ## 7. Test Coverage Map
 
-| Test ID | Spec reference | What it proves |
-|---------|---------------|----------------|
-| UT-ERA-01 | §8.2, FR-14 | 25 Serper results → ≥ 20 sources returned |
-| UT-ERA-02 | FR-15 | Duplicate URLs across queries → deduplicated output, no repeats |
-| UT-ERA-03 | FR-15 | Empty/short snippets removed; all survivors ≥ 20 chars |
-| UT-ERA-04 | FR-14, NFR-8, **AC-8** | Serper 429 → Brave fallback invoked |
-| UT-ERA-05 | FR-14, NFR-8 | Serper 429 + Brave 500 → `[]`, no exception |
-| UT-ERA-06 | FR-15 | Tracking params (`utm_*`, `ref`) stripped from output URLs |
-| UT-ERA-07 | FR-13 | 3 generated queries → `search_serper` called exactly 3× |
-| UT-ERA-08 | §8.2, FR-18 | Result with `date` → `published_at` populated **and tz-aware** |
+| Test ID   | Spec reference         | What it proves                                                  |
+|-----------|------------------------|-----------------------------------------------------------------|
+| UT-ERA-01 | §8.2, FR-14            | 25 Serper results → ≥ 20 sources returned                       |
+| UT-ERA-02 | FR-15                  | Duplicate URLs across queries → deduplicated output, no repeats |
+| UT-ERA-03 | FR-15                  | Empty/short snippets removed; all survivors ≥ 20 chars          |
+| UT-ERA-04 | FR-14, NFR-8, **AC-8** | Serper 429 → Brave fallback invoked                             |
+| UT-ERA-05 | FR-14, NFR-8           | Serper 429 + Brave 500 → `[]`, no exception                     |
+| UT-ERA-06 | FR-15                  | Tracking params (`utm_*`, `ref`) stripped from output URLs      |
+| UT-ERA-07 | FR-13                  | 3 generated queries → `search_serper` called exactly 3×         |
+| UT-ERA-08 | §8.2, FR-18            | Result with `date` → `published_at` populated **and tz-aware**  |
 
 All 8 tests mock both the LLM (`call_llm_with_retry`) and HTTP (`search_serper`/`search_brave`). No real network, no real API keys. Suite < 3 s.
 
@@ -151,8 +151,8 @@ All 8 tests mock both the LLM (`call_llm_with_retry`) and HTTP (`search_serper`/
 
 ## 8. Acceptance Criteria Status
 
-| AC | Requirement | Result |
-|----|-------------|--------|
+| AC   | Requirement                                                                                 | Result                                                                  |
+|------|---------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 | AC-8 | Brave fallback activates within 600ms of a simulated Serper 429; run completes with sources | PASS — UT-ERA-04 verifies fallback invocation; 500ms delay is per FR-14 |
 
 ---
@@ -161,15 +161,15 @@ All 8 tests mock both the LLM (`call_llm_with_retry`) and HTTP (`search_serper`/
 
 Results at commit `0ec164b`:
 
-| Job | Command | Result |
-|-----|---------|--------|
-| lint | `ruff check` + `ruff format --check` | PASS |
-| imports | `lint-imports --config .importlinter` | PASS — 2 kept, 0 broken |
-| typecheck | `mypy app/ --ignore-missing-imports` | PASS — 0 errors, 24 files |
-| unit | `pytest tests/unit/ --cov=app --cov-fail-under=35` | PASS — 37/37, coverage 51% |
-| integration | `pytest tests/integration/` | PASS (placeholder) |
-| contract | `pytest tests/contract/` | PASS (placeholder) |
-| build | import `app.models` + `app.main` | PASS |
+| Job         | Command                                            | Result                     |
+|-------------|----------------------------------------------------|----------------------------|
+| lint        | `ruff check` + `ruff format --check`               | PASS                       |
+| imports     | `lint-imports --config .importlinter`              | PASS — 2 kept, 0 broken    |
+| typecheck   | `mypy app/ --ignore-missing-imports`               | PASS — 0 errors, 24 files  |
+| unit        | `pytest tests/unit/ --cov=app --cov-fail-under=35` | PASS — 37/37, coverage 51% |
+| integration | `pytest tests/integration/`                        | PASS (placeholder)         |
+| contract    | `pytest tests/contract/`                           | PASS (placeholder)         |
+| build       | import `app.models` + `app.main`                   | PASS                       |
 
 ---
 

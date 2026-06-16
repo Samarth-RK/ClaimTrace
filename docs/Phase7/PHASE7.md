@@ -43,22 +43,22 @@ renders the raw `VerificationResult` JSON to prove the round-trip works.
 
 ## 2. Files Delivered
 
-| File | Change | Purpose |
-|------|--------|---------|
-| `extension/manifest.json` | **rewritten** | MV3, `permissions: ["activeTab","contextMenus"]`, no `host_permissions`, CSP `script-src 'self'; object-src 'none';`, sidebar in `web_accessible_resources` |
-| `extension/background.ts` | **new** | Context-menu registration on install + relay to active tab via `chrome.tabs.sendMessage` |
-| `extension/content.ts` | **new** | Capture → validate → strip → inject iframe → postMessage bridge → close behaviour |
-| `extension/sidebar/index.html` | **new** | React 18 mount shell; no inline scripts (CSP-safe) |
-| `extension/sidebar/main.tsx` | **new** | SIDEBAR_READY handshake, VERIFY_REQUEST listener, AbortController lifecycle, idle/loading/success/error state machine, Phase 7 stub render |
-| `extension/sidebar/api.ts` | **new** | Typed `verify()` fetch wrapper, `VerifyError`, Idempotency-Key, signal propagation, no PII logging |
-| `extension/sidebar/types.ts` | **new** | Frontend mirror of `VerificationResult` + nested types + postMessage contract types |
-| `extension/vite.config.ts` | **new** | MV3 multi-entry build (content/background flat, sidebar HTML SPA); `VITE_BACKEND_URL` define |
-| `extension/tsconfig.json` | **new** | Strict TS for extension code; `types: ["chrome","vite/client"]` |
-| `extension/tsconfig.node.json` | **new** | Node-typed config for `vite.config.ts` (see §8 Decision 1) |
-| `extension/package.json` | **new** | React 18 deps + `dev`/`build`/`typecheck` scripts |
-| `extension/.env.example` | **new** | `VITE_BACKEND_URL` template (real `.env` gitignored) |
-| `tests/e2e/test_extension_core.spec.ts` | **new** | E2E-EXT-01…06, E2E-API-01, E2E-API-05 (Puppeteer) |
-| `CLAUDE.md` | **modified** | Phase 7 row → COMPLETE; build phase → 7; active phase → 8 |
+| File                                    | Change        | Purpose                                                                                                                                                     |
+|-----------------------------------------|---------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `extension/manifest.json`               | **rewritten** | MV3, `permissions: ["activeTab","contextMenus"]`, no `host_permissions`, CSP `script-src 'self'; object-src 'none';`, sidebar in `web_accessible_resources` |
+| `extension/background.ts`               | **new**       | Context-menu registration on install + relay to active tab via `chrome.tabs.sendMessage`                                                                    |
+| `extension/content.ts`                  | **new**       | Capture → validate → strip → inject iframe → postMessage bridge → close behaviour                                                                           |
+| `extension/sidebar/index.html`          | **new**       | React 18 mount shell; no inline scripts (CSP-safe)                                                                                                          |
+| `extension/sidebar/main.tsx`            | **new**       | SIDEBAR_READY handshake, VERIFY_REQUEST listener, AbortController lifecycle, idle/loading/success/error state machine, Phase 7 stub render                  |
+| `extension/sidebar/api.ts`              | **new**       | Typed `verify()` fetch wrapper, `VerifyError`, Idempotency-Key, signal propagation, no PII logging                                                          |
+| `extension/sidebar/types.ts`            | **new**       | Frontend mirror of `VerificationResult` + nested types + postMessage contract types                                                                         |
+| `extension/vite.config.ts`              | **new**       | MV3 multi-entry build (content/background flat, sidebar HTML SPA); `VITE_BACKEND_URL` define                                                                |
+| `extension/tsconfig.json`               | **new**       | Strict TS for extension code; `types: ["chrome","vite/client"]`                                                                                             |
+| `extension/tsconfig.node.json`          | **new**       | Node-typed config for `vite.config.ts` (see §8 Decision 1)                                                                                                  |
+| `extension/package.json`                | **new**       | React 18 deps + `dev`/`build`/`typecheck` scripts                                                                                                           |
+| `extension/.env.example`                | **new**       | `VITE_BACKEND_URL` template (real `.env` gitignored)                                                                                                        |
+| `tests/e2e/test_extension_core.spec.ts` | **new**       | E2E-EXT-01…06, E2E-API-01, E2E-API-05 (Puppeteer)                                                                                                           |
+| `CLAUDE.md`                             | **modified**  | Phase 7 row → COMPLETE; build phase → 7; active phase → 8                                                                                                   |
 
 The placeholder `extension/content.js` / `extension/background.js` / `manifest.json`
 from Phase 0 are superseded; the compiled `dist/content.js` + `dist/background.js` are
@@ -115,27 +115,27 @@ The content script owns the **DOM** lifecycle (inject/remove). The sidebar owns 
 
 ## 4. Requirements Map (FR / NFR → implementation)
 
-| Req | Requirement | Where | Status |
-|-----|-------------|-------|--------|
-| FR-1 | Highlight any text on any page | `content_scripts matches ["<all_urls>"]` + `mouseup` listener | ✅ |
-| FR-2 | Capture on `mouseup` ≤ 200 ms; 150 ms debounce | `document.addEventListener("mouseup", …)`, `setTimeout(…, 150)` | ✅ |
-| FR-3 | Reject < 20 / > 2000 chars w/ inline msg; all-whitespace ignored silently | `processText()` length gate + `showInlineMessage()`; `cleaned.length === 0` → silent return | ✅ |
-| FR-4 | Strip HTML + normalise whitespace before send | `stripHtmlAndNormalise()` | ✅ |
-| FR-4a | Same-origin iframe captured; cross-origin → "ClaimTrace can't read this selection." | `mouseup` handler reads `activeElement.contentWindow.getSelection()`, `catch` → inline msg | ✅ |
-| FR-4b | Right-click "Verify with ClaimTrace" → identical capture path | `background.ts` contextMenu + `content.ts onMessage` → `processText()` | ✅ |
-| FR-5 | Inject sidebar iframe ≤ 300 ms of valid capture | `injectSidebar()` synchronous | ✅ |
-| FR-6 | Sidebar fully isolated (own document, host CSS can't reach in) | `<iframe src=getURL(...)>`, all host styles inline on the host `<div>` | ✅ |
-| FR-7 | Five-stage loading indicator | **Phase 8** (stub shows "Verifying claims…") | ⏭ deferred |
-| FR-8 | Close on outside-click / Escape; abort in-flight | `mousedown` outside + `keydown` Escape → `removeSidebar()`; abort via unmount | ✅ |
-| FR-8a | Keyboard-navigable + screen-reader labelled | Partial (close-button `aria-label`, iframe `role=dialog`/`aria-modal`); full a11y **Phase 8** | ⏭ deferred |
-| NFR-14 | Only `activeTab` + `contextMenus`; no host_permissions | `manifest.json permissions` | ✅ |
-| NFR-15 | CORS pinned to extension origin (backend) | backend `OriginCheckMiddleware` + `CORSMiddleware`; extension sends Origin automatically | ✅ (backend, Phase 6) |
-| NFR-16 | postMessage validates `event.origin` both sides | `content.ts` + `main.tsx` both `if (event.origin !== EXTENSION_ORIGIN) return;` | ✅ |
-| NFR-18 | CSP blocks inline scripts | `content_security_policy.extension_pages` (no `unsafe-inline`/`unsafe-eval`) | ✅ |
-| NFR-19 | 8 KB body limit / 422 | backend (client also caps at 2000 chars) | ✅ (backend) |
-| NFR-20 | User text isolated as data; never in URL/log | `api.ts` puts text in body only; no PII logging | ✅ |
-| §6.5 | postMessage contract (VERIFY_REQUEST / CLOSE_SIDEBAR / SIDEBAR_READY) | `types.ts` + both bridges | ✅ |
-| §6.1 | `POST /api/verify {highlighted_text, source_url}` + Idempotency-Key | `api.ts verify()` | ✅ |
+| Req    | Requirement                                                                         | Where                                                                                         | Status                |
+|--------|-------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|-----------------------|
+| FR-1   | Highlight any text on any page                                                      | `content_scripts matches ["<all_urls>"]` + `mouseup` listener                                 | ✅                    |
+| FR-2   | Capture on `mouseup` ≤ 200 ms; 150 ms debounce                                      | `document.addEventListener("mouseup", …)`, `setTimeout(…, 150)`                               | ✅                    |
+| FR-3   | Reject < 20 / > 2000 chars w/ inline msg; all-whitespace ignored silently           | `processText()` length gate + `showInlineMessage()`; `cleaned.length === 0` → silent return   | ✅                    |
+| FR-4   | Strip HTML + normalise whitespace before send                                       | `stripHtmlAndNormalise()`                                                                     | ✅                    |
+| FR-4a  | Same-origin iframe captured; cross-origin → "ClaimTrace can't read this selection." | `mouseup` handler reads `activeElement.contentWindow.getSelection()`, `catch` → inline msg    | ✅                    |
+| FR-4b  | Right-click "Verify with ClaimTrace" → identical capture path                       | `background.ts` contextMenu + `content.ts onMessage` → `processText()`                        | ✅                    |
+| FR-5   | Inject sidebar iframe ≤ 300 ms of valid capture                                     | `injectSidebar()` synchronous                                                                 | ✅                    |
+| FR-6   | Sidebar fully isolated (own document, host CSS can't reach in)                      | `<iframe src=getURL(...)>`, all host styles inline on the host `<div>`                        | ✅                    |
+| FR-7   | Five-stage loading indicator                                                        | **Phase 8** (stub shows "Verifying claims…")                                                  | ⏭ deferred            |
+| FR-8   | Close on outside-click / Escape; abort in-flight                                    | `mousedown` outside + `keydown` Escape → `removeSidebar()`; abort via unmount                 | ✅                    |
+| FR-8a  | Keyboard-navigable + screen-reader labelled                                         | Partial (close-button `aria-label`, iframe `role=dialog`/`aria-modal`); full a11y **Phase 8** | ⏭ deferred            |
+| NFR-14 | Only `activeTab` + `contextMenus`; no host_permissions                              | `manifest.json permissions`                                                                   | ✅                    |
+| NFR-15 | CORS pinned to extension origin (backend)                                           | backend `OriginCheckMiddleware` + `CORSMiddleware`; extension sends Origin automatically      | ✅ (backend, Phase 6) |
+| NFR-16 | postMessage validates `event.origin` both sides                                     | `content.ts` + `main.tsx` both `if (event.origin !== EXTENSION_ORIGIN) return;`               | ✅                    |
+| NFR-18 | CSP blocks inline scripts                                                           | `content_security_policy.extension_pages` (no `unsafe-inline`/`unsafe-eval`)                  | ✅                    |
+| NFR-19 | 8 KB body limit / 422                                                               | backend (client also caps at 2000 chars)                                                      | ✅ (backend)          |
+| NFR-20 | User text isolated as data; never in URL/log                                        | `api.ts` puts text in body only; no PII logging                                               | ✅                    |
+| §6.5   | postMessage contract (VERIFY_REQUEST / CLOSE_SIDEBAR / SIDEBAR_READY)               | `types.ts` + both bridges                                                                     | ✅                    |
+| §6.1   | `POST /api/verify {highlighted_text, source_url}` + Idempotency-Key                 | `api.ts verify()`                                                                             | ✅                    |
 
 ---
 
@@ -144,17 +144,17 @@ The content script owns the **DOM** lifecycle (inject/remove). The sidebar owns 
 `types.ts` is a hand-maintained mirror (the sidebar is a separate Vite bundle and
 cannot import `app/models.py`). Verified field-by-field against `app/models.py`:
 
-| Backend model | Frontend interface | Result |
-|---------------|--------------------|--------|
-| `VerifyRequest{highlighted_text, source_url}` | request body in `api.ts` | ✅ exact |
-| `VerificationResult` (8 fields) | `VerificationResult` | ✅ exact (`timestamp: datetime`→`string` ISO, correct) |
-| `ClaimVerdict` (9 fields) | `ClaimVerdict` | ✅ exact |
-| `ReasoningChain` (8 fields) | `ReasoningChain` | ✅ exact |
-| `RankedSource` (14 fields incl. `domain_unknown`) | `RankedSource` | ✅ exact |
-| `ConflictPair` (6 fields) | `ConflictPair` | ✅ exact |
-| 429 `{error, retry_after_seconds, request_id}` + `Retry-After` hdr | `api.ts` reads `body.error` + `Retry-After` | ✅ |
-| 403 `{error: "forbidden_origin"}` | surfaced via `VerifyError.errorCode` | ✅ |
-| 422 `{detail: …}` | surfaced via status | ✅ |
+| Backend model                                                      | Frontend interface                          | Result                                                 |
+|--------------------------------------------------------------------|---------------------------------------------|--------------------------------------------------------|
+| `VerifyRequest{highlighted_text, source_url}`                      | request body in `api.ts`                    | ✅ exact                                               |
+| `VerificationResult` (8 fields)                                    | `VerificationResult`                        | ✅ exact (`timestamp: datetime`→`string` ISO, correct) |
+| `ClaimVerdict` (9 fields)                                          | `ClaimVerdict`                              | ✅ exact                                               |
+| `ReasoningChain` (8 fields)                                        | `ReasoningChain`                            | ✅ exact                                               |
+| `RankedSource` (14 fields incl. `domain_unknown`)                  | `RankedSource`                              | ✅ exact                                               |
+| `ConflictPair` (6 fields)                                          | `ConflictPair`                              | ✅ exact                                               |
+| 429 `{error, retry_after_seconds, request_id}` + `Retry-After` hdr | `api.ts` reads `body.error` + `Retry-After` | ✅                                                     |
+| 403 `{error: "forbidden_origin"}`                                  | surfaced via `VerifyError.errorCode`        | ✅                                                     |
+| 422 `{detail: …}`                                                  | surfaced via status                         | ✅                                                     |
 
 **Resolved (D3):** backend `RankedSource.domain_unknown: bool = False` is always present
 in the serialised payload. The frontend type was initially `domain_unknown?: boolean`
@@ -165,16 +165,16 @@ the mirror is now exact. `tsc --noEmit` remains clean.
 
 ## 6. Gate Results
 
-| Gate | Method | Result |
-|------|--------|--------|
-| `tsc --noEmit` exits 0 | `npm run typecheck` (extension/) | ✅ PASS (0 errors) |
-| `vite build` produces correct `dist/` | `npm run build` | ✅ PASS |
-| `dist/` structure | `content.js`, `background.js`, `manifest.json`, `sidebar/index.html`, `sidebar/*.js` | ✅ all present |
-| Backend regression | `pytest tests/unit tests/integration tests/contract -q` | ✅ 107 passed, 0 failed |
-| AC-13 sidebar ≤ 300 ms | E2E-EXT-01 | ⏳ manual (see §9) |
-| AC-14 host layout unchanged | E2E-EXT-03 | ⏳ manual (see §9) |
-| E2E-EXT-02/04/05/06 | Puppeteer | ⏳ manual (see §9) |
-| E2E-API-01 / E2E-API-05 | Puppeteer + live Render | ⏳ manual (see §9) |
+| Gate                                  | Method                                                                               | Result                  |
+|---------------------------------------|--------------------------------------------------------------------------------------|-------------------------|
+| `tsc --noEmit` exits 0                | `npm run typecheck` (extension/)                                                     | ✅ PASS (0 errors)      |
+| `vite build` produces correct `dist/` | `npm run build`                                                                      | ✅ PASS                 |
+| `dist/` structure                     | `content.js`, `background.js`, `manifest.json`, `sidebar/index.html`, `sidebar/*.js` | ✅ all present          |
+| Backend regression                    | `pytest tests/unit tests/integration tests/contract -q`                              | ✅ 107 passed, 0 failed |
+| AC-13 sidebar ≤ 300 ms                | E2E-EXT-01                                                                           | ⏳ manual (see §9)      |
+| AC-14 host layout unchanged           | E2E-EXT-03                                                                           | ⏳ manual (see §9)      |
+| E2E-EXT-02/04/05/06                   | Puppeteer                                                                            | ⏳ manual (see §9)      |
+| E2E-API-01 / E2E-API-05               | Puppeteer + live Render                                                              | ⏳ manual (see §9)      |
 
 `dist/` contents at audit time:
 ```
@@ -229,12 +229,12 @@ spec authorises. Rule 7 (no architecture drift) holds.
 
 ## 8. Decisions Required
 
-| # | Decision | Options | Recommendation |
-|---|----------|---------|----------------|
-| **D1** | Enforce extension `tsc`/`vite build` in CI (spec §19)? | (a) Add an `extension` CI job now; (b) defer to Phase 9 hardening | **DECIDED: defer to Phase 9.** Build is verified locally; Phase 8 touches the same files; the Phase 9 hardening phase wires the CI job. |
-| **D2** | Add eslint/prettier config for the extension (spec §19)? | (a) Add now; (b) add in Phase 8 | **DECIDED: Phase 8** — added alongside the real component tree where linting pays off most. |
-| **D3** | Tighten `domain_unknown` to required in `types.ts`? | (a) make required `boolean`; (b) leave optional | **DECIDED + DONE:** tightened to required `boolean` during this audit; `tsc --noEmit` clean. |
-| **D4** | E2E gate (AC-13/14, E2E-EXT/API) execution | Manual pre-release run vs. block phase | **Accept as manual** — consistent with Phase 6's Render-gated ACs (AC-1/AC-2 were "on Render"). Run before Phase 9 ship. |
+| #      | Decision                                                 | Options                                                           | Recommendation                                                                                                                          |
+|--------|----------------------------------------------------------|-------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| **D1** | Enforce extension `tsc`/`vite build` in CI (spec §19)?   | (a) Add an `extension` CI job now; (b) defer to Phase 9 hardening | **DECIDED: defer to Phase 9.** Build is verified locally; Phase 8 touches the same files; the Phase 9 hardening phase wires the CI job. |
+| **D2** | Add eslint/prettier config for the extension (spec §19)? | (a) Add now; (b) add in Phase 8                                   | **DECIDED: Phase 8** — added alongside the real component tree where linting pays off most.                                             |
+| **D3** | Tighten `domain_unknown` to required in `types.ts`?      | (a) make required `boolean`; (b) leave optional                   | **DECIDED + DONE:** tightened to required `boolean` during this audit; `tsc --noEmit` clean.                                            |
+| **D4** | E2E gate (AC-13/14, E2E-EXT/API) execution               | Manual pre-release run vs. block phase                            | **Accept as manual** — consistent with Phase 6's Render-gated ACs (AC-1/AC-2 were "on Render"). Run before Phase 9 ship.                |
 
 None of these block starting Phase 8.
 

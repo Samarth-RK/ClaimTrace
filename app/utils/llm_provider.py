@@ -24,7 +24,12 @@ def get_llm_provider() -> LLMProvider:
 
         return AnthropicProvider()
 
+    if provider_name == "groq":
+        from app.utils.providers.groq_provider import GroqProvider  # noqa: PLC0415
+
+        return GroqProvider()
+
     raise ValueError(
         f"Unknown LLM_PROVIDER='{provider_name}'. "
-        "Valid values: 'gemini' (default), 'anthropic' (see §22.1 to activate)."
+        "Valid values: 'gemini' (default), 'anthropic' (see §22.1 to activate), 'groq'."
     )

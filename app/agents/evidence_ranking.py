@@ -62,7 +62,11 @@ async def rank_evidence(
         async with asyncio.timeout(timeouts.ranking_hard()):
             return await _rank_evidence_inner(claim, sources, provider)
     except TimeoutError:
-        logger.warning("rank_evidence hard timeout (8s) for claim %s", claim.id)
+        logger.warning(
+            "rank_evidence hard timeout (%.1fs) for claim %s",
+            timeouts.ranking_hard(),
+            claim.id,
+        )
         return []
     except Exception as exc:
         logger.error(
@@ -95,13 +99,16 @@ async def _rank_evidence_inner(
         rec, rec_est = get_recency_score(
             source.published_at, source.retrieved_at, claim.type
         )
-        summary = source.snippet[:500]  # §8.3: deterministic truncation before LLM step
-        score_map[url_str] = (cred, domain_unknown, rec, rec_est, summary)
+        # Display summary kept at 500 chars; LLM gets 600 chars (focused keyword
+        # window content — small enough for Flash Lite, better than Serper snippet)
+        display_summary = source.snippet[:500]
+        llm_content = source.snippet[:600]
+        score_map[url_str] = (cred, domain_unknown, rec, rec_est, display_summary)
         pre_scored.append(
             {
                 "url": url_str,
                 "title": source.title,
-                "summary": summary,
+                "summary": llm_content,
                 "credibility_score": cred,
                 "recency_score": rec,
             }
@@ -114,6 +121,19 @@ async def _rank_evidence_inner(
         logger.info(
             "rank_evidence: excluded %d low-credibility sources for claim %s",
             excluded,
+            claim.id,
+        )
+
+    # Step 2b — Cap sources sent to LLM (MAX_SOURCES_RANKED, default 15 for Flash Lite).
+    # Keep the highest-credibility sources; the LLM then sorts by relevance within that set.
+    cap = timeouts.max_sources_ranked()
+    if len(pre_scored_filtered) > cap:
+        pre_scored_filtered = sorted(
+            pre_scored_filtered, key=lambda p: p["credibility_score"], reverse=True
+        )[:cap]
+        logger.info(
+            "rank_evidence: capped to %d sources (MAX_SOURCES_RANKED) for claim %s",
+            cap,
             claim.id,
         )
 
@@ -154,7 +174,8 @@ async def _rank_evidence_inner(
         llm_items = json.loads(response.content)
     except TimeoutError:
         logger.warning(
-            "rank_evidence LLM soft timeout (1.5s) for claim %s — defaulting to NEUTRAL",
+            "rank_evidence LLM soft timeout (%.1fs) for claim %s — defaulting to NEUTRAL",
+            timeouts.ranking_soft(),
             claim.id,
         )
     except Exception as exc:

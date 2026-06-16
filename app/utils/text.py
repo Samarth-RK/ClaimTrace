@@ -77,3 +77,30 @@ def is_english(text: str, threshold: float = 0.9) -> bool:
     """Return True if langdetect confidence for English ≥ threshold."""
     lang, confidence = detect_language(text)
     return lang == "en" and confidence >= threshold
+
+
+# ---------------------------------------------------------------------------
+# LLM input cleaning — strip annotations that break claim extraction
+# ---------------------------------------------------------------------------
+
+_IPA_PAREN = re.compile(r"\(/[^)]*\)")
+_REF_BRACKET = re.compile(r"\[\d+(?:,\s*\d+)*\]|\[nb\s+\d+\]|\[note\s+\d+\]")
+_ANNOTATION_CHARS = re.compile(r"[ⓘℹ­]")  # soft-hyphen + circled info chars
+
+
+def clean_for_llm(text: str) -> str:
+    """Remove Wikipedia-style annotations before claim extraction.
+
+    Strips IPA pronunciation parentheticals like ``(/ˈaɪfəl/ EYE-fəl; French:
+    Tour Eiffel [tuʁ ɛfɛl])``, reference superscripts like ``[1]``, and
+    stray Unicode annotation characters (e.g. the ⓘ audio-icon captured from
+    Wikipedia's DOM selection).  Normalises whitespace afterwards.
+
+    The verbatim_span guard in claim_extraction checks spans against this
+    cleaned text, not the raw user selection, so the LLM can produce spans
+    that actually match.
+    """
+    cleaned = _IPA_PAREN.sub("", text)
+    cleaned = _REF_BRACKET.sub("", cleaned)
+    cleaned = _ANNOTATION_CHARS.sub("", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()

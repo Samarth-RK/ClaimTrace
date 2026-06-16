@@ -2,9 +2,10 @@
   "name": "claimtrace-extension",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "vite build --watch",
-    "build": "tsc --noEmit && vite build && node -e \"require('fs').copyFileSync('manifest.json','dist/manifest.json')\"",
+    "build": "tsc --noEmit && vite build && node --input-type=module -e \"import {copyFileSync} from 'fs'; copyFileSync('manifest.json','dist/manifest.json')\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

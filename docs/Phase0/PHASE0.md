@@ -29,133 +29,133 @@ No agent, orchestrator, or pipeline logic is introduced in Phase 0. The gate con
 
 ### Backend
 
-| File | Purpose |
-|------|---------|
-| `app/__init__.py` | Python package marker |
-| `app/models.py` | **All** Pydantic v2 models from §7: `Claim`, `ClaimType`, `RawSource`, `SourceRole`, `RankedSource`, `SourcePair`, `IntraConflictResult`, `ConflictPair`, `EvidenceMetrics`, `Verdict`, `ReasoningChain`, `ClaimVerdict`, `VerificationResult`, `LLMRole`, `LLMMessage`, `LLMResponse`, `LLMProvider` Protocol, `VerifyRequest` |
-| `app/config.py` | `startup_validation()` — loads `.env`, validates required keys per `LLM_PROVIDER` selection, returns config dict |
-| `app/main.py` | FastAPI app: lifespan (startup_validation + logging init), CORS middleware (pinned origin), `RequestIDMiddleware`, `RateLimitMiddleware`, `/health`, `/ready`, `/metrics`, POST `/api/verify` (501 stub) |
-| `app/cache.py` | In-process `LRUCache` with TTL; `make_key(text, url)` → SHA-256; `asyncio.Lock`; singleton `get_cache()` |
-| `app/ratelimit.py` | `RateLimitMiddleware` — token bucket keyed by salted SHA-256 of client IP; 20 req/IP/hr default; 429 + `Retry-After` on breach |
-| `app/logging_setup.py` | `configure_logging()` — JSON formatter emitting `timestamp`, `level`, `logger`, `request_id`, `message`; no IP or text content ever logged |
-| `app/metrics.py` | Prometheus `Counter`/`Histogram` definitions: `claimtrace_requests_total`, `claimtrace_request_duration_seconds`, `claimtrace_llm_tokens_total`, `claimtrace_cache_hits_total`, `claimtrace_cache_misses_total`, `claimtrace_verdict_total`, `claimtrace_agent_errors_total`; `get_metrics()` returns text exposition |
-| `app/orchestrator.py` | Placeholder — raises `NotImplementedError`; imports only from `app.models` |
-| `app/agents/__init__.py` | Empty package marker — agents added in Phases 1–6 |
-| `app/prompts/__init__.py` | Empty package marker — prompt builders added per phase |
+| File                      | Purpose                                                                                                                                                                                                                                                                                                                         |
+|---------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/__init__.py`         | Python package marker                                                                                                                                                                                                                                                                                                           |
+| `app/models.py`           | **All** Pydantic v2 models from §7: `Claim`, `ClaimType`, `RawSource`, `SourceRole`, `RankedSource`, `SourcePair`, `IntraConflictResult`, `ConflictPair`, `EvidenceMetrics`, `Verdict`, `ReasoningChain`, `ClaimVerdict`, `VerificationResult`, `LLMRole`, `LLMMessage`, `LLMResponse`, `LLMProvider` Protocol, `VerifyRequest` |
+| `app/config.py`           | `startup_validation()` — loads `.env`, validates required keys per `LLM_PROVIDER` selection, returns config dict                                                                                                                                                                                                                |
+| `app/main.py`             | FastAPI app: lifespan (startup_validation + logging init), CORS middleware (pinned origin), `RequestIDMiddleware`, `RateLimitMiddleware`, `/health`, `/ready`, `/metrics`, POST `/api/verify` (501 stub)                                                                                                                        |
+| `app/cache.py`            | In-process `LRUCache` with TTL; `make_key(text, url)` → SHA-256; `asyncio.Lock`; singleton `get_cache()`                                                                                                                                                                                                                        |
+| `app/ratelimit.py`        | `RateLimitMiddleware` — token bucket keyed by salted SHA-256 of client IP; 20 req/IP/hr default; 429 + `Retry-After` on breach                                                                                                                                                                                                  |
+| `app/logging_setup.py`    | `configure_logging()` — JSON formatter emitting `timestamp`, `level`, `logger`, `request_id`, `message`; no IP or text content ever logged                                                                                                                                                                                      |
+| `app/metrics.py`          | Prometheus `Counter`/`Histogram` definitions: `claimtrace_requests_total`, `claimtrace_request_duration_seconds`, `claimtrace_llm_tokens_total`, `claimtrace_cache_hits_total`, `claimtrace_cache_misses_total`, `claimtrace_verdict_total`, `claimtrace_agent_errors_total`; `get_metrics()` returns text exposition           |
+| `app/orchestrator.py`     | Placeholder — raises `NotImplementedError`; imports only from `app.models`                                                                                                                                                                                                                                                      |
+| `app/agents/__init__.py`  | Empty package marker — agents added in Phases 1–6                                                                                                                                                                                                                                                                               |
+| `app/prompts/__init__.py` | Empty package marker — prompt builders added per phase                                                                                                                                                                                                                                                                          |
 
 ### Utilities
 
-| File | Purpose |
-|------|---------|
-| `app/utils/__init__.py` | Package marker |
-| `app/utils/domain_tiers.py` | §9.1 full tier table (90+ domains across 6 tiers), `normalize_domain(url)`, `get_domain_credibility(domain)` → `(score, domain_unknown)` |
-| `app/utils/recency.py` | §9.2 full penalty system: `get_recency_score(published_at, retrieved_at, claim_type)`, `get_weight_vector(claim_type)`, `compute_composite_score(cred, rel, rec, claim_type)` |
-| `app/utils/text.py` | `strip_html()`, `normalize_text()`, `compute_sha256()`, `detect_language()`, `is_english()` |
-| `app/utils/llm.py` | `call_llm_with_retry()` — markdown fence stripping, JSON parse, NFR-7 retry at temperature=0, NFR-8a 250ms backoff; `LLMParseError` exception |
-| `app/utils/llm_provider.py` | `get_llm_provider()` factory — reads `LLM_PROVIDER` env var, lazy-imports and returns `GeminiProvider` or `AnthropicProvider` |
-| `app/utils/serper.py` | Phase 2 placeholder (empty) |
-| `app/utils/brave.py` | Phase 2 placeholder (empty) |
+| File                        | Purpose                                                                                                                                                                       |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/utils/__init__.py`     | Package marker                                                                                                                                                                |
+| `app/utils/domain_tiers.py` | §9.1 full tier table (90+ domains across 6 tiers), `normalize_domain(url)`, `get_domain_credibility(domain)` → `(score, domain_unknown)`                                      |
+| `app/utils/recency.py`      | §9.2 full penalty system: `get_recency_score(published_at, retrieved_at, claim_type)`, `get_weight_vector(claim_type)`, `compute_composite_score(cred, rel, rec, claim_type)` |
+| `app/utils/text.py`         | `strip_html()`, `normalize_text()`, `compute_sha256()`, `detect_language()`, `is_english()`                                                                                   |
+| `app/utils/llm.py`          | `call_llm_with_retry()` — markdown fence stripping, JSON parse, NFR-7 retry at temperature=0, NFR-8a 250ms backoff; `LLMParseError` exception                                 |
+| `app/utils/llm_provider.py` | `get_llm_provider()` factory — reads `LLM_PROVIDER` env var, lazy-imports and returns `GeminiProvider` or `AnthropicProvider`                                                 |
+| `app/utils/serper.py`       | Phase 2 placeholder (empty)                                                                                                                                                   |
+| `app/utils/brave.py`        | Phase 2 placeholder (empty)                                                                                                                                                   |
 
 ### Providers
 
-| File | Purpose |
-|------|---------|
-| `app/utils/providers/__init__.py` | Package marker |
-| `app/utils/providers/gemini_provider.py` | **Full** `GeminiProvider` implementation: `google.generativeai` imported here only; `_TokenBucket` (14 RPM); `generate()` converts `list[LLMMessage]` → Gemini API format with system instruction; returns `LLMResponse` with token counts |
-| `app/utils/providers/anthropic_provider.py` | **Intentional stub** `AnthropicProvider`: `anthropic` imported here only (inside `generate()`); raises `NotImplementedError` directing to §22.1 |
+| File                                        | Purpose                                                                                                                                                                                                                                    |
+|---------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/utils/providers/__init__.py`           | Package marker                                                                                                                                                                                                                             |
+| `app/utils/providers/gemini_provider.py`    | **Full** `GeminiProvider` implementation: `google.generativeai` imported here only; `_TokenBucket` (14 RPM); `generate()` converts `list[LLMMessage]` → Gemini API format with system instruction; returns `LLMResponse` with token counts |
+| `app/utils/providers/anthropic_provider.py` | **Intentional stub** `AnthropicProvider`: `anthropic` imported here only (inside `generate()`); raises `NotImplementedError` directing to §22.1                                                                                            |
 
 ### Configuration
 
-| File | Purpose |
-|------|---------|
-| `.env.example` | Template for all required environment variables with comments |
-| `.importlinter` | Two import-linter contracts enforcing NFR-13a vendor SDK boundaries |
-| `pytest.ini` | `pythonpath = .`, `asyncio_mode = auto` |
+| File               | Purpose                                                                                                                                                         |
+|--------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `.env.example`     | Template for all required environment variables with comments                                                                                                   |
+| `.importlinter`    | Two import-linter contracts enforcing NFR-13a vendor SDK boundaries                                                                                             |
+| `pytest.ini`       | `pythonpath = .`, `asyncio_mode = auto`                                                                                                                         |
 | `requirements.txt` | All pinned dependencies: FastAPI, Pydantic v2, uvicorn, httpx, langdetect, google-generativeai, anthropic, prometheus-client, pytest, ruff, mypy, import-linter |
 
 ### Infrastructure
 
-| File | Purpose |
-|------|---------|
-| `Dockerfile` | `python:3.12-slim`; installs requirements; exposes port 8000; runs uvicorn |
-| `render.yaml` | Render free-tier web service config (§15.2): buildCommand, startCommand, healthCheckPath, envVars stubs |
-| `.gitignore` | Python + Node + IDE + OS ignores; `.env` excluded |
-| `CHANGELOG.md` | Phase 0 entry with structured changelog template |
-| `README.md` | Project description, setup instructions, architecture summary |
+| File           | Purpose                                                                                                 |
+|----------------|---------------------------------------------------------------------------------------------------------|
+| `Dockerfile`   | `python:3.12-slim`; installs requirements; exposes port 8000; runs uvicorn                              |
+| `render.yaml`  | Render free-tier web service config (§15.2): buildCommand, startCommand, healthCheckPath, envVars stubs |
+| `.gitignore`   | Python + Node + IDE + OS ignores; `.env` excluded                                                       |
+| `CHANGELOG.md` | Phase 0 entry with structured changelog template                                                        |
+| `README.md`    | Project description, setup instructions, architecture summary                                           |
 
 ### CI/CD
 
-| File | Purpose |
-|------|---------|
-| `.github/workflows/ci.yml` | 6 jobs: `lint` (ruff check + format), `imports` (lint-imports), `typecheck` (mypy --ignore-missing-imports), `unit` (pytest --cov ≥50%), `integration`, `contract`, `build` (models + app import smoke test) |
-| `.github/workflows/release.yml` | Phase 9 placeholder |
+| File                            | Purpose                                                                                                                                                                                                      |
+|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `.github/workflows/ci.yml`      | 6 jobs: `lint` (ruff check + format), `imports` (lint-imports), `typecheck` (mypy --ignore-missing-imports), `unit` (pytest --cov ≥50%), `integration`, `contract`, `build` (models + app import smoke test) |
+| `.github/workflows/release.yml` | Phase 9 placeholder                                                                                                                                                                                          |
 
 ### Testing
 
-| File | Purpose |
-|------|---------|
-| `tests/__init__.py` | Package marker |
-| `tests/conftest.py` | `load_fixture()` fixture (loads from `tests/fixtures/`); expanded per phase |
-| `tests/unit/__init__.py` | Package marker |
-| `tests/unit/test_models.py` | UT-MDL-01…06 — Pydantic constraint enforcement |
-| `tests/unit/test_domain_tiers.py` | 5 deterministic §9.1 tests |
-| `tests/unit/test_recency.py` | 8 deterministic §9.2 tests |
-| `tests/integration/__init__.py` | Package marker (Phase 2+) |
-| `tests/contract/__init__.py` | Package marker (Phase 5+) |
-| `tests/e2e/__init__.py` | Package marker (Phase 7+) |
-| `tests/fixtures/.gitkeep` | Placeholder; fixture JSON files added per phase |
-| `tests/golden_set/claims.json` | Empty array `[]`; populated in Phase 6 |
-| `tests/golden_set/results_history.json` | Empty array `[]`; populated in Phase 9 |
+| File                                    | Purpose                                                                     |
+|-----------------------------------------|-----------------------------------------------------------------------------|
+| `tests/__init__.py`                     | Package marker                                                              |
+| `tests/conftest.py`                     | `load_fixture()` fixture (loads from `tests/fixtures/`); expanded per phase |
+| `tests/unit/__init__.py`                | Package marker                                                              |
+| `tests/unit/test_models.py`             | UT-MDL-01…06 — Pydantic constraint enforcement                              |
+| `tests/unit/test_domain_tiers.py`       | 5 deterministic §9.1 tests                                                  |
+| `tests/unit/test_recency.py`            | 8 deterministic §9.2 tests                                                  |
+| `tests/integration/__init__.py`         | Package marker (Phase 2+)                                                   |
+| `tests/contract/__init__.py`            | Package marker (Phase 5+)                                                   |
+| `tests/e2e/__init__.py`                 | Package marker (Phase 7+)                                                   |
+| `tests/fixtures/.gitkeep`               | Placeholder; fixture JSON files added per phase                             |
+| `tests/golden_set/claims.json`          | Empty array `[]`; populated in Phase 6                                      |
+| `tests/golden_set/results_history.json` | Empty array `[]`; populated in Phase 9                                      |
 
 ### Extension (Placeholder)
 
-| File | Purpose |
-|------|---------|
-| `extension/manifest.json` | Minimal MV3 skeleton — full implementation in Phase 7 |
-| `extension/content.js` | Phase 7 placeholder |
-| `extension/background.js` | Phase 7 placeholder |
-| `extension/sidebar/.gitkeep` | Placeholder for Phase 8 React sidebar |
+| File                         | Purpose                                               |
+|------------------------------|-------------------------------------------------------|
+| `extension/manifest.json`    | Minimal MV3 skeleton — full implementation in Phase 7 |
+| `extension/content.js`       | Phase 7 placeholder                                   |
+| `extension/background.js`    | Phase 7 placeholder                                   |
+| `extension/sidebar/.gitkeep` | Placeholder for Phase 8 React sidebar                 |
 
 ---
 
 ## 3. Requirements Satisfied
 
-| Requirement ID | Description | Implemented In | Verification Method |
-|----------------|-------------|----------------|---------------------|
-| **§7.1** | `Claim` model with `id`, `text`, `type`, `verifiable`, `verbatim_span` | `app/models.py` | UT-MDL-01; `from app.models import Claim` |
-| **§7.2** | `RawSource` model with URL, title, snippet (min 20), domain, timestamps | `app/models.py` | UT-MDL-06 (via `RankedSource`) |
-| **§7.3** | `RankedSource` extends `RawSource` with 5 score fields, `role`, `summary`, `domain_unknown` | `app/models.py` | UT-MDL-02 (negative composite rejected) |
-| **§7.4** | `SourcePair`, `IntraConflictResult` with severity ∈ [0,1] | `app/models.py` | `from app.models import IntraConflictResult` |
-| **§7.5** | `ConflictPair` with cross-claim URLs, severity ∈ [0,1] | `app/models.py` | `from app.models import ConflictPair` |
-| **§7.6** | `EvidenceMetrics` with all deterministic metric fields + `source_count` | `app/models.py` | UT-MDL-04 (confidence > 1.0 rejected) |
-| **§7.7** | `Verdict` enum (5 values), `ReasoningChain`, `ClaimVerdict` | `app/models.py` | UT-MDL-03 (invalid verdict rejected) |
-| **§7.8** | `VerificationResult` with `min_length=1` verdicts, `inter_claim_conflicts`, `cache_hit` | `app/models.py` | UT-MDL-05 (empty verdicts rejected); UT-MDL-06 (valid serialisation) |
-| **§7.9** | Pipeline state shape documented (orchestrator-internal) | `app/orchestrator.py` (comments) | Code review |
-| **§7.10** | `LLMRole`, `LLMMessage`, `LLMResponse`, `LLMProvider` Protocol — vendor-agnostic | `app/models.py` | `from app.models import LLMProvider` |
-| **§9.1** | Domain credibility tier table; `get_domain_credibility()`; `normalize_domain()` | `app/utils/domain_tiers.py` | `test_domain_tiers.py` (5 tests) |
-| **§9.2** | Recency penalties; weight vectors; composite score formula | `app/utils/recency.py` | `test_recency.py` (8 tests) |
-| **§12 Phase 0** | Gate: models import, `/health` 200, UT-MDL pass | All Phase 0 files | See §8 of this document |
-| **§15.2** | Render free-tier deployment config | `render.yaml` | File present; service type `web`, plan `free` |
-| **§15.3** | All env vars documented with defaults and comments | `.env.example` | File review |
-| **§19.1** | CI pipeline: lint, imports, typecheck, unit, integration, contract, build | `.github/workflows/ci.yml` | 6 jobs defined; triggers on all branches and PRs to main |
-| **FR-17** | Domain credibility is deterministic — LLM cannot override it | `app/utils/domain_tiers.py` | `test_bls_gov_score`, `test_reuters_score` confirm score values |
-| **FR-18** | Recency is claim-type-aware; estimated age capped at 6.0 | `app/utils/recency.py` | `test_estimated_capped_at_6`, `test_historical_always_10` |
-| **NFR-10** | Per-IP rate limiting, 20 req/hr, 429 + `Retry-After` | `app/ratelimit.py` | Manual: 21 rapid POST /api/verify calls |
-| **NFR-11** | IPs stored as salted SHA-256 hash only; never logged | `app/ratelimit.py:_IP_SALT`, `_hash_ip()` | Code review: `os.urandom(32)` salt; no raw IP in logs |
-| **NFR-12** | Highlighted text never persisted; logs record SHA-256 + length only | `app/logging_setup.py` (no text fields) | Code review: JSON formatter fields contain no user text |
-| **NFR-13** | Required API keys validated at startup; process fails fast if absent | `app/config.py:startup_validation()` | `/ready` returns 503 when `SERPER_API_KEY` unset |
-| **NFR-13a** | Vendor SDKs (`google`, `anthropic`) imported only in `providers/` | `app/utils/providers/*.py` + `.importlinter` | `lint-imports`: 2 contracts KEPT |
-| **NFR-15** | CORS: only `ALLOWED_EXTENSION_ORIGIN` allowed; others get 403 | `app/main.py` CORSMiddleware | Manual: curl with wrong Origin header → 400/403 |
-| **NFR-21** | Structured JSON logs with `request_id`, level, timestamp | `app/logging_setup.py` | `configure_logging()` uses JSON formatter |
-| **NFR-22** | `/metrics` exposes Prometheus text format | `app/main.py` + `app/metrics.py` | `GET /metrics` returns `text/plain; version=0.0.4` |
-| **NFR-23** | `/health` always 200; `/ready` 200 only when env vars present | `app/main.py` | `GET /health` → 200; `GET /ready` without env → 503 |
-| **AC-22** | `/ready` returns 503 with missing env var; 200 when all present | `app/config.py` + `app/main.py` | Manual: unset `SERPER_API_KEY` → `/ready` returns 503 |
-| **UT-MDL-01** | Claim missing `verbatim_span` raises `ValidationError` | `tests/unit/test_models.py` | `pytest tests/unit/test_models.py::test_claim_missing_verbatim_span` |
-| **UT-MDL-02** | `RankedSource` with `composite_score=-0.1` raises `ValidationError` | `tests/unit/test_models.py` | `pytest tests/unit/test_models.py::test_ranked_source_negative_composite` |
-| **UT-MDL-03** | `ClaimVerdict` with invalid verdict string raises `ValidationError` | `tests/unit/test_models.py` | `pytest tests/unit/test_models.py::test_claim_verdict_invalid_verdict` |
-| **UT-MDL-04** | `EvidenceMetrics.confidence=1.1` raises `ValidationError` | `tests/unit/test_models.py` | `pytest tests/unit/test_models.py::test_evidence_metrics_confidence_out_of_range` |
-| **UT-MDL-05** | `VerificationResult` with empty `verdicts` raises `ValidationError` | `tests/unit/test_models.py` | `pytest tests/unit/test_models.py::test_verification_result_empty_verdicts` |
-| **UT-MDL-06** | Valid `VerificationResult` serialises to valid JSON | `tests/unit/test_models.py` | `pytest tests/unit/test_models.py::test_verification_result_valid_serialises` |
+| Requirement ID  | Description                                                                                 | Implemented In                               | Verification Method                                                               |
+|-----------------|---------------------------------------------------------------------------------------------|----------------------------------------------|-----------------------------------------------------------------------------------|
+| **§7.1**        | `Claim` model with `id`, `text`, `type`, `verifiable`, `verbatim_span`                      | `app/models.py`                              | UT-MDL-01; `from app.models import Claim`                                         |
+| **§7.2**        | `RawSource` model with URL, title, snippet (min 20), domain, timestamps                     | `app/models.py`                              | UT-MDL-06 (via `RankedSource`)                                                    |
+| **§7.3**        | `RankedSource` extends `RawSource` with 5 score fields, `role`, `summary`, `domain_unknown` | `app/models.py`                              | UT-MDL-02 (negative composite rejected)                                           |
+| **§7.4**        | `SourcePair`, `IntraConflictResult` with severity ∈ [0,1]                                   | `app/models.py`                              | `from app.models import IntraConflictResult`                                      |
+| **§7.5**        | `ConflictPair` with cross-claim URLs, severity ∈ [0,1]                                      | `app/models.py`                              | `from app.models import ConflictPair`                                             |
+| **§7.6**        | `EvidenceMetrics` with all deterministic metric fields + `source_count`                     | `app/models.py`                              | UT-MDL-04 (confidence > 1.0 rejected)                                             |
+| **§7.7**        | `Verdict` enum (5 values), `ReasoningChain`, `ClaimVerdict`                                 | `app/models.py`                              | UT-MDL-03 (invalid verdict rejected)                                              |
+| **§7.8**        | `VerificationResult` with `min_length=1` verdicts, `inter_claim_conflicts`, `cache_hit`     | `app/models.py`                              | UT-MDL-05 (empty verdicts rejected); UT-MDL-06 (valid serialisation)              |
+| **§7.9**        | Pipeline state shape documented (orchestrator-internal)                                     | `app/orchestrator.py` (comments)             | Code review                                                                       |
+| **§7.10**       | `LLMRole`, `LLMMessage`, `LLMResponse`, `LLMProvider` Protocol — vendor-agnostic            | `app/models.py`                              | `from app.models import LLMProvider`                                              |
+| **§9.1**        | Domain credibility tier table; `get_domain_credibility()`; `normalize_domain()`             | `app/utils/domain_tiers.py`                  | `test_domain_tiers.py` (5 tests)                                                  |
+| **§9.2**        | Recency penalties; weight vectors; composite score formula                                  | `app/utils/recency.py`                       | `test_recency.py` (8 tests)                                                       |
+| **§12 Phase 0** | Gate: models import, `/health` 200, UT-MDL pass                                             | All Phase 0 files                            | See §8 of this document                                                           |
+| **§15.2**       | Render free-tier deployment config                                                          | `render.yaml`                                | File present; service type `web`, plan `free`                                     |
+| **§15.3**       | All env vars documented with defaults and comments                                          | `.env.example`                               | File review                                                                       |
+| **§19.1**       | CI pipeline: lint, imports, typecheck, unit, integration, contract, build                   | `.github/workflows/ci.yml`                   | 6 jobs defined; triggers on all branches and PRs to main                          |
+| **FR-17**       | Domain credibility is deterministic — LLM cannot override it                                | `app/utils/domain_tiers.py`                  | `test_bls_gov_score`, `test_reuters_score` confirm score values                   |
+| **FR-18**       | Recency is claim-type-aware; estimated age capped at 6.0                                    | `app/utils/recency.py`                       | `test_estimated_capped_at_6`, `test_historical_always_10`                         |
+| **NFR-10**      | Per-IP rate limiting, 20 req/hr, 429 + `Retry-After`                                        | `app/ratelimit.py`                           | Manual: 21 rapid POST /api/verify calls                                           |
+| **NFR-11**      | IPs stored as salted SHA-256 hash only; never logged                                        | `app/ratelimit.py:_IP_SALT`, `_hash_ip()`    | Code review: `os.urandom(32)` salt; no raw IP in logs                             |
+| **NFR-12**      | Highlighted text never persisted; logs record SHA-256 + length only                         | `app/logging_setup.py` (no text fields)      | Code review: JSON formatter fields contain no user text                           |
+| **NFR-13**      | Required API keys validated at startup; process fails fast if absent                        | `app/config.py:startup_validation()`         | `/ready` returns 503 when `SERPER_API_KEY` unset                                  |
+| **NFR-13a**     | Vendor SDKs (`google`, `anthropic`) imported only in `providers/`                           | `app/utils/providers/*.py` + `.importlinter` | `lint-imports`: 2 contracts KEPT                                                  |
+| **NFR-15**      | CORS: only `ALLOWED_EXTENSION_ORIGIN` allowed; others get 403                               | `app/main.py` CORSMiddleware                 | Manual: curl with wrong Origin header → 400/403                                   |
+| **NFR-21**      | Structured JSON logs with `request_id`, level, timestamp                                    | `app/logging_setup.py`                       | `configure_logging()` uses JSON formatter                                         |
+| **NFR-22**      | `/metrics` exposes Prometheus text format                                                   | `app/main.py` + `app/metrics.py`             | `GET /metrics` returns `text/plain; version=0.0.4`                                |
+| **NFR-23**      | `/health` always 200; `/ready` 200 only when env vars present                               | `app/main.py`                                | `GET /health` → 200; `GET /ready` without env → 503                               |
+| **AC-22**       | `/ready` returns 503 with missing env var; 200 when all present                             | `app/config.py` + `app/main.py`              | Manual: unset `SERPER_API_KEY` → `/ready` returns 503                             |
+| **UT-MDL-01**   | Claim missing `verbatim_span` raises `ValidationError`                                      | `tests/unit/test_models.py`                  | `pytest tests/unit/test_models.py::test_claim_missing_verbatim_span`              |
+| **UT-MDL-02**   | `RankedSource` with `composite_score=-0.1` raises `ValidationError`                         | `tests/unit/test_models.py`                  | `pytest tests/unit/test_models.py::test_ranked_source_negative_composite`         |
+| **UT-MDL-03**   | `ClaimVerdict` with invalid verdict string raises `ValidationError`                         | `tests/unit/test_models.py`                  | `pytest tests/unit/test_models.py::test_claim_verdict_invalid_verdict`            |
+| **UT-MDL-04**   | `EvidenceMetrics.confidence=1.1` raises `ValidationError`                                   | `tests/unit/test_models.py`                  | `pytest tests/unit/test_models.py::test_evidence_metrics_confidence_out_of_range` |
+| **UT-MDL-05**   | `VerificationResult` with empty `verdicts` raises `ValidationError`                         | `tests/unit/test_models.py`                  | `pytest tests/unit/test_models.py::test_verification_result_empty_verdicts`       |
+| **UT-MDL-06**   | Valid `VerificationResult` serialises to valid JSON                                         | `tests/unit/test_models.py`                  | `pytest tests/unit/test_models.py::test_verification_result_valid_serialises`     |
 
 ---
 
@@ -511,27 +511,27 @@ Coverage is 35% overall because `app/main.py`, `app/cache.py`, `app/ratelimit.py
 
 ### Detailed Test Map
 
-| Test ID | Test Name | Purpose | Requirements Covered |
-|---------|-----------|---------|---------------------|
-| UT-MDL-01 | `test_claim_missing_verbatim_span` | Proves `Claim` rejects construction without `verbatim_span`; `Field(min_length=1)` enforces FR-12's "verbatim span must exist" contract at the model layer | §7.1, FR-12 |
-| UT-MDL-02 | `test_ranked_source_negative_composite` | Proves `RankedSource.composite_score` enforces `ge=0.0`; negative scores are physically impossible and must be caught before they corrupt Evidence Ranking calculations | §7.3, §9.2 composite formula |
-| UT-MDL-03 | `test_claim_verdict_invalid_verdict` | Proves `ClaimVerdict.verdict` accepts only the 5 defined `Verdict` enum values; any string outside the enum is rejected, preventing phantom verdict labels from reaching the sidebar | §7.7, §9.3 verdict rules |
-| UT-MDL-04 | `test_evidence_metrics_confidence_out_of_range` | Proves `EvidenceMetrics.confidence` enforces `ge=0.0, le=1.0`; confidence is a normalised probability and must stay in range for all downstream display logic | §7.6, §9.4 confidence formula |
-| UT-MDL-05 | `test_verification_result_empty_verdicts` | Proves `VerificationResult.verdicts` enforces `min_length=1`; the spec requires at least one claim verdict to return a valid result — an empty response is an error state | §7.8 |
-| UT-MDL-06 | `test_verification_result_valid_serialises` | End-to-end model construction: builds a complete `VerificationResult` with `ClaimVerdict`, `RankedSource`, `ReasoningChain` and confirms `model_dump_json()` round-trips cleanly. Proves all model relationships are correctly typed. | §7.1–§7.8 |
-| DT-01 | `test_bls_gov_score` | `bls.gov` returns score ≥ 9.0 and `domain_unknown=False` — confirms Tier 1 (Government) lookup | §9.1 |
-| DT-02 | `test_reddit_score` | `reddit.com` returns score ≤ 1.5 — confirms Tier 6 (Social Media) lookup | §9.1 |
-| DT-03 | `test_reuters_score` | `reuters.com` returns score in [7.0, 8.5] — confirms Tier 2 (Established Press) lookup | §9.1 |
-| DT-04 | `test_unknown_domain` | `obscuresite123.io` returns `(4.0, True)` — confirms unknown domain fallback per §9.1 spec | §9.1, FR-17 |
-| DT-05 | `test_normalize_domain` | `www.reuters.com` → `reuters.com`; `sub.bbc.co.uk` → `bbc.co.uk` — confirms compound TLD handling | §9.1 (`normalize_domain` contract) |
-| RC-01 | `test_historical_always_10` | HISTORICAL claim type always gets `recency_score=10.0` regardless of age; `recency_estimated=False` when `published_at` is provided | §9.2, FR-18 |
-| RC-02 | `test_economic_12_to_24_months` | Source aged 18 months (between 12–24 mo) for ECONOMIC claim gets ~7.0 (−30% penalty) | §9.2 ECONOMIC/POLITICAL rule |
-| RC-03 | `test_economic_over_24_months` | Source aged 30 months (>24 mo) for ECONOMIC claim gets ~4.0 (−60% penalty) | §9.2 ECONOMIC/POLITICAL rule |
-| RC-04 | `test_scientific_48_months_no_penalty` | Source aged 48 months for SCIENTIFIC claim gets 10.0 — within the 60-month no-penalty window | §9.2 SCIENTIFIC rule |
-| RC-05 | `test_estimated_capped_at_6` | `published_at=None` triggers `recency_estimated=True` and caps score at 6.0 per FR-18 | §9.2, FR-18, AC-21 |
-| RC-06 | `test_weight_vector_historical` | HISTORICAL returns `(0.65, 0.35, 0.00)` — recency weight is zero for historical claims | §9.2 weight vector table |
-| RC-07 | `test_weight_vector_default` | ECONOMIC returns `(0.50, 0.30, 0.20)` — standard non-historical weight vector | §9.2 weight vector table |
-| RC-08 | `test_composite_score_formula` | `composite = cred×0.5 + rel×0.3 + rec×0.2` for ECONOMIC; numeric precision ±0.01 | §9.2 composite formula |
+| Test ID   | Test Name                                       | Purpose                                                                                                                                                                                                                               | Requirements Covered               |
+|-----------|-------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------|
+| UT-MDL-01 | `test_claim_missing_verbatim_span`              | Proves `Claim` rejects construction without `verbatim_span`; `Field(min_length=1)` enforces FR-12's "verbatim span must exist" contract at the model layer                                                                            | §7.1, FR-12                        |
+| UT-MDL-02 | `test_ranked_source_negative_composite`         | Proves `RankedSource.composite_score` enforces `ge=0.0`; negative scores are physically impossible and must be caught before they corrupt Evidence Ranking calculations                                                               | §7.3, §9.2 composite formula       |
+| UT-MDL-03 | `test_claim_verdict_invalid_verdict`            | Proves `ClaimVerdict.verdict` accepts only the 5 defined `Verdict` enum values; any string outside the enum is rejected, preventing phantom verdict labels from reaching the sidebar                                                  | §7.7, §9.3 verdict rules           |
+| UT-MDL-04 | `test_evidence_metrics_confidence_out_of_range` | Proves `EvidenceMetrics.confidence` enforces `ge=0.0, le=1.0`; confidence is a normalised probability and must stay in range for all downstream display logic                                                                         | §7.6, §9.4 confidence formula      |
+| UT-MDL-05 | `test_verification_result_empty_verdicts`       | Proves `VerificationResult.verdicts` enforces `min_length=1`; the spec requires at least one claim verdict to return a valid result — an empty response is an error state                                                             | §7.8                               |
+| UT-MDL-06 | `test_verification_result_valid_serialises`     | End-to-end model construction: builds a complete `VerificationResult` with `ClaimVerdict`, `RankedSource`, `ReasoningChain` and confirms `model_dump_json()` round-trips cleanly. Proves all model relationships are correctly typed. | §7.1–§7.8                          |
+| DT-01     | `test_bls_gov_score`                            | `bls.gov` returns score ≥ 9.0 and `domain_unknown=False` — confirms Tier 1 (Government) lookup                                                                                                                                        | §9.1                               |
+| DT-02     | `test_reddit_score`                             | `reddit.com` returns score ≤ 1.5 — confirms Tier 6 (Social Media) lookup                                                                                                                                                              | §9.1                               |
+| DT-03     | `test_reuters_score`                            | `reuters.com` returns score in [7.0, 8.5] — confirms Tier 2 (Established Press) lookup                                                                                                                                                | §9.1                               |
+| DT-04     | `test_unknown_domain`                           | `obscuresite123.io` returns `(4.0, True)` — confirms unknown domain fallback per §9.1 spec                                                                                                                                            | §9.1, FR-17                        |
+| DT-05     | `test_normalize_domain`                         | `www.reuters.com` → `reuters.com`; `sub.bbc.co.uk` → `bbc.co.uk` — confirms compound TLD handling                                                                                                                                     | §9.1 (`normalize_domain` contract) |
+| RC-01     | `test_historical_always_10`                     | HISTORICAL claim type always gets `recency_score=10.0` regardless of age; `recency_estimated=False` when `published_at` is provided                                                                                                   | §9.2, FR-18                        |
+| RC-02     | `test_economic_12_to_24_months`                 | Source aged 18 months (between 12–24 mo) for ECONOMIC claim gets ~7.0 (−30% penalty)                                                                                                                                                  | §9.2 ECONOMIC/POLITICAL rule       |
+| RC-03     | `test_economic_over_24_months`                  | Source aged 30 months (>24 mo) for ECONOMIC claim gets ~4.0 (−60% penalty)                                                                                                                                                            | §9.2 ECONOMIC/POLITICAL rule       |
+| RC-04     | `test_scientific_48_months_no_penalty`          | Source aged 48 months for SCIENTIFIC claim gets 10.0 — within the 60-month no-penalty window                                                                                                                                          | §9.2 SCIENTIFIC rule               |
+| RC-05     | `test_estimated_capped_at_6`                    | `published_at=None` triggers `recency_estimated=True` and caps score at 6.0 per FR-18                                                                                                                                                 | §9.2, FR-18, AC-21                 |
+| RC-06     | `test_weight_vector_historical`                 | HISTORICAL returns `(0.65, 0.35, 0.00)` — recency weight is zero for historical claims                                                                                                                                                | §9.2 weight vector table           |
+| RC-07     | `test_weight_vector_default`                    | ECONOMIC returns `(0.50, 0.30, 0.20)` — standard non-historical weight vector                                                                                                                                                         | §9.2 weight vector table           |
+| RC-08     | `test_composite_score_formula`                  | `composite = cred×0.5 + rel×0.3 + rec×0.2` for ECONOMIC; numeric precision ±0.01                                                                                                                                                      | §9.2 composite formula             |
 
 ---
 
@@ -625,28 +625,28 @@ Coverage is 35% overall because `app/main.py`, `app/cache.py`, `app/ratelimit.py
 
 The following items are explicitly **not** implemented in Phase 0 and are deferred to their respective phases. This is expected and intentional.
 
-| Deferred Item | Phase | SRS Reference |
-|---------------|-------|---------------|
-| `ClaimExtractionAgent` — regex pre-filter, langdetect gate, LLM extraction, verbatim_span validation | Phase 1 | §8.1, FR-9–FR-12 |
-| `EvidenceRetrievalAgent` — Serper/Brave HTTP calls, 3-query generation, dedup, `published_at` parsing | Phase 2 | §8.2, FR-13–FR-15 |
-| `app/utils/serper.py` full implementation | Phase 2 | §8.2 |
-| `app/utils/brave.py` full implementation | Phase 2 | §8.2 |
-| `EvidenceRankingAgent` — relevance LLM call, role assignment, top-5 selection | Phase 3 | §8.3, FR-16–FR-19 |
-| `ContextAnalysisAgent` — context gap detection LLM call | Phase 4 | §8.4, FR-20–FR-21 |
-| `app/orchestrator.py` — `asyncio.gather` pipeline, per-claim timeout, UNVERIFIABLE fallback | Phase 4 | §12 Phase 4 |
-| `IntraClaimConflictAgent` — intra-claim conflict LLM call | Phase 4.5 | §8.5, FR-22 |
-| `CrossReferenceAgent` — inter-claim conflict, ≥2-claims gate | Phase 5 | §8.6, FR-23 |
-| `VerdictSynthesizer` — deterministic metrics, Primary Judge, Conflict Arbiter | Phase 6 | §8.7, §9.3, §9.4 |
-| `POST /api/verify` full pipeline (currently returns 501) | Phase 6 | §6.1 |
-| In-process LRU cache integration with pipeline | Phase 6 | §13.4 |
-| Prometheus metrics integration (counters incremented) | Phase 6 | §14.2 |
-| `AnthropicProvider.generate()` full implementation | §22.1 (when upgrading) | §22.1 |
-| Chrome MV3 extension: `manifest.json`, `content.js`, `background.js` | Phase 7 | §12 Phase 7, FR-1–FR-4b |
-| Sidebar React app (`extension/sidebar/`) | Phase 8 | §12 Phase 8, FR-5–FR-8a, FR-30–FR-35 |
-| Golden test set (`tests/golden_set/claims.json` — currently `[]`) | Phase 9 | §11.2 AC-2, §16.10 |
-| Security and performance test suites | Phase 9 | §16 |
-| Render production environment variable configuration | Phase 9 | §15.2 |
-| UptimeRobot keep-alive ping | Phase 9 | §13.5 |
+| Deferred Item                                                                                         | Phase                  | SRS Reference                        |
+|-------------------------------------------------------------------------------------------------------|------------------------|--------------------------------------|
+| `ClaimExtractionAgent` — regex pre-filter, langdetect gate, LLM extraction, verbatim_span validation  | Phase 1                | §8.1, FR-9–FR-12                     |
+| `EvidenceRetrievalAgent` — Serper/Brave HTTP calls, 3-query generation, dedup, `published_at` parsing | Phase 2                | §8.2, FR-13–FR-15                    |
+| `app/utils/serper.py` full implementation                                                             | Phase 2                | §8.2                                 |
+| `app/utils/brave.py` full implementation                                                              | Phase 2                | §8.2                                 |
+| `EvidenceRankingAgent` — relevance LLM call, role assignment, top-5 selection                         | Phase 3                | §8.3, FR-16–FR-19                    |
+| `ContextAnalysisAgent` — context gap detection LLM call                                               | Phase 4                | §8.4, FR-20–FR-21                    |
+| `app/orchestrator.py` — `asyncio.gather` pipeline, per-claim timeout, UNVERIFIABLE fallback           | Phase 4                | §12 Phase 4                          |
+| `IntraClaimConflictAgent` — intra-claim conflict LLM call                                             | Phase 4.5              | §8.5, FR-22                          |
+| `CrossReferenceAgent` — inter-claim conflict, ≥2-claims gate                                          | Phase 5                | §8.6, FR-23                          |
+| `VerdictSynthesizer` — deterministic metrics, Primary Judge, Conflict Arbiter                         | Phase 6                | §8.7, §9.3, §9.4                     |
+| `POST /api/verify` full pipeline (currently returns 501)                                              | Phase 6                | §6.1                                 |
+| In-process LRU cache integration with pipeline                                                        | Phase 6                | §13.4                                |
+| Prometheus metrics integration (counters incremented)                                                 | Phase 6                | §14.2                                |
+| `AnthropicProvider.generate()` full implementation                                                    | §22.1 (when upgrading) | §22.1                                |
+| Chrome MV3 extension: `manifest.json`, `content.js`, `background.js`                                  | Phase 7                | §12 Phase 7, FR-1–FR-4b              |
+| Sidebar React app (`extension/sidebar/`)                                                              | Phase 8                | §12 Phase 8, FR-5–FR-8a, FR-30–FR-35 |
+| Golden test set (`tests/golden_set/claims.json` — currently `[]`)                                     | Phase 9                | §11.2 AC-2, §16.10                   |
+| Security and performance test suites                                                                  | Phase 9                | §16                                  |
+| Render production environment variable configuration                                                  | Phase 9                | §15.2                                |
+| UptimeRobot keep-alive ping                                                                           | Phase 9                | §13.5                                |
 
 ---
 
@@ -654,14 +654,14 @@ The following items are explicitly **not** implemented in Phase 0 and are deferr
 
 ### Branch and Commit
 
-| Item | Value |
-|------|-------|
-| Main branch | `main` — pushed to `https://github.com/Samarth-RK/ClaimTrace.git` |
-| Phase branch | `phase0` — pushed to same repository |
-| Commit hash | `fcd58966bda5b1c9d04de06c335ac7edd5809071` |
-| Author | Samarth-RK |
-| Date | 2026-06-05 |
-| Files changed | 52 files, 2262 insertions |
+| Item          | Value                                                             |
+|---------------|-------------------------------------------------------------------|
+| Main branch   | `main` — pushed to `https://github.com/Samarth-RK/ClaimTrace.git` |
+| Phase branch  | `phase0` — pushed to same repository                              |
+| Commit hash   | `fcd58966bda5b1c9d04de06c335ac7edd5809071`                        |
+| Author        | Samarth-RK                                                        |
+| Date          | 2026-06-05                                                        |
+| Files changed | 52 files, 2262 insertions                                         |
 
 ### Test Results
 
@@ -691,11 +691,11 @@ tests/unit/test_recency.py::test_composite_score_formula     PASSED
 
 ### Endpoint Verification
 
-| Endpoint | Result | Notes |
-|----------|--------|-------|
-| `GET /health` | `200 {"status":"ok","version":"3.0.0"}` | NFR-23 liveness — always 200 |
+| Endpoint              | Result                                                    | Notes                        |
+|-----------------------|-----------------------------------------------------------|------------------------------|
+| `GET /health`         | `200 {"status":"ok","version":"3.0.0"}`                   | NFR-23 liveness — always 200 |
 | `GET /ready` (no env) | `503 {"status":"not_ready","reason":"SERPER_API_KEY..."}` | AC-22 — correct failure mode |
-| `GET /metrics` | `200 text/plain` Prometheus format | NFR-22 |
+| `GET /metrics`        | `200 text/plain` Prometheus format                        | NFR-22                       |
 
 ### Import-Linter Result
 

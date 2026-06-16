@@ -8,15 +8,15 @@ metrics scraper / a Prometheus-compatible collector.
 
 These are the metric families actually defined in `app/metrics.py`:
 
-| Metric | Type | Labels | Wired? |
-|---|---|---|---|
-| `claimtrace_requests_total` | Counter | `status` (200/422) | ✅ incremented in `app/main.py` verify route |
-| `claimtrace_request_duration_seconds` | Histogram | — | ✅ observed per request |
-| `claimtrace_cache_hits_total` | Counter | — | ✅ on cache hit |
-| `claimtrace_cache_misses_total` | Counter | — | ✅ on cache miss |
-| `claimtrace_verdict_total` | Counter | `verdict` | ✅ one inc per emitted verdict |
-| `claimtrace_llm_tokens_total` | Counter | `direction`, `provider` | ⏳ defined; provider-level wiring is future work |
-| `claimtrace_agent_errors_total` | Counter | `agent` | ⏳ defined; per-agent wiring is future work |
+| Metric                                | Type      | Labels                  | Wired?                                           |
+|---------------------------------------|-----------|-------------------------|--------------------------------------------------|
+| `claimtrace_requests_total`           | Counter   | `status` (200/422)      | ✅ incremented in `app/main.py` verify route     |
+| `claimtrace_request_duration_seconds` | Histogram | —                       | ✅ observed per request                          |
+| `claimtrace_cache_hits_total`         | Counter   | —                       | ✅ on cache hit                                  |
+| `claimtrace_cache_misses_total`       | Counter   | —                       | ✅ on cache miss                                 |
+| `claimtrace_verdict_total`            | Counter   | `verdict`               | ✅ one inc per emitted verdict                   |
+| `claimtrace_llm_tokens_total`         | Counter   | `direction`, `provider` | ⏳ defined; provider-level wiring is future work |
+| `claimtrace_agent_errors_total`       | Counter   | `agent`                 | ⏳ defined; per-agent wiring is future work      |
 
 > Honesty note (§14.2): the request/cache/verdict counters and the latency
 > histogram are wired and populate on live traffic. Token-usage and per-agent

@@ -145,15 +145,15 @@ stats/government page, a social post — select 2–3 factual sentences and conf
 
 ## 7. Edge-case UX paths
 
-| Scenario | How to trigger | Expected |
-|---|---|---|
-| **Per-claim error (FR-34, AC-18)** | Stop the backend mid-pipeline, or select text that yields a claim whose search fails | The failed claim shows a red **error card** ("…for this claim.") while the other claims still render normally |
-| **Rate limit (FR-35)** | Send > `RATE_LIMIT_PER_HOUR` requests/hour from the same IP | "Too many requests — please wait before trying again." + "Please wait N seconds…" + **Retry** button |
-| **Network error** | Stop the backend, then verify a selection | "No connection — check your network and retry." + **Retry** |
-| **Retry (FR-35)** | On any retryable error screen, click **Retry** | The same captured text is re-verified (no re-selection needed) |
-| **All claims time out (FR-35)** | Throttle/stall the backend so every claim hits the per-claim timeout | A single top-level "Verification timed out — please try again." with **Retry** (not N error cards) |
-| **No claims** | Select an opinion-only passage ("I think this is the best film ever made, honestly.") | "No verifiable factual claims were found in your selection." — **no** Retry (non-retryable) |
-| **Non-English (AC-19)** | Select a long French/Spanish passage | "ClaimTrace currently supports English text only." — **no** Retry (non-retryable). Fixed end-to-end (F-1) |
+| Scenario                           | How to trigger                                                                        | Expected                                                                                                      |
+|------------------------------------|---------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| **Per-claim error (FR-34, AC-18)** | Stop the backend mid-pipeline, or select text that yields a claim whose search fails  | The failed claim shows a red **error card** ("…for this claim.") while the other claims still render normally |
+| **Rate limit (FR-35)**             | Send > `RATE_LIMIT_PER_HOUR` requests/hour from the same IP                           | "Too many requests — please wait before trying again." + "Please wait N seconds…" + **Retry** button          |
+| **Network error**                  | Stop the backend, then verify a selection                                             | "No connection — check your network and retry." + **Retry**                                                   |
+| **Retry (FR-35)**                  | On any retryable error screen, click **Retry**                                        | The same captured text is re-verified (no re-selection needed)                                                |
+| **All claims time out (FR-35)**    | Throttle/stall the backend so every claim hits the per-claim timeout                  | A single top-level "Verification timed out — please try again." with **Retry** (not N error cards)            |
+| **No claims**                      | Select an opinion-only passage ("I think this is the best film ever made, honestly.") | "No verifiable factual claims were found in your selection." — **no** Retry (non-retryable)                   |
+| **Non-English (AC-19)**            | Select a long French/Spanish passage                                                  | "ClaimTrace currently supports English text only." — **no** Retry (non-retryable). Fixed end-to-end (F-1)     |
 
 ---
 
@@ -207,14 +207,14 @@ runner scaffold.
 
 ## 10. Phase 8 gate summary
 
-| Gate | Where | Status |
-|---|---|---|
-| Vitest AC-15…19 + FR-35 helper (19) | §2 | automated ✅ |
-| `tsc --noEmit` | §3 | automated ✅ |
-| `vite build` | §3 | automated ✅ |
-| Backend regression + 422 envelope (109) | §1 | automated ✅ |
-| Frozen Phase 7 layer | §4 | automated ✅ |
-| 5 live articles render | §6 | manual |
-| Per-claim error isolation (AC-18) | §7 | manual + Vitest ✅ |
-| AC-19 end-to-end (422 → English-only) | §7, §9 | Vitest + CT-08 ✅; browser E2E manual |
-| E2E-EXT-02, AC-15/16/17-live, AC-23 | §8 | manual (pre-release) |
+| Gate                                    | Where  | Status                                |
+|-----------------------------------------|--------|---------------------------------------|
+| Vitest AC-15…19 + FR-35 helper (19)     | §2     | automated ✅                          |
+| `tsc --noEmit`                          | §3     | automated ✅                          |
+| `vite build`                            | §3     | automated ✅                          |
+| Backend regression + 422 envelope (109) | §1     | automated ✅                          |
+| Frozen Phase 7 layer                    | §4     | automated ✅                          |
+| 5 live articles render                  | §6     | manual                                |
+| Per-claim error isolation (AC-18)       | §7     | manual + Vitest ✅                    |
+| AC-19 end-to-end (422 → English-only)   | §7, §9 | Vitest + CT-08 ✅; browser E2E manual |
+| E2E-EXT-02, AC-15/16/17-live, AC-23     | §8     | manual (pre-release)                  |

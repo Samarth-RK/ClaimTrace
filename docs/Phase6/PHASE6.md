@@ -37,16 +37,16 @@ token-bucket rate limiter (NFR-10), and an origin guard (NFR-15).
 
 ## 2. Files Delivered
 
-| File | Change | Purpose |
-|------|--------|---------|
-| `app/agents/verdict_synthesizer.py` | **new** | `synthesise_verdict()` + `build_error_verdict()` — deterministic metrics → §9.3 rules → Primary Judge → conditional Arbiter → all hallucination guards → `ClaimVerdict` |
-| `app/orchestrator.py` | **modified** | Step 4 verdict synthesis via `asyncio.gather`; `build_error_verdict` for failed claims; `run_pipeline()` now returns `VerificationResult` or a sentinel dict |
-| `app/main.py` | **modified** | `POST /api/verify` fully wired (cache → pipeline → sentinel→422 → cache write); `OriginCheckMiddleware`; `cache_hit=true` on cache hits |
-| `tests/unit/test_verdict_synthesizer.py` | **new** | UT-VS-01…19, LLM mocked at agent module path |
-| `tests/integration/test_pipeline.py` | **modified** | IT-08, IT-11 added; existing IT cases adapted to the `VerificationResult` / sentinel-dict return shape |
-| `tests/contract/test_contracts.py` | **new** | CT-01…07 (httpx `ASGITransport`) |
-| `.importlinter` | **modified** | `app.main` removed from the vendor-forbidden source set (the API entry point legitimately calls `get_llm_provider()`) |
-| `CLAUDE.md` | **modified** | Phase 6 marked COMPLETE; orchestrator return-shape note; active phase → Phase 7 |
+| File                                     | Change       | Purpose                                                                                                                                                                 |
+|------------------------------------------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/agents/verdict_synthesizer.py`      | **new**      | `synthesise_verdict()` + `build_error_verdict()` — deterministic metrics → §9.3 rules → Primary Judge → conditional Arbiter → all hallucination guards → `ClaimVerdict` |
+| `app/orchestrator.py`                    | **modified** | Step 4 verdict synthesis via `asyncio.gather`; `build_error_verdict` for failed claims; `run_pipeline()` now returns `VerificationResult` or a sentinel dict            |
+| `app/main.py`                            | **modified** | `POST /api/verify` fully wired (cache → pipeline → sentinel→422 → cache write); `OriginCheckMiddleware`; `cache_hit=true` on cache hits                                 |
+| `tests/unit/test_verdict_synthesizer.py` | **new**      | UT-VS-01…19, LLM mocked at agent module path                                                                                                                            |
+| `tests/integration/test_pipeline.py`     | **modified** | IT-08, IT-11 added; existing IT cases adapted to the `VerificationResult` / sentinel-dict return shape                                                                  |
+| `tests/contract/test_contracts.py`       | **new**      | CT-01…07 (httpx `ASGITransport`)                                                                                                                                        |
+| `.importlinter`                          | **modified** | `app.main` removed from the vendor-forbidden source set (the API entry point legitimately calls `get_llm_provider()`)                                                   |
+| `CLAUDE.md`                              | **modified** | Phase 6 marked COMPLETE; orchestrator return-shape note; active phase → Phase 7                                                                                         |
 
 No changes to `models.py` were required — `EvidenceMetrics`, `ReasoningChain`,
 `ClaimVerdict`, `VerificationResult`, `Verdict` all existed from Phase 0 (§7.6–§7.8).
@@ -130,13 +130,13 @@ API route converts sentinels to 422.
 
 ## 4. Deterministic Verdict Rules (§9.3) — implementation trace
 
-| Verdict | Spec condition | Code (`_apply_verdict_rules`) |
-|---|---|---|
-| DISPUTED | `intra ≥ 0.5` OR any `ConflictPair.severity ≥ 0.6` | line 52 ✓ |
-| MISLEADING_CONTEXT | `context_risk = 1.0` AND NOT(`contradiction ≥ 0.6`) | `context_risk == 1.0 and contradiction_score < 0.6` ✓ |
-| FALSE | `contradiction ≥ 0.6` AND `support < 0.2` AND `avg_cred ≥ 5.0` | ✓ |
-| VERIFIED | `support ≥ 0.6` AND `contradiction < 0.2` AND `intra < 0.5` AND `context_risk = 0.0` AND `avg_cred ≥ 6.0` | ✓ |
-| UNVERIFIABLE | `source_count < 2` OR `avg_cred < 4.0` OR timeout/error OR LLM validation fail | default branch + fast-path + `build_error_verdict` ✓ |
+| Verdict            | Spec condition                                                                                            | Code (`_apply_verdict_rules`)                         |
+|--------------------|-----------------------------------------------------------------------------------------------------------|-------------------------------------------------------|
+| DISPUTED           | `intra ≥ 0.5` OR any `ConflictPair.severity ≥ 0.6`                                                        | line 52 ✓                                             |
+| MISLEADING_CONTEXT | `context_risk = 1.0` AND NOT(`contradiction ≥ 0.6`)                                                       | `context_risk == 1.0 and contradiction_score < 0.6` ✓ |
+| FALSE              | `contradiction ≥ 0.6` AND `support < 0.2` AND `avg_cred ≥ 5.0`                                            | ✓                                                     |
+| VERIFIED           | `support ≥ 0.6` AND `contradiction < 0.2` AND `intra < 0.5` AND `context_risk = 0.0` AND `avg_cred ≥ 6.0` | ✓                                                     |
+| UNVERIFIABLE       | `source_count < 2` OR `avg_cred < 4.0` OR timeout/error OR LLM validation fail                            | default branch + fast-path + `build_error_verdict` ✓  |
 
 Priority is enforced by evaluation order (DISPUTED checked first, UNVERIFIABLE last).
 
@@ -144,58 +144,58 @@ Priority is enforced by evaluation order (DISPUTED checked first, UNVERIFIABLE l
 
 ## 5. Hallucination Guards (§8.7) — implementation trace
 
-| Guard | Spec | Implementation |
-|---|---|---|
-| Verdict enum | invalid → retry | `Verdict(data["verdict"])` in 2-attempt loop; 2nd fail → `error_flag="llm_validation_error"` |
-| Confidence range | advisory; out-of-range logged | LLM confidence parsed, range-checked, **discarded**; `EvidenceMetrics.confidence` is authoritative |
-| Source citation | URL in reasoning must be in top-5 | `_remove_hallucinated_urls()` on Primary reasoning **and** arbiter note → `"[source removed]"` + log |
-| Deterministic override | rule wins on conflict, logged | Step 4 always emits deterministic verdict; mismatch logged + flagged in `step_verdict` (`[OVERRIDE: LLM was X]`) |
-| Retry policy | 1 retry @ temp 0, stricter prompt; 2nd fail → UNVERIFIABLE | `for attempt in range(2)`; attempt 1 appends a stricter enum directive |
+| Guard                  | Spec                                                       | Implementation                                                                                                   |
+|------------------------|------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| Verdict enum           | invalid → retry                                            | `Verdict(data["verdict"])` in 2-attempt loop; 2nd fail → `error_flag="llm_validation_error"`                     |
+| Confidence range       | advisory; out-of-range logged                              | LLM confidence parsed, range-checked, **discarded**; `EvidenceMetrics.confidence` is authoritative               |
+| Source citation        | URL in reasoning must be in top-5                          | `_remove_hallucinated_urls()` on Primary reasoning **and** arbiter note → `"[source removed]"` + log             |
+| Deterministic override | rule wins on conflict, logged                              | Step 4 always emits deterministic verdict; mismatch logged + flagged in `step_verdict` (`[OVERRIDE: LLM was X]`) |
+| Retry policy           | 1 retry @ temp 0, stricter prompt; 2nd fail → UNVERIFIABLE | `for attempt in range(2)`; attempt 1 appends a stricter enum directive                                           |
 
 ---
 
 ## 6. API Contract (§6.1) — implementation trace
 
-| Item | Spec §6.1 | Status |
-|---|---|---|
-| 200 body | `request_id, source_url, claims_processed, verdicts[], inter_claim_conflicts[], pipeline_duration_ms, cache_hit, timestamp` | ✓ matches `VerificationResult` |
-| `cache_hit=true` on hit | required | ✓ (fixed in this audit — `model_copy(update={"cache_hit": True})`) |
-| 422 validation | sentinel → 422 | ✓ status; **body shape deviates** — see §11.1 |
-| 429 rate limit | `error, retry_after_seconds, request_id` + `Retry-After` header | ✓ exact shape (`ratelimit.py`) |
-| 403 forbidden origin | `error, request_id` | ⚠ `request_id` omitted — see §11.3 |
-| 500 internal | `error, detail, request_id` | ⚠ no custom handler — see §11.2 |
-| `X-Request-ID` header | every response | ✓ via `RequestIDMiddleware` (except 403 — see §11.3) |
-| Origin guard | reject non-extension origins | ✓ `OriginCheckMiddleware` (dynamic env read) |
-| Idempotency-Key | optional secondary cache key | ✗ not implemented — see §11.4 |
+| Item                    | Spec §6.1                                                                                                                   | Status                                                             |
+|-------------------------|-----------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
+| 200 body                | `request_id, source_url, claims_processed, verdicts[], inter_claim_conflicts[], pipeline_duration_ms, cache_hit, timestamp` | ✓ matches `VerificationResult`                                     |
+| `cache_hit=true` on hit | required                                                                                                                    | ✓ (fixed in this audit — `model_copy(update={"cache_hit": True})`) |
+| 422 validation          | sentinel → 422                                                                                                              | ✓ status; **body shape deviates** — see §11.1                      |
+| 429 rate limit          | `error, retry_after_seconds, request_id` + `Retry-After` header                                                             | ✓ exact shape (`ratelimit.py`)                                     |
+| 403 forbidden origin    | `error, request_id`                                                                                                         | ⚠ `request_id` omitted — see §11.3                                 |
+| 500 internal            | `error, detail, request_id`                                                                                                 | ⚠ no custom handler — see §11.2                                    |
+| `X-Request-ID` header   | every response                                                                                                              | ✓ via `RequestIDMiddleware` (except 403 — see §11.3)               |
+| Origin guard            | reject non-extension origins                                                                                                | ✓ `OriginCheckMiddleware` (dynamic env read)                       |
+| Idempotency-Key         | optional secondary cache key                                                                                                | ✗ not implemented — see §11.4                                      |
 
 ---
 
 ## 7. Test Coverage Map
 
-| Test | What it proves | File |
-|---|---|---|
-| UT-VS-01 | 3 support / 0 contra → support 0.6, contradiction 0.0 | `test_verdict_synthesizer.py` |
-| UT-VS-02 | all agree → agreement_factor 1.0 | " |
-| UT-VS-03 | 1 contra of 5 (0.2 ≤ 0.5) → factor 0.6 | " |
-| UT-VS-04 | majority contra (> 0.5) → factor 0.3 | " |
-| UT-VS-05 | cred 7.5 × 0.6 / 10 → confidence 0.45 | " |
-| UT-VS-06 | context gap → context_risk 1.0 | " |
-| UT-VS-07 | no gap → context_risk 0.0 | " |
-| UT-VS-08…12 | §9.3 rule firing per verdict + priority order | " |
-| UT-VS-13…15 | deterministic override of disagreeing LLM verdict | " |
-| UT-VS-16 | hallucinated URL stripped from reasoning | " |
-| UT-VS-17 | double LLM failure → UNVERIFIABLE(`llm_validation_error`) | " |
-| UT-VS-18 | Arbiter triggered on intra ≥ 0.5 / cross ≥ 0.6 | " |
-| UT-VS-19 | `build_error_verdict` → UNVERIFIABLE + error_flag | " |
-| IT-08 | full pipeline → `VerificationResult` with verdicts | `test_pipeline.py` |
-| IT-11 | per-claim failure isolated as UNVERIFIABLE inside verdicts[] | " |
-| CT-01 | `/api/verify` 200 schema matches §6.1 | `test_contracts.py` |
-| CT-02 | < 20 char text → 422 | " |
-| CT-03 | rate limit → 429 + `Retry-After` | " |
-| CT-04 | non-extension origin → 403 | " |
-| CT-05 | `/health` + `/ready` shapes | " |
-| CT-06 | OpenAPI schema generated, `/api/verify` present | " |
-| CT-07 | cache hit returns stored result with `cache_hit=true`, pipeline not run | " |
+| Test        | What it proves                                                          | File                          |
+|-------------|-------------------------------------------------------------------------|-------------------------------|
+| UT-VS-01    | 3 support / 0 contra → support 0.6, contradiction 0.0                   | `test_verdict_synthesizer.py` |
+| UT-VS-02    | all agree → agreement_factor 1.0                                        | "                             |
+| UT-VS-03    | 1 contra of 5 (0.2 ≤ 0.5) → factor 0.6                                  | "                             |
+| UT-VS-04    | majority contra (> 0.5) → factor 0.3                                    | "                             |
+| UT-VS-05    | cred 7.5 × 0.6 / 10 → confidence 0.45                                   | "                             |
+| UT-VS-06    | context gap → context_risk 1.0                                          | "                             |
+| UT-VS-07    | no gap → context_risk 0.0                                               | "                             |
+| UT-VS-08…12 | §9.3 rule firing per verdict + priority order                           | "                             |
+| UT-VS-13…15 | deterministic override of disagreeing LLM verdict                       | "                             |
+| UT-VS-16    | hallucinated URL stripped from reasoning                                | "                             |
+| UT-VS-17    | double LLM failure → UNVERIFIABLE(`llm_validation_error`)               | "                             |
+| UT-VS-18    | Arbiter triggered on intra ≥ 0.5 / cross ≥ 0.6                          | "                             |
+| UT-VS-19    | `build_error_verdict` → UNVERIFIABLE + error_flag                       | "                             |
+| IT-08       | full pipeline → `VerificationResult` with verdicts                      | `test_pipeline.py`            |
+| IT-11       | per-claim failure isolated as UNVERIFIABLE inside verdicts[]            | "                             |
+| CT-01       | `/api/verify` 200 schema matches §6.1                                   | `test_contracts.py`           |
+| CT-02       | < 20 char text → 422                                                    | "                             |
+| CT-03       | rate limit → 429 + `Retry-After`                                        | "                             |
+| CT-04       | non-extension origin → 403                                              | "                             |
+| CT-05       | `/health` + `/ready` shapes                                             | "                             |
+| CT-06       | OpenAPI schema generated, `/api/verify` present                         | "                             |
+| CT-07       | cache hit returns stored result with `cache_hit=true`, pipeline not run | "                             |
 
 > Note: UT-VS test counts per sub-area are illustrative groupings; the file contains
 > exactly UT-VS-01…19. Exact assertions live in `tests/unit/test_verdict_synthesizer.py`.

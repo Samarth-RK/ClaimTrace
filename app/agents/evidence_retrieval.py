@@ -3,7 +3,11 @@
 import asyncio
 import json
 import logging
+import os
+import re
 from datetime import datetime, timezone
+
+import httpx
 
 from app.models import Claim, LLMMessage, LLMProvider, LLMRole, RawSource
 from app.utils.brave import (
@@ -20,6 +24,20 @@ from app.utils.serper import (
     parse_serper_results,
     search_serper,
 )
+from app.utils.text import strip_html
+
+# ── Keyword-window extraction helpers ────────────────────────────────────────
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_KEYWORDS = re.compile(r"\b[a-zA-Z]{4,}\b")
+_STOP_WORDS = frozenset({
+    "about", "after", "also", "been", "both", "could", "each", "even",
+    "from", "have", "into", "just", "made", "many", "more", "most",
+    "much", "must", "only", "other", "over", "said", "same", "should",
+    "some", "such", "than", "that", "their", "them", "then", "there",
+    "these", "they", "this", "those", "through", "very", "well",
+    "were", "what", "when", "where", "which", "while", "will", "with",
+    "would",
+})
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +45,7 @@ _SYSTEM_PROMPT = """You are a search query specialist. Generate exactly 3 search
 
 Query 1: Direct factual search — the most straightforward query to find sources confirming or refuting the claim.
 Query 2: Biased toward official or government sources — include terms like "site:gov" or official body names relevant to the claim.
-Query 3: Biased toward academic or specialist press — include terms like "research", "study", "journal", or relevant academic institution names.
+Query 3: Adversarial / dissent search — find credible sources that challenge, qualify, or report conflicting findings about the claim. Use terms like "conflicting", "debate", "criticism", "limitations", "meta-analysis", or "no consensus". This surfaces the dissenting side so genuinely contested claims are not seen as one-sided.
 
 Rules:
 - All queries must be in English
@@ -56,7 +74,11 @@ def _fallback_queries(claim: Claim) -> list[str]:
     return [
         claim.text[:120],
         f"{claim.text[:80]} official statistics",
-        f"{claim.text[:80]} research study",
+        # Dissent angle (§9.x DISPUTED fix): seek the contradicting/contested
+        # side so genuinely-disputed claims surface conflicting evidence instead
+        # of an all-supporting pool. Without this the judge's DISPUTED definition
+        # ("sources contradict each other") can never be satisfied.
+        f"{claim.text[:80]} criticism OR conflicting evidence OR debate",
     ]
 
 
@@ -182,11 +204,33 @@ async def _retrieve_evidence_inner(
     # Step 5: Deduplication and cleaning (FR-15)
     sources = _dedup_and_clean(sources)
 
+    # Step 6: Augment snippets with claim-relevant page content.
+    # Isolated in its own 5 s budget so page fetching can NEVER push the
+    # retrieval pipeline over its hard cap (even on slow connections).
+    # Per-page timeout inside _fetch_page_content is 3 s, so parallel fetches
+    # settle within 3 s; the 5 s outer cap is a defensive safety margin only.
+    try:
+        async with asyncio.timeout(5.0):
+            sources = await _augment_sources(sources, claim.text)
+    except TimeoutError:
+        logger.info(
+            "evidence_retrieval: page augmentation timed out — keeping Serper snippets"
+        )
+
     return sources
 
 
 async def _generate_queries(claim: Claim, provider: LLMProvider) -> list[str]:
-    """Step 1 — LLM query generation with deterministic fallback."""
+    """Step 1 — LLM query generation with deterministic fallback.
+
+    SKIP_LLM_QUERY_GEN=true forces the deterministic fallback and skips the LLM
+    call entirely. This drops the per-claim LLM-call count from 6 to 5 so a whole
+    single-claim verification fits inside the Gemini free-tier 5-requests/minute
+    ceiling — trading slightly less sophisticated queries for verdicts that aren't
+    corrupted by rate-limit 429s. Default (unset/false) keeps the §8.2 LLM path.
+    """
+    if os.getenv("SKIP_LLM_QUERY_GEN", "").strip().lower() in ("1", "true", "yes"):
+        return _fallback_queries(claim)
     try:
         messages = _build_query_messages(claim)
         response = await call_llm_with_retry(
@@ -236,3 +280,137 @@ def _dedup_and_clean(sources: list[RawSource]) -> list[RawSource]:
         if len(deduped) >= 30:
             break
     return deduped
+
+
+def _extract_relevant_window(text: str, claim_text: str, window_chars: int) -> str:
+    """Return the most claim-relevant sentence window from stripped page text.
+
+    Splits the full stripped text into sentences, scores each by keyword
+    overlap with the claim (ignoring stop words), finds the best-scoring
+    sentence, then expands outward in both directions until `window_chars` is
+    filled. Always prepends the opening sentence as document context when the
+    best match is not near the top. Falls back to text[:window_chars] when the
+    page has no parseable sentences (very rare after strip_html).
+    """
+    claim_keywords = {
+        w.lower() for w in _KEYWORDS.findall(claim_text)
+        if w.lower() not in _STOP_WORDS
+    }
+
+    sentences = [s.strip() for s in _SENTENCE_END.split(text) if len(s.strip()) > 30]
+    if not sentences:
+        return text[:window_chars]
+
+    def kw_score(sent: str) -> int:
+        return len(claim_keywords & {w.lower() for w in _KEYWORDS.findall(sent)})
+
+    best_idx = max(range(len(sentences)), key=lambda i: kw_score(sentences[i]))
+
+    # Expand window outward from best sentence
+    included = [best_idx]
+    lo, hi = best_idx - 1, best_idx + 1
+    chars_used = len(sentences[best_idx])
+
+    while chars_used < window_chars:
+        added = False
+        if hi < len(sentences) and chars_used + len(sentences[hi]) + 1 <= window_chars:
+            included.append(hi)
+            chars_used += len(sentences[hi]) + 1
+            hi += 1
+            added = True
+        if lo >= 0 and chars_used + len(sentences[lo]) + 1 <= window_chars:
+            included.insert(0, lo)
+            chars_used += len(sentences[lo]) + 1
+            lo -= 1
+            added = True
+        if not added:
+            break
+
+    included.sort()
+    window_text = " ".join(sentences[i] for i in included)
+
+    # Prepend opening sentence for document context when best match is deep
+    if best_idx > 2 and 0 not in included:
+        intro = sentences[0]
+        cap = window_chars - len(intro) - 2
+        if cap > 100:
+            window_text = intro + "  " + window_text[:cap]
+
+    return window_text[:window_chars]
+
+
+async def _fetch_page_content(url: str, claim_text: str, client: httpx.AsyncClient) -> str:
+    """Fetch URL; return a claim-relevant window of up to CONTENT_WINDOW_CHARS.
+
+    Never raises — returns "" on timeout, HTTP error, or any exception so
+    the caller falls back to the original Serper snippet.
+    """
+    try:
+        async with asyncio.timeout(3.0):
+            resp = await client.get(
+                url,
+                headers={"User-Agent": "ClaimTrace/1.0 (fact-checking research)"},
+                follow_redirects=True,
+            )
+        if resp.status_code != 200:
+            return ""
+        full_text = strip_html(resp.text[:80_000])
+        return _extract_relevant_window(full_text, claim_text, timeouts.content_window_chars())
+    except Exception:
+        return ""
+
+
+def _content_is_useful(content: str, claim_keywords: frozenset[str]) -> bool:
+    """Return True only when fetched content is likely a real article, not a bot page.
+
+    Requires:
+    - at least 100 chars (filters empty responses)
+    - at least 1 claim keyword present (filters Cloudflare/cookie-consent/JS-challenge pages
+      which have no overlap with the factual claim being checked)
+    """
+    if len(content) < 100:
+        return False
+    if not claim_keywords:
+        return True  # no keywords to check — accept on length alone
+    content_words = {w.lower() for w in _KEYWORDS.findall(content)}
+    return bool(claim_keywords & content_words)
+
+
+async def _augment_sources(sources: list[RawSource], claim_text: str) -> list[RawSource]:
+    """Replace Serper snippets with claim-relevant page content where a fetch succeeds.
+
+    All pages are fetched in parallel (3 s per-page timeout inside
+    _fetch_page_content). Only replaces the Serper snippet when the fetched
+    content has at least one claim keyword — preventing bot-protection pages
+    (Cloudflare, cookie banners, JS-challenge pages) from silently replacing
+    a good Serper snippet with irrelevant content.
+
+    Falls back to the original Serper snippet on fetch failure, HTTP error,
+    timeout, or zero keyword overlap.
+    """
+    claim_keywords = frozenset(
+        w.lower() for w in _KEYWORDS.findall(claim_text)
+        if w.lower() not in _STOP_WORDS
+    )
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(4.0)) as client:
+        contents = await asyncio.gather(
+            *[_fetch_page_content(str(s.url), claim_text, client) for s in sources],
+            return_exceptions=True,
+        )
+
+    augmented: list[RawSource] = []
+    fetched = 0
+    for source, content in zip(sources, contents):
+        if isinstance(content, str) and _content_is_useful(content, claim_keywords):
+            augmented.append(source.model_copy(update={"snippet": content}))
+            fetched += 1
+        else:
+            augmented.append(source)
+
+    logger.info(
+        "evidence_retrieval: page content fetched for %d/%d sources",
+        fetched,
+        len(sources),
+    )
+    return augmented

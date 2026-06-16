@@ -183,6 +183,7 @@ _WPRSP_EXTRA: dict[str, float] = {
     "thehill.com": 6.5,
     "smithsonianmag.com": 7.0,
     "nationalgeographic.com": 7.5,
+    "nationalgeographic.org": 7.5,
     "cnn.com": 6.5,
     "thehindu.com": 7.0,
     "indianexpress.com": 6.5,
@@ -200,6 +201,67 @@ _WPRSP_EXTRA: dict[str, float] = {
     "frontiersin.org": 7.5,
     "tandfonline.com": 8.0,
     "researchgate.net": 5.0,  # mixed: hosts preprints + final PDFs
+    # Popular educational / encyclopedic — commonly returned by search
+    "history.com": 5.5,
+    "historyextra.com": 6.0,       # BBC History Magazine
+    "historyhit.com": 5.5,
+    "thoughtco.com": 5.5,          # About.com successor, education-focused
+    "mentalfloss.com": 5.5,
+    "livescience.com": 6.0,
+    "space.com": 6.0,
+    "earthsky.org": 6.0,
+    "worldhistory.org": 6.5,       # World History Encyclopedia (peer-reviewed)
+    "khanacademy.org": 6.5,
+    "ted.com": 6.0,
+    "howstuffworks.com": 5.5,
+    "biography.com": 5.0,
+    "infoplease.com": 5.5,
+    "merriam-webster.com": 7.0,    # authoritative dictionary / reference
+    "etymonline.com": 6.5,
+    # Health / medical — commonly returned by health queries
+    "mayoclinic.org": 7.5,
+    "clevelandclinic.org": 7.0,
+    "hopkinsmedicine.org": 7.5,
+    "medlineplus.gov": 9.0,        # NLM / NIH consumer health
+    "drugs.com": 5.5,
+    # Business / economics — commonly returned by financial queries
+    "cnbc.com": 6.5,
+    "marketwatch.com": 6.5,
+    "fortune.com": 6.5,
+    "barrons.com": 7.0,
+    "tradingeconomics.com": 6.0,
+    "macrotrends.net": 5.5,
+    # Tech / science — commonly returned by tech queries
+    "techradar.com": 5.5,
+    "zdnet.com": 5.5,
+    "cnet.com": 5.5,
+    "engadget.com": 5.5,
+    "arstechnica.com": 6.5,
+    "technologyreview.com": 7.0,   # MIT Technology Review
+    # Official / cultural institutions — frequently cited for history/culture queries
+    "toureiffel.paris": 7.5,       # Official Eiffel Tower site
+    "louvre.fr": 7.0,
+    "musee-orsay.fr": 7.0,
+    "metmuseum.org": 7.5,
+    "britishmuseum.org": 7.5,
+    "si.edu": 8.0,                  # Smithsonian Institution
+    "loc.gov": 9.0,                 # Library of Congress
+    "archives.gov": 9.0,            # US National Archives
+    "historicengland.org.uk": 7.5,
+    "english-heritage.org.uk": 7.5,
+    "nationaltrust.org.uk": 7.0,
+    "theoi.com": 6.5,               # classical reference
+    "stanford.edu": 8.5,
+    "mit.edu": 8.5,
+    "harvard.edu": 8.5,
+    "ox.ac.uk": 8.5,
+    "cam.ac.uk": 8.5,
+    # Travel — appears for geographic / place queries
+    "lonelyplanet.com": 5.5,
+    "frommers.com": 5.0,
+    "timeout.com": 5.0,
+    "atlasobscura.com": 5.5,
+    "architecturaldigest.com": 5.5,
     # Marginal / no consensus
     "foxnews.com": 4.5,
     "nypost.com": 4.5,
@@ -354,5 +416,8 @@ def get_domain_credibility(domain: str) -> tuple[float, bool]:
         if kind == "contains" and any(p in domain for p in patterns):
             return (heuristic_score, False)
 
-    # 4. Generic unknown domain
-    return (4.0, True)
+    # 4. Generic unknown domain — 4.5 rather than 4.0 so a legitimate but
+    # uncatalogued site with moderate relevance (composite ≈ 4.4) can clear
+    # the UNVERIFIABLE threshold (avg composite < 4.0).  Still below any
+    # curated tier so known-bad sites that are explicitly listed win.
+    return (4.5, True)

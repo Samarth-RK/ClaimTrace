@@ -1,5 +1,7 @@
 // FR-1, FR-2, FR-3, FR-4, FR-4a, FR-4b, FR-5, FR-6, FR-8, FR-8a, NFR-16, §5.1, §5.2, §6.5
 
+console.log("[ClaimTrace] content script loaded on", window.location.href);
+
 let sidebarHost: HTMLDivElement | null = null;
 let sidebarIframe: HTMLIFrameElement | null = null;
 let capturedText = "";
@@ -79,9 +81,18 @@ function injectSidebar(): void {
   });
   sidebarIframe.setAttribute("allow", "");
 
+  // Chrome routes wheel events to the parent page when an unfocused iframe is
+  // under the cursor. Focusing the iframe on mouseenter redirects scroll without
+  // stealing keyboard focus from the page while the sidebar is idle.
+  // Listener is on the iframe element (not the host div) so it fires reliably
+  // when the cursor enters the iframe boundary directly.
+  sidebarIframe.addEventListener("mouseenter", () => {
+    sidebarIframe?.focus({ preventScroll: true });
+  });
+
   sidebarHost.appendChild(sidebarIframe);
   document.body.appendChild(sidebarHost);
-  // AC-13: time from mouseup to this line must be ≤ 300 ms
+  // AC-13: sidebar injection must complete ≤ 300 ms from context-menu click
 }
 
 function removeSidebar(): void {
@@ -150,28 +161,7 @@ function processText(raw: string, _fromContextMenu = false): void {
   // guaranteeing the iframe is mounted and listening first (§6.5)
 }
 
-document.addEventListener("mouseup", () => {
-  if (debounceTimer) clearTimeout(debounceTimer);
-
-  debounceTimer = setTimeout(() => {
-    let selectedText = window.getSelection()?.toString() ?? "";
-
-    // Same-origin iframe selection (FR-4a)
-    if (!selectedText && document.activeElement instanceof HTMLIFrameElement) {
-      try {
-        selectedText =
-          document.activeElement.contentWindow?.getSelection()?.toString() ??
-          "";
-      } catch {
-        // Cross-origin iframe — cannot read (FR-4a)
-        showInlineMessage("ClaimTrace can't read this selection.");
-        return;
-      }
-    }
-
-    processText(selectedText);
-  }, 150); // 150 ms debounce (FR-2)
-});
+// Sidebar is triggered only via the context menu (FR-4b) — not on mouseup.
 
 // Context menu relay (FR-4b)
 chrome.runtime.onMessage.addListener(
@@ -180,14 +170,6 @@ chrome.runtime.onMessage.addListener(
     processText(message.selectionText, true);
   }
 );
-
-// Outside click closes sidebar (FR-8)
-document.addEventListener("mousedown", (event: MouseEvent) => {
-  if (!sidebarHost) return;
-  if (!sidebarHost.contains(event.target as Node)) {
-    removeSidebar();
-  }
-});
 
 // Escape key closes sidebar (FR-8)
 document.addEventListener("keydown", (event: KeyboardEvent) => {

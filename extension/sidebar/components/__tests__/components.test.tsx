@@ -64,11 +64,11 @@ describe("AC-17 SourceList", () => {
   });
 });
 
-// ── AC-16: reasoning panel expands/collapses; shows all chain fields ─────────
+// ── AC-16: reasoning panel expands/collapses; shows sources + all chain fields ─
 describe("AC-16 ReasoningPanel", () => {
-  it("is collapsed by default and reveals all 7 chain fields when expanded", () => {
+  it("is collapsed by default and reveals sources + all 7 chain fields when expanded", () => {
     render(<ReasoningPanel verdict={FIXTURE_ALL_VERDICTS.verdicts[0]} />);
-    const toggle = screen.getByRole("button", { name: /how we decided/i });
+    const toggle = screen.getByRole("button", { name: /view analysis/i });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
 
@@ -76,6 +76,9 @@ describe("AC-16 ReasoningPanel", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     const region = screen.getByRole("region");
+    // Sources list heading appears first (SourceList renders "Sources (N)")
+    expect(within(region).getByText(/^sources \(\d+\)$/i)).toBeInTheDocument();
+    // Then all 7 chain step labels
     for (const label of ["Extraction", "Retrieval", "Ranking", "Context", "Conflict", "Metrics", "Verdict"]) {
       expect(within(region).getByText(label)).toBeInTheDocument();
     }
@@ -87,7 +90,7 @@ describe("AC-16 ReasoningPanel", () => {
   it("shows the arbiter note when present", () => {
     const disputed = FIXTURE_ALL_VERDICTS.verdicts.find((v) => v.verdict === "DISPUTED")!;
     render(<ReasoningPanel verdict={disputed} />);
-    fireEvent.click(screen.getByRole("button", { name: /how we decided/i }));
+    fireEvent.click(screen.getByRole("button", { name: /view analysis/i }));
     expect(screen.getByText("Arbiter")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-// §FR-31, AC-16, AC-23 — Collapsible disclosure showing all ReasoningChain fields + sources
+// §FR-31, AC-16, AC-23 — Collapsible "View analysis" disclosure: sources first, then all chain steps
 
 import { useId, useState } from "react";
 import type { ClaimVerdict, ReasoningChain } from "../types";
@@ -8,12 +8,12 @@ type StringChainKey = Exclude<keyof ReasoningChain, "arbiter_note">;
 
 const STEP_FIELDS: { key: StringChainKey; label: string }[] = [
   { key: "step_extraction", label: "Extraction" },
-  { key: "step_retrieval", label: "Retrieval" },
-  { key: "step_ranking", label: "Ranking" },
-  { key: "step_context", label: "Context" },
-  { key: "step_conflict", label: "Conflict" },
-  { key: "step_metrics", label: "Metrics" },
-  { key: "step_verdict", label: "Verdict" },
+  { key: "step_retrieval",  label: "Retrieval" },
+  { key: "step_ranking",    label: "Ranking" },
+  { key: "step_context",    label: "Context" },
+  { key: "step_conflict",   label: "Conflict" },
+  { key: "step_metrics",    label: "Metrics" },
+  { key: "step_verdict",    label: "Verdict" },
 ];
 
 export function ReasoningPanel({ verdict }: { verdict: ClaimVerdict }) {
@@ -29,11 +29,17 @@ export function ReasoningPanel({ verdict }: { verdict: ClaimVerdict }) {
         aria-controls={regionId}
         onClick={() => setOpen((o) => !o)}
       >
-        <span>How we decided</span>
+        <span>View analysis</span>
         <span className="ct-chevron" aria-hidden="true">›</span>
       </button>
       {open && (
-        <div className="ct-reasoning" id={regionId} role="region" aria-label="Reasoning chain">
+        <div
+          className="ct-reasoning"
+          id={regionId}
+          role="region"
+          aria-label="Analysis and sources"
+        >
+          <SourceList sources={verdict.sources} />
           {STEP_FIELDS.map(({ key, label }) => (
             <div className="ct-step" key={key}>
               <div className="ct-step-label">{label}</div>
@@ -46,7 +52,6 @@ export function ReasoningPanel({ verdict }: { verdict: ClaimVerdict }) {
               <div className="ct-step-body">{chain.arbiter_note}</div>
             </div>
           )}
-          <SourceList sources={verdict.sources} />
         </div>
       )}
     </div>

@@ -20,10 +20,10 @@ Its job is to receive raw highlighted text from the user and return a list of up
 
 ## 2. Files Delivered
 
-| File | Purpose |
-|------|---------|
+| File                             | Purpose                                                   |
+|----------------------------------|-----------------------------------------------------------|
 | `app/agents/claim_extraction.py` | Agent implementation — `extract_claims()` public function |
-| `tests/unit/test_extraction.py` | 10 unit tests (UT-CEA-01…10), all LLM calls mocked |
+| `tests/unit/test_extraction.py`  | 10 unit tests (UT-CEA-01…10), all LLM calls mocked        |
 
 No new models were added in Phase 1 — all required types (`Claim`, `ClaimType`, `LLMMessage`, `LLMProvider`, `LLMRole`) were already defined in `app/models.py` during Phase 0.
 
@@ -111,15 +111,15 @@ These are evaluated per sentence. A sentence is removed only if it contains at l
 
 ## 6. Failure Modes and Handling
 
-| Failure | Behaviour |
-|---------|-----------|
-| All sentences are opinion/prediction | Return `[]` immediately; LLM never called |
-| Non-English input (≥40 chars) | Return `"language_not_supported"`; LLM never called |
-| LLM provider error (429, 5xx) | `call_llm_with_retry` retries once at temp 0.0 after 250ms; second failure propagates as exception → outer `except` catches → return `[]` |
-| LLM returns malformed JSON | `LLMParseError` raised by `call_llm_with_retry` → caught → return `[]` |
-| `verbatim_span` not in original text | Claim silently dropped; warning logged |
-| Invalid `ClaimType` value from LLM | Pydantic validation error → claim dropped; warning logged |
-| Any unhandled exception | Outer `except Exception` → `logger.exception` → return `[]` |
+| Failure                              | Behaviour                                                                                                                                 |
+|--------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| All sentences are opinion/prediction | Return `[]` immediately; LLM never called                                                                                                 |
+| Non-English input (≥40 chars)        | Return `"language_not_supported"`; LLM never called                                                                                       |
+| LLM provider error (429, 5xx)        | `call_llm_with_retry` retries once at temp 0.0 after 250ms; second failure propagates as exception → outer `except` catches → return `[]` |
+| LLM returns malformed JSON           | `LLMParseError` raised by `call_llm_with_retry` → caught → return `[]`                                                                    |
+| `verbatim_span` not in original text | Claim silently dropped; warning logged                                                                                                    |
+| Invalid `ClaimType` value from LLM   | Pydantic validation error → claim dropped; warning logged                                                                                 |
+| Any unhandled exception              | Outer `except Exception` → `logger.exception` → return `[]`                                                                               |
 
 The agent **never raises** to its caller. All failure paths return either `[]` or `"language_not_supported"`.
 
@@ -139,18 +139,18 @@ No vendor SDK (`google.generativeai`, `anthropic`) is imported. The import-linte
 
 ## 8. Test Coverage Map
 
-| Test ID | Spec reference | What it proves |
-|---------|---------------|----------------|
-| UT-CEA-01 | §8.1, FR-11 | 3 factual + 2 opinion sentences → 3 claims returned; `verifiable=True` on all |
-| UT-CEA-02 | §8.1, FR-10 | 8 valid claims from LLM → hard cap returns exactly 6 |
-| UT-CEA-03 | §8.1, FR-9 | Opinion-only text → `[]` returned; `call_llm_with_retry` never called |
-| UT-CEA-04 | §8.1, FR-12 | LLM returns span absent from original text → all claims dropped, result is empty |
-| UT-CEA-05 | §8.1, FR-12, AC-3, AC-6 | Valid spans → `str.find() != -1` for every returned claim |
-| UT-CEA-06 | §8.1, AC-19 | French text → `"language_not_supported"`; LLM never called |
-| UT-CEA-07 | §8.1, FR-3 boundary | 2,000-char text processes normally (length gate is in content.js, not here) |
-| UT-CEA-08 | §8.1, §7.1 | Economic claim → `ClaimType.ECONOMIC` correctly parsed |
-| UT-CEA-09 | §8.1, §7.1 | Historical claim → `ClaimType.HISTORICAL` correctly parsed |
-| UT-CEA-10 | §8.1, NFR-7 | `LLMParseError` from retry exhaustion → graceful `[]` returned |
+| Test ID   | Spec reference          | What it proves                                                                   |
+|-----------|-------------------------|----------------------------------------------------------------------------------|
+| UT-CEA-01 | §8.1, FR-11             | 3 factual + 2 opinion sentences → 3 claims returned; `verifiable=True` on all    |
+| UT-CEA-02 | §8.1, FR-10             | 8 valid claims from LLM → hard cap returns exactly 6                             |
+| UT-CEA-03 | §8.1, FR-9              | Opinion-only text → `[]` returned; `call_llm_with_retry` never called            |
+| UT-CEA-04 | §8.1, FR-12             | LLM returns span absent from original text → all claims dropped, result is empty |
+| UT-CEA-05 | §8.1, FR-12, AC-3, AC-6 | Valid spans → `str.find() != -1` for every returned claim                        |
+| UT-CEA-06 | §8.1, AC-19             | French text → `"language_not_supported"`; LLM never called                       |
+| UT-CEA-07 | §8.1, FR-3 boundary     | 2,000-char text processes normally (length gate is in content.js, not here)      |
+| UT-CEA-08 | §8.1, §7.1              | Economic claim → `ClaimType.ECONOMIC` correctly parsed                           |
+| UT-CEA-09 | §8.1, §7.1              | Historical claim → `ClaimType.HISTORICAL` correctly parsed                       |
+| UT-CEA-10 | §8.1, NFR-7             | `LLMParseError` from retry exhaustion → graceful `[]` returned                   |
 
 All 10 tests mock at the `call_llm_with_retry` boundary. No real API calls. Suite completes in < 2 s.
 
@@ -158,11 +158,11 @@ All 10 tests mock at the `call_llm_with_retry` boundary. No real API calls. Suit
 
 ## 9. Acceptance Criteria Status
 
-| AC | Requirement | Result |
-|----|-------------|--------|
-| AC-3 | `verbatim_span` found in 100% of extracted claims across all fixture texts | PASS — UT-CEA-05 verifies `str.find() != -1`; UT-CEA-04 verifies invalid spans are dropped before output |
-| AC-6 | 0 claims with unfound `verbatim_span` survive to pipeline | PASS — Step 4 drops all claims where `str.find() == -1` |
-| AC-19 | Non-English fixture text returns `language_not_supported` without invoking LLM | PASS — UT-CEA-06 asserts return value and `assert_not_called()` on mock |
+| AC    | Requirement                                                                    | Result                                                                                                   |
+|-------|--------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| AC-3  | `verbatim_span` found in 100% of extracted claims across all fixture texts     | PASS — UT-CEA-05 verifies `str.find() != -1`; UT-CEA-04 verifies invalid spans are dropped before output |
+| AC-6  | 0 claims with unfound `verbatim_span` survive to pipeline                      | PASS — Step 4 drops all claims where `str.find() == -1`                                                  |
+| AC-19 | Non-English fixture text returns `language_not_supported` without invoking LLM | PASS — UT-CEA-06 asserts return value and `assert_not_called()` on mock                                  |
 
 ---
 
@@ -170,15 +170,15 @@ All 10 tests mock at the `call_llm_with_retry` boundary. No real API calls. Suit
 
 All 7 CI jobs must pass. Results at commit `4d3162b`:
 
-| Job | Command | Result |
-|-----|---------|--------|
-| lint | `ruff check app/ tests/` | PASS |
-| lint | `ruff format --check app/ tests/` | PASS (fixed in `4d3162b` — original commit had formatting issues) |
-| imports | `lint-imports --config .importlinter` | PASS — 2 contracts kept, 0 broken |
-| typecheck | `mypy app/ --ignore-missing-imports` | PASS — 0 errors in 23 source files |
-| unit | `pytest tests/unit/ --cov=app --cov-fail-under=35 -v` | PASS — 29/29 tests |
-| integration | `pytest tests/integration/ -v` | PASS (placeholder) |
-| contract | `pytest tests/contract/ -v` | PASS (placeholder) |
+| Job         | Command                                               | Result                                                            |
+|-------------|-------------------------------------------------------|-------------------------------------------------------------------|
+| lint        | `ruff check app/ tests/`                              | PASS                                                              |
+| lint        | `ruff format --check app/ tests/`                     | PASS (fixed in `4d3162b` — original commit had formatting issues) |
+| imports     | `lint-imports --config .importlinter`                 | PASS — 2 contracts kept, 0 broken                                 |
+| typecheck   | `mypy app/ --ignore-missing-imports`                  | PASS — 0 errors in 23 source files                                |
+| unit        | `pytest tests/unit/ --cov=app --cov-fail-under=35 -v` | PASS — 29/29 tests                                                |
+| integration | `pytest tests/integration/ -v`                        | PASS (placeholder)                                                |
+| contract    | `pytest tests/contract/ -v`                           | PASS (placeholder)                                                |
 
 **Note on the lint failure:** The initial Phase 1 commit (`2840391`) failed `ruff format --check` because the new files were written with non-ruff-standard formatting (trailing whitespace style, import ordering). Commit `4d3162b` applied `ruff format` to both files and resolved the issue. No logic was changed.
 

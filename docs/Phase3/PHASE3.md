@@ -31,10 +31,10 @@ consumes them unchanged.
 
 ## 2. Files Delivered
 
-| File | Purpose |
-|------|---------|
+| File                             | Purpose                                                                                                  |
+|----------------------------------|----------------------------------------------------------------------------------------------------------|
 | `app/agents/evidence_ranking.py` | `rank_evidence()` — deterministic scoring → LLM relevance/role → hallucination guard → composite → top-5 |
-| `tests/unit/test_ranking.py` | 12 unit tests (UT-RNK-01…12) — 8 deterministic (no mocks) + 4 agent (mocked LLM) |
+| `tests/unit/test_ranking.py`     | 12 unit tests (UT-RNK-01…12) — 8 deterministic (no mocks) + 4 agent (mocked LLM)                         |
 
 No changes to `models.py`, `domain_tiers.py`, or `recency.py` were required.
 
@@ -139,19 +139,19 @@ Step 6: Return list[RankedSource]  (≤ 5)
 
 ## 6. Hallucination Guard & Failure Handling
 
-| Condition | Behaviour |
-|-----------|-----------|
-| LLM returns URL not in `valid_urls` (built from **all** input sources, pre-exclusion) | Rejected + logged (AC-5) |
-| LLM relevance_score outside [0, 10] | Clamped to range + logged |
-| LLM role not in {SUPPORTING, CONTRADICTING, NEUTRAL} | Defaults to NEUTRAL + logged |
-| LLM non-numeric relevance_score | Defaults to 0.0 + logged |
-| LLM returns a JSON object instead of an array | Degrades to all-NEUTRAL/0 (not whole-claim loss) |
-| Item in array is not a dict | Skipped + logged |
-| Source the LLM omitted entirely | Defaults to relevance 0.0, role NEUTRAL |
-| LLM soft timeout (1.5 s) / call failure | All survivors default to NEUTRAL/0; pipeline continues |
-| < 2 sources survive credibility filter | Return what remains (claim → UNVERIFIABLE downstream) |
-| Hard 8 s timeout exceeded | `[]` returned, warning logged |
-| Any unhandled exception | `[]` returned via outer guard; never raises |
+| Condition                                                                             | Behaviour                                              |
+|---------------------------------------------------------------------------------------|--------------------------------------------------------|
+| LLM returns URL not in `valid_urls` (built from **all** input sources, pre-exclusion) | Rejected + logged (AC-5)                               |
+| LLM relevance_score outside [0, 10]                                                   | Clamped to range + logged                              |
+| LLM role not in {SUPPORTING, CONTRADICTING, NEUTRAL}                                  | Defaults to NEUTRAL + logged                           |
+| LLM non-numeric relevance_score                                                       | Defaults to 0.0 + logged                               |
+| LLM returns a JSON object instead of an array                                         | Degrades to all-NEUTRAL/0 (not whole-claim loss)       |
+| Item in array is not a dict                                                           | Skipped + logged                                       |
+| Source the LLM omitted entirely                                                       | Defaults to relevance 0.0, role NEUTRAL                |
+| LLM soft timeout (1.5 s) / call failure                                               | All survivors default to NEUTRAL/0; pipeline continues |
+| < 2 sources survive credibility filter                                                | Return what remains (claim → UNVERIFIABLE downstream)  |
+| Hard 8 s timeout exceeded                                                             | `[]` returned, warning logged                          |
+| Any unhandled exception                                                               | `[]` returned via outer guard; never raises            |
 
 The agent **never raises** to the orchestrator. Worst case = empty list.
 
@@ -167,20 +167,20 @@ The import-linter `Vendor LLM SDKs only in providers` contract passes (2 kept, 0
 
 ## 8. Test Coverage Map
 
-| Test ID | Spec reference | What it proves | Type |
-|---------|---------------|----------------|------|
-| UT-RNK-01 | §9.1 | bls.gov credibility ∈ [9.0, 10.0] | deterministic |
-| UT-RNK-02 | §9.1, FR-19 | reddit.com ≤ 1.5 and < 3.0 (will be excluded) | deterministic |
-| UT-RNK-03 | §9.1 | reuters.com ∈ [7.0, 8.5] | deterministic |
-| UT-RNK-04 | §9.2, **AC-21** | HISTORICAL, age 10 y → recency 10.0 | deterministic |
-| UT-RNK-05 | §9.2 | ECONOMIC, 18 mo → ~−30% (6.0–8.0) | deterministic |
-| UT-RNK-06 | §9.2 | ECONOMIC, 30 mo → ~−60% (3.0–5.0) | deterministic |
-| UT-RNK-07 | §9.2 | SCIENTIFIC, 48 mo → no penalty (10.0) | deterministic |
-| UT-RNK-08 | §9.2 | composite 8/7/9 default weights → 7.9 | deterministic |
-| UT-RNK-09 | §8.3, **AC-20** | 30 sources → exactly 5 returned | agent (mocked) |
-| UT-RNK-10 | §8.3, **AC-5** | hallucinated URL → rejected from output | agent (mocked) |
-| UT-RNK-11 | §8.3 | relevance 11.0 → clamped to [0, 10] | agent (mocked) |
-| UT-RNK-12 | §9.2 | HISTORICAL composite uses 0.65/0.35/0.00 → 7.65 | deterministic |
+| Test ID   | Spec reference  | What it proves                                  | Type           |
+|-----------|-----------------|-------------------------------------------------|----------------|
+| UT-RNK-01 | §9.1            | bls.gov credibility ∈ [9.0, 10.0]               | deterministic  |
+| UT-RNK-02 | §9.1, FR-19     | reddit.com ≤ 1.5 and < 3.0 (will be excluded)   | deterministic  |
+| UT-RNK-03 | §9.1            | reuters.com ∈ [7.0, 8.5]                        | deterministic  |
+| UT-RNK-04 | §9.2, **AC-21** | HISTORICAL, age 10 y → recency 10.0             | deterministic  |
+| UT-RNK-05 | §9.2            | ECONOMIC, 18 mo → ~−30% (6.0–8.0)               | deterministic  |
+| UT-RNK-06 | §9.2            | ECONOMIC, 30 mo → ~−60% (3.0–5.0)               | deterministic  |
+| UT-RNK-07 | §9.2            | SCIENTIFIC, 48 mo → no penalty (10.0)           | deterministic  |
+| UT-RNK-08 | §9.2            | composite 8/7/9 default weights → 7.9           | deterministic  |
+| UT-RNK-09 | §8.3, **AC-20** | 30 sources → exactly 5 returned                 | agent (mocked) |
+| UT-RNK-10 | §8.3, **AC-5**  | hallucinated URL → rejected from output         | agent (mocked) |
+| UT-RNK-11 | §8.3            | relevance 11.0 → clamped to [0, 10]             | agent (mocked) |
+| UT-RNK-12 | §9.2            | HISTORICAL composite uses 0.65/0.35/0.00 → 7.65 | deterministic  |
 
 UT-RNK-01…08 and -12 call the real deterministic functions with **no mocks**.
 UT-RNK-09…11 exercise the full agent with the LLM mocked at `call_llm_with_retry`.
@@ -192,25 +192,25 @@ Suite runs in < 0.2 s, no network, no API keys.
 
 All four ACs were verified both by unit tests and by a direct behavioural harness:
 
-| AC | Requirement | Result | Evidence |
-|----|-------------|--------|----------|
-| AC-4 | ≥ 90% of blogs/forums (cred < 3) excluded from top-5 | **PASS** — filter is deterministic, so 100% | Mixed reuters+reddit set → output domains `['reuters.com']` |
-| AC-5 | 0 hallucinated URLs survive output | **PASS** | Injected `fake-site.com/x/999` → rejected, output size 5 |
-| AC-20 | Every top-5 source has a valid role; support+contradict+neutral = n | **PASS** | n=5 → support 2 + contradict 1 + neutral 2 = 5 |
-| AC-21 | HISTORICAL recency = 10.0; no-`published_at` capped at 6.0 | **PASS** | HISTORICAL→10.0; missing date→6.0, estimated=True |
+| AC    | Requirement                                                         | Result                                      | Evidence                                                    |
+|-------|---------------------------------------------------------------------|---------------------------------------------|-------------------------------------------------------------|
+| AC-4  | ≥ 90% of blogs/forums (cred < 3) excluded from top-5                | **PASS** — filter is deterministic, so 100% | Mixed reuters+reddit set → output domains `['reuters.com']` |
+| AC-5  | 0 hallucinated URLs survive output                                  | **PASS**                                    | Injected `fake-site.com/x/999` → rejected, output size 5    |
+| AC-20 | Every top-5 source has a valid role; support+contradict+neutral = n | **PASS**                                    | n=5 → support 2 + contradict 1 + neutral 2 = 5              |
+| AC-21 | HISTORICAL recency = 10.0; no-`published_at` capped at 6.0          | **PASS**                                    | HISTORICAL→10.0; missing date→6.0, estimated=True           |
 
 ---
 
 ## 10. CI / Gate Results (Phase 3)
 
-| Job | Command | Result |
-|-----|---------|--------|
-| lint | `ruff check app/ tests/` | PASS — All checks passed! |
-| format | `ruff format --check app/ tests/` | PASS — 39 files already formatted |
-| imports | `lint-imports --config .importlinter` | PASS — 2 kept, 0 broken |
-| typecheck | `mypy app/ --ignore-missing-imports` | PASS — 0 issues, 25 files |
-| unit | `pytest tests/unit/ --cov=app --cov-fail-under=35` | PASS — 49/49, coverage ~54% |
-| smoke | `import rank_evidence` | PASS |
+| Job       | Command                                            | Result                            |
+|-----------|----------------------------------------------------|-----------------------------------|
+| lint      | `ruff check app/ tests/`                           | PASS — All checks passed!         |
+| format    | `ruff format --check app/ tests/`                  | PASS — 39 files already formatted |
+| imports   | `lint-imports --config .importlinter`              | PASS — 2 kept, 0 broken           |
+| typecheck | `mypy app/ --ignore-missing-imports`               | PASS — 0 issues, 25 files         |
+| unit      | `pytest tests/unit/ --cov=app --cov-fail-under=35` | PASS — 49/49, coverage ~54%       |
+| smoke     | `import rank_evidence`                             | PASS                              |
 
 ---
 

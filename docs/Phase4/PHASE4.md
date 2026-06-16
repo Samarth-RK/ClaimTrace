@@ -37,13 +37,13 @@ No new Pydantic models were added — `Claim` / `RankedSource` already existed f
 
 ## 2. Files Delivered
 
-| File | Change | Purpose |
-|------|--------|---------|
-| `app/agents/context_analysis.py` | **new** | `analyse_context()` — deterministic 500-char truncation → LLM gap detection → `Context missing:` prefix + 300-char guard → None on all failures |
-| `app/orchestrator.py` | **new** | `run_pipeline()` + `_process_single_claim()` — per-claim `asyncio.gather`, 8 s hard cap, language/no-claims short-circuits, failure isolation |
-| `app/config.py` | **modified** | added `get_config()` — env→dict accessor used by the orchestrator |
-| `tests/unit/test_context.py` | **new** | 6 unit tests (UT-CAA-01…06), LLM mocked |
-| `tests/integration/test_pipeline.py` | **new** | IT-01, IT-02, IT-09 (orchestrator wiring + timeout isolation) |
+| File                                 | Change       | Purpose                                                                                                                                         |
+|--------------------------------------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/agents/context_analysis.py`     | **new**      | `analyse_context()` — deterministic 500-char truncation → LLM gap detection → `Context missing:` prefix + 300-char guard → None on all failures |
+| `app/orchestrator.py`                | **new**      | `run_pipeline()` + `_process_single_claim()` — per-claim `asyncio.gather`, 8 s hard cap, language/no-claims short-circuits, failure isolation   |
+| `app/config.py`                      | **modified** | added `get_config()` — env→dict accessor used by the orchestrator                                                                               |
+| `tests/unit/test_context.py`         | **new**      | 6 unit tests (UT-CAA-01…06), LLM mocked                                                                                                         |
+| `tests/integration/test_pipeline.py` | **new**      | IT-01, IT-02, IT-09 (orchestrator wiring + timeout isolation)                                                                                   |
 
 > The orchestrator was **extended in Phase 4.5** to also run `detect_intra_conflict`
 > concurrently with `analyse_context` inside the same gather. This artifact describes the
@@ -133,16 +133,16 @@ result dicts, never propagating an exception.
 
 ## 5. Failure Handling
 
-| Condition | ContextAnalysisAgent | Orchestrator |
-|-----------|----------------------|--------------|
-| LLM soft timeout (1.5 s) | returns `None` | claim continues; context_gap None |
-| LLM call/parse failure | returns `None` | unaffected |
-| Response not `null` and not `Context missing:` | `None` + warning | — |
-| Gap string > 300 chars | `None` (coerced) | — |
-| Per-claim hard timeout (8 s) | — | `error="timeout"`, empty results for that claim only |
-| Per-claim unhandled exception | (agent never raises) | `error=str(e)`, empty results for that claim only |
-| Non-English input | — | short-circuit `claims="language_not_supported"` |
-| No verifiable claims | — | short-circuit `claims=[]` |
+| Condition                                      | ContextAnalysisAgent | Orchestrator                                         |
+|------------------------------------------------|----------------------|------------------------------------------------------|
+| LLM soft timeout (1.5 s)                       | returns `None`       | claim continues; context_gap None                    |
+| LLM call/parse failure                         | returns `None`       | unaffected                                           |
+| Response not `null` and not `Context missing:` | `None` + warning     | —                                                    |
+| Gap string > 300 chars                         | `None` (coerced)     | —                                                    |
+| Per-claim hard timeout (8 s)                   | —                    | `error="timeout"`, empty results for that claim only |
+| Per-claim unhandled exception                  | (agent never raises) | `error=str(e)`, empty results for that claim only    |
+| Non-English input                              | —                    | short-circuit `claims="language_not_supported"`      |
+| No verifiable claims                           | —                    | short-circuit `claims=[]`                            |
 
 Neither the agent nor `_process_single_claim` ever raises to `run_pipeline`.
 
@@ -158,17 +158,17 @@ import-linter passes (2 kept, 0 broken).
 
 ## 7. Test Coverage Map
 
-| Test ID | Spec ref | What it proves | Type |
-|---------|----------|----------------|------|
-| UT-CAA-01 | §8.4 | base-rate omission → `Context missing:` string | agent (mocked) |
-| UT-CAA-02 | §8.4 | complete context / `null` → `None` | agent (mocked) |
-| UT-CAA-03 | §8.4 guard | string without prefix → coerced to `None` | agent (mocked) |
-| UT-CAA-04 | §8.4 guard | > 300-char response → `None` (or ≤ 300) | agent (mocked) |
-| UT-CAA-05 | §8.4 | source summaries capped ≤ 500 chars in the prompt | agent (mocked) |
-| UT-CAA-06 | §8.4, NFR-6 | timeout → `None`, no exception escapes | agent (mocked) |
-| IT-01 | §16.4 | 3 claims → retrieval called 3× with distinct ids | integration |
-| IT-02 | §16.4 | empty claims → retrieval 0×, no-claims state | integration |
-| IT-09 | §16.4, **AC-7** | claim 2 of 3 times out → isolated; claims 1 & 3 unaffected | integration |
+| Test ID   | Spec ref        | What it proves                                             | Type           |
+|-----------|-----------------|------------------------------------------------------------|----------------|
+| UT-CAA-01 | §8.4            | base-rate omission → `Context missing:` string             | agent (mocked) |
+| UT-CAA-02 | §8.4            | complete context / `null` → `None`                         | agent (mocked) |
+| UT-CAA-03 | §8.4 guard      | string without prefix → coerced to `None`                  | agent (mocked) |
+| UT-CAA-04 | §8.4 guard      | > 300-char response → `None` (or ≤ 300)                    | agent (mocked) |
+| UT-CAA-05 | §8.4            | source summaries capped ≤ 500 chars in the prompt          | agent (mocked) |
+| UT-CAA-06 | §8.4, NFR-6     | timeout → `None`, no exception escapes                     | agent (mocked) |
+| IT-01     | §16.4           | 3 claims → retrieval called 3× with distinct ids           | integration    |
+| IT-02     | §16.4           | empty claims → retrieval 0×, no-claims state               | integration    |
+| IT-09     | §16.4, **AC-7** | claim 2 of 3 times out → isolated; claims 1 & 3 unaffected | integration    |
 
 `context_analysis.py` line coverage: **100%**. All UT-CAA tests mock the LLM at
 `app.agents.context_analysis.call_llm_with_retry`; integration tests mock all agents at
@@ -178,8 +178,8 @@ the orchestrator boundary. Network-free, no API keys.
 
 ## 8. Acceptance Criteria Status
 
-| AC | Requirement | Result | Evidence |
-|----|-------------|--------|----------|
+| AC   | Requirement                                                 | Result                | Evidence                                                           |
+|------|-------------------------------------------------------------|-----------------------|--------------------------------------------------------------------|
 | AC-7 | 1 injected-timeout claim → UNVERIFIABLE; other claims valid | **PASS (structural)** | IT-09: timed-out claim gets `error="timeout"`, others `error=None` |
 
 > **AC-7 is structurally satisfied at Phase 4.** The *isolation* behaviour — one claim's
@@ -194,15 +194,15 @@ the orchestrator boundary. Network-free, no API keys.
 
 ## 9. CI / Gate Results (Phase 4, re-verified at the 4.5 audit)
 
-| Job | Command | Result |
-|-----|---------|--------|
-| lint | `ruff check app/ tests/` | PASS — All checks passed! |
-| format | `ruff format --check app/ tests/` | PASS — 44 files formatted |
-| imports | `lint-imports --config .importlinter` | PASS — 2 kept, 0 broken |
-| typecheck | `mypy app/ --ignore-missing-imports` | PASS — 0 issues, 27 files |
-| unit + integration | `pytest tests/unit tests/integration` | PASS — 68/68, coverage ~59% |
-| wall-clock | 3-claim parallel block, instant mocks | PASS — < 0.01 s (budget < 4.5 s) |
-| smoke | `import analyse_context, run_pipeline` | PASS |
+| Job                | Command                                | Result                           |
+|--------------------|----------------------------------------|----------------------------------|
+| lint               | `ruff check app/ tests/`               | PASS — All checks passed!        |
+| format             | `ruff format --check app/ tests/`      | PASS — 44 files formatted        |
+| imports            | `lint-imports --config .importlinter`  | PASS — 2 kept, 0 broken          |
+| typecheck          | `mypy app/ --ignore-missing-imports`   | PASS — 0 issues, 27 files        |
+| unit + integration | `pytest tests/unit tests/integration`  | PASS — 68/68, coverage ~59%      |
+| wall-clock         | 3-claim parallel block, instant mocks  | PASS — < 0.01 s (budget < 4.5 s) |
+| smoke              | `import analyse_context, run_pipeline` | PASS                             |
 
 ---
 

@@ -45,40 +45,40 @@ What Phase 8 covers (per §12 Phase 8):
 
 ## 2. Files Delivered
 
-| File | Change | Purpose |
-|------|--------|---------|
-| `extension/sidebar/styles.css` | **new** | Design tokens + all component CSS; verdict colour pills keyed on `data-verdict` (FR-33), AA-contrast for AC-23 |
-| `extension/sidebar/lib/verdictSummary.ts` | **new** | FR-30 one-sentence summary derivation + `VERDICT_LABEL` map |
-| `extension/sidebar/lib/resultState.ts` | **new** | `allClaimsFailedMessage()` — FR-35 all-claims-failed top-level retry detection (F-3) |
-| `extension/sidebar/components/VerdictBadge.tsx` | **new** | `role="status"` colour pill, `data-verdict` attribute (AC-15) |
-| `extension/sidebar/components/ConfidenceMeter.tsx` | **new** | `role="meter"` bar; clamps `[0,1]`→% (FR-30) |
-| `extension/sidebar/components/SourceList.tsx` | **new** | Anchors `target=_blank rel="noopener noreferrer"` + cred score + role (FR-31, FR-32, AC-17) |
-| `extension/sidebar/components/ReasoningPanel.tsx` | **new** | Disclosure (`aria-expanded`/`aria-controls`); all 7 chain fields + arbiter + sources (FR-31, AC-16) |
-| `extension/sidebar/components/ClaimCard.tsx` | **new** | Composes header + badge + confidence + summary + reasoning; routes errors (FR-30, FR-34) |
-| `extension/sidebar/components/ErrorCard.tsx` | **new** | `<article>` with nested `role="alert"`; does not hide siblings (FR-34, AC-18) |
-| `extension/sidebar/components/LoadingState.tsx` | **new** | 5 fixed FR-7 stages, `role="status" aria-live`, `aria-current` on active (FR-7) |
-| `extension/sidebar/components/RequestError.tsx` | **new** | Request-level error + Retry; language gate non-retryable (FR-35, AC-19) |
-| `extension/sidebar/components/InterConflictBanner.tsx` | **new** | Result-level inter-claim conflict notice (FR-29) |
-| `extension/sidebar/fixtures.ts` | **new** | Sample `VerificationResult`s (all 5 verdicts + 1 error claim) for tests |
-| `extension/sidebar/main.tsx` | **modified** | Stub render → full tree; `lastPayload` ref for Retry; `mapError()` 422→AC-19 message; focus on open |
-| `extension/vitest.config.ts` | **new** | Vitest + jsdom config; `include: sidebar/**/*.test.{ts,tsx}` |
-| `extension/sidebar/test/setup.ts` | **new** | `@testing-library/jest-dom` + cleanup + `chrome` stub |
-| `extension/sidebar/components/__tests__/components.test.tsx` | **new** | 15 tests: AC-15…19 |
-| `extension/sidebar/lib/__tests__/resultState.test.ts` | **new** | 4 tests: FR-35 all-claims-failed message (F-3) |
-| `extension/package.json` | **modified** | `test`/`test:watch` scripts; vitest, jsdom, @testing-library, @axe-core/puppeteer devDeps |
-| `extension/tsconfig.json` | **modified** | Exclude `vitest.config.ts` + test dirs from app typecheck |
-| `tests/e2e/test_sidebar_ui.spec.ts` | **new** | Puppeteer + axe-core: E2E-EXT-02, AC-15, AC-16, AC-17 live, AC-23 |
-| `CLAUDE.md` | **modified** | Phase 8 row → COMPLETE; build phase → 8; active phase → 9 |
-| `docs/CODEMAP.md` | **modified** | Extension + tests rows refreshed for Phase 8 |
+| File                                                         | Change       | Purpose                                                                                                        |
+|--------------------------------------------------------------|--------------|----------------------------------------------------------------------------------------------------------------|
+| `extension/sidebar/styles.css`                               | **new**      | Design tokens + all component CSS; verdict colour pills keyed on `data-verdict` (FR-33), AA-contrast for AC-23 |
+| `extension/sidebar/lib/verdictSummary.ts`                    | **new**      | FR-30 one-sentence summary derivation + `VERDICT_LABEL` map                                                    |
+| `extension/sidebar/lib/resultState.ts`                       | **new**      | `allClaimsFailedMessage()` — FR-35 all-claims-failed top-level retry detection (F-3)                           |
+| `extension/sidebar/components/VerdictBadge.tsx`              | **new**      | `role="status"` colour pill, `data-verdict` attribute (AC-15)                                                  |
+| `extension/sidebar/components/ConfidenceMeter.tsx`           | **new**      | `role="meter"` bar; clamps `[0,1]`→% (FR-30)                                                                   |
+| `extension/sidebar/components/SourceList.tsx`                | **new**      | Anchors `target=_blank rel="noopener noreferrer"` + cred score + role (FR-31, FR-32, AC-17)                    |
+| `extension/sidebar/components/ReasoningPanel.tsx`            | **new**      | Disclosure (`aria-expanded`/`aria-controls`); all 7 chain fields + arbiter + sources (FR-31, AC-16)            |
+| `extension/sidebar/components/ClaimCard.tsx`                 | **new**      | Composes header + badge + confidence + summary + reasoning; routes errors (FR-30, FR-34)                       |
+| `extension/sidebar/components/ErrorCard.tsx`                 | **new**      | `<article>` with nested `role="alert"`; does not hide siblings (FR-34, AC-18)                                  |
+| `extension/sidebar/components/LoadingState.tsx`              | **new**      | 5 fixed FR-7 stages, `role="status" aria-live`, `aria-current` on active (FR-7)                                |
+| `extension/sidebar/components/RequestError.tsx`              | **new**      | Request-level error + Retry; language gate non-retryable (FR-35, AC-19)                                        |
+| `extension/sidebar/components/InterConflictBanner.tsx`       | **new**      | Result-level inter-claim conflict notice (FR-29)                                                               |
+| `extension/sidebar/fixtures.ts`                              | **new**      | Sample `VerificationResult`s (all 5 verdicts + 1 error claim) for tests                                        |
+| `extension/sidebar/main.tsx`                                 | **modified** | Stub render → full tree; `lastPayload` ref for Retry; `mapError()` 422→AC-19 message; focus on open            |
+| `extension/vitest.config.ts`                                 | **new**      | Vitest + jsdom config; `include: sidebar/**/*.test.{ts,tsx}`                                                   |
+| `extension/sidebar/test/setup.ts`                            | **new**      | `@testing-library/jest-dom` + cleanup + `chrome` stub                                                          |
+| `extension/sidebar/components/__tests__/components.test.tsx` | **new**      | 15 tests: AC-15…19                                                                                             |
+| `extension/sidebar/lib/__tests__/resultState.test.ts`        | **new**      | 4 tests: FR-35 all-claims-failed message (F-3)                                                                 |
+| `extension/package.json`                                     | **modified** | `test`/`test:watch` scripts; vitest, jsdom, @testing-library, @axe-core/puppeteer devDeps                      |
+| `extension/tsconfig.json`                                    | **modified** | Exclude `vitest.config.ts` + test dirs from app typecheck                                                      |
+| `tests/e2e/test_sidebar_ui.spec.ts`                          | **new**      | Puppeteer + axe-core: E2E-EXT-02, AC-15, AC-16, AC-17 live, AC-23                                              |
+| `CLAUDE.md`                                                  | **modified** | Phase 8 row → COMPLETE; build phase → 8; active phase → 9                                                      |
+| `docs/CODEMAP.md`                                            | **modified** | Extension + tests rows refreshed for Phase 8                                                                   |
 
 **Fix files (F-1 / F-3, applied this phase — see §7):**
 
-| File | Change | Purpose |
-|------|--------|---------|
-| `app/main.py` | **modified** | F-1: 422s now emit the §6.1 `{"error", "detail", "request_id"}` envelope (sentinels via `JSONResponse`; validation via `RequestValidationError` handler). `HTTPException` import removed |
-| `tests/contract/test_contracts.py` | **modified** | F-1: CT-08/CT-09 added (language/no-claims 422 envelope); CT-02 tightened to assert `error="validation_error"` |
-| `extension/sidebar/main.tsx` | **modified** | F-3: `renderSuccess()` shows a top-level retry when all claims failed |
-| `extension/sidebar/index.html` | **modified** | Cosmetic: corrected the font/CSS comment |
+| File                               | Change       | Purpose                                                                                                                                                                                  |
+|------------------------------------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/main.py`                      | **modified** | F-1: 422s now emit the §6.1 `{"error", "detail", "request_id"}` envelope (sentinels via `JSONResponse`; validation via `RequestValidationError` handler). `HTTPException` import removed |
+| `tests/contract/test_contracts.py` | **modified** | F-1: CT-08/CT-09 added (language/no-claims 422 envelope); CT-02 tightened to assert `error="validation_error"`                                                                           |
+| `extension/sidebar/main.tsx`       | **modified** | F-3: `renderSuccess()` shows a top-level retry when all claims failed                                                                                                                    |
+| `extension/sidebar/index.html`     | **modified** | Cosmetic: corrected the font/CSS comment                                                                                                                                                 |
 
 **Frozen / unchanged (verified `git diff --stat` empty):**
 `extension/content.ts`, `extension/background.ts`, `extension/manifest.json`,
@@ -136,17 +136,17 @@ backend contract unchanged (no models.py edit) — see Decision D1.
 
 ## 4. Requirements Map (FR → implementation)
 
-| Req | Requirement | Where | Status |
-|-----|-------------|-------|--------|
-| FR-7 | Five-stage loading indicator (exact labels) | `LoadingState.tsx` `STAGES[]` — labels match spec verbatim | ✅ |
-| FR-8a | Keyboard-navigable + screen-reader-labelled | ARIA across all components; focus-on-open; visible `:focus-visible` rings | ✅ (axe/keyboard E2E manual) |
-| FR-29 | Inter-claim conflicts recorded once at result level | `InterConflictBanner` rendered once above the cards | ✅ |
-| FR-30 | ClaimCard: text, badge, confidence, one-sentence summary | `ClaimCard.tsx` + `verdictSummary.ts` | ✅ |
-| FR-31 | Collapsible "How we decided": full chain + sources w/ cred + links | `ReasoningPanel.tsx` + `SourceList.tsx` | ✅ |
-| FR-32 | Each source clickable, new tab, `rel="noopener noreferrer"` | `SourceList.tsx` anchors | ✅ |
-| FR-33 | 5-colour verdict (green/red/amber/orange/gray) | `styles.css` `.ct-badge[data-verdict=…]` | ✅ |
-| FR-34 | Per-claim error card without hiding other verdicts | `ClaimCard`→`ErrorCard`; siblings render independently | ✅ |
-| FR-35 | Retry re-issues request when request fails **or all claims time out** | `RequestError` + `handleRetry` + `lastPayload`; all-failed detection via `lib/resultState.ts` (F-3 resolved) | ✅ |
+| Req   | Requirement                                                           | Where                                                                                                        | Status                       |
+|-------|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|------------------------------|
+| FR-7  | Five-stage loading indicator (exact labels)                           | `LoadingState.tsx` `STAGES[]` — labels match spec verbatim                                                   | ✅                           |
+| FR-8a | Keyboard-navigable + screen-reader-labelled                           | ARIA across all components; focus-on-open; visible `:focus-visible` rings                                    | ✅ (axe/keyboard E2E manual) |
+| FR-29 | Inter-claim conflicts recorded once at result level                   | `InterConflictBanner` rendered once above the cards                                                          | ✅                           |
+| FR-30 | ClaimCard: text, badge, confidence, one-sentence summary              | `ClaimCard.tsx` + `verdictSummary.ts`                                                                        | ✅                           |
+| FR-31 | Collapsible "How we decided": full chain + sources w/ cred + links    | `ReasoningPanel.tsx` + `SourceList.tsx`                                                                      | ✅                           |
+| FR-32 | Each source clickable, new tab, `rel="noopener noreferrer"`           | `SourceList.tsx` anchors                                                                                     | ✅                           |
+| FR-33 | 5-colour verdict (green/red/amber/orange/gray)                        | `styles.css` `.ct-badge[data-verdict=…]`                                                                     | ✅                           |
+| FR-34 | Per-claim error card without hiding other verdicts                    | `ClaimCard`→`ErrorCard`; siblings render independently                                                       | ✅                           |
+| FR-35 | Retry re-issues request when request fails **or all claims time out** | `RequestError` + `handleRetry` + `lastPayload`; all-failed detection via `lib/resultState.ts` (F-3 resolved) | ✅                           |
 
 ---
 
@@ -157,15 +157,15 @@ backend contract unchanged (no models.py edit) — see Decision D1.
 consistent with `ClaimVerdict`/`VerificationResult`/`RankedSource`/`ReasoningChain`/
 `ConflictPair` as defined in §7.7/§7.8. No new fields were introduced.
 
-| Backend behaviour | UI expectation | Result |
-|-------------------|----------------|--------|
-| 200 `VerificationResult{verdicts[], inter_claim_conflicts[], …}` | render tree consumes all fields | ✅ exact |
-| per-claim failure → `verdict=UNVERIFIABLE, error_flag=<flag>` (200) | `ClaimCard`→`ErrorCard` keyed on `error_flag` | ✅ |
-| 429 `{error:"rate_limit_exceeded", retry_after_seconds}` + `Retry-After` hdr | `api.ts` reads hdr; `mapError` 429 branch | ✅ |
-| network error → `VerifyError(status=0)` | `mapError` status-0 branch | ✅ |
+| Backend behaviour                                                                                       | UI expectation                                            | Result             |
+|---------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|--------------------|
+| 200 `VerificationResult{verdicts[], inter_claim_conflicts[], …}`                                        | render tree consumes all fields                           | ✅ exact           |
+| per-claim failure → `verdict=UNVERIFIABLE, error_flag=<flag>` (200)                                     | `ClaimCard`→`ErrorCard` keyed on `error_flag`             | ✅                 |
+| 429 `{error:"rate_limit_exceeded", retry_after_seconds}` + `Retry-After` hdr                            | `api.ts` reads hdr; `mapError` 429 branch                 | ✅                 |
+| network error → `VerifyError(status=0)`                                                                 | `mapError` status-0 branch                                | ✅                 |
 | **422 language gate** → `JSONResponse(422, {"error":"language_not_supported", "detail", "request_id"})` | `mapError` keys on `errorCode==="language_not_supported"` | ✅ **(F-1 fixed)** |
-| **422 no_claims** → `JSONResponse(422, {"error":"no_claims", …})` | `mapError` keys on `errorCode==="no_claims"` | ✅ **(F-1 fixed)** |
-| **422 validation_error** → `JSONResponse(422, {"error":"validation_error", …})` (custom handler) | surfaced via `VerifyError`; falls to generic retry branch | ✅ **(F-1 fixed)** |
+| **422 no_claims** → `JSONResponse(422, {"error":"no_claims", …})`                                       | `mapError` keys on `errorCode==="no_claims"`              | ✅ **(F-1 fixed)** |
+| **422 validation_error** → `JSONResponse(422, {"error":"validation_error", …})` (custom handler)        | surfaced via `VerifyError`; falls to generic retry branch | ✅ **(F-1 fixed)** |
 
 F-1 is now resolved end-to-end (§7). Contract tests CT-02/CT-08/CT-09 lock the 422
 envelope shape.
@@ -174,22 +174,22 @@ envelope shape.
 
 ## 6. Gate Results
 
-| Gate | Method | Result |
-|------|--------|--------|
-| Vitest tests AC-15…19 + FR-35 helper | `npm test` (extension/) | ✅ **19/19 PASS** (15 component + 4 resultState) |
-| `tsc --noEmit` exits 0 | `npm run typecheck` | ✅ PASS (0 errors) |
-| `vite build` succeeds | `npm run build` | ✅ PASS — `dist/sidebar/*.js` + `dist/assets/sidebar-*.css` emitted |
-| Backend regression + new 422 contract tests | `pytest tests/unit tests/integration tests/contract -q` | ✅ **109 passed**, 0 failed (CT-08/CT-09 added) |
-| ruff check / format / mypy / import-linter | backend gate suite | ✅ all pass |
-| Frozen files unchanged | `git diff --stat content.ts background.ts manifest.json vite.config.ts api.ts` | ✅ empty |
-| AC-15 all 5 colours (browser) | E2E `test_sidebar_ui.spec.ts` | ⏳ manual (§9) |
-| AC-16 panel toggle (browser) | E2E | ⏳ manual (§9) |
-| AC-17 dead-link check (live) | E2E live | ⏳ manual (§9) |
-| AC-18 error isolation | Vitest (jsdom) + visual | ✅ Vitest; ⏳ visual |
-| **AC-19 English-only msg (end-to-end)** | Vitest component + CT-08 contract | ✅ **component + backend contract; full browser E2E ⏳ manual** |
-| AC-23 axe-core 0 critical + keyboard | E2E axe + keyboard | ⏳ manual (§9) |
-| E2E-EXT-02 ClaimCard+badge renders | E2E | ⏳ manual (§9) |
-| 5 live articles render | manual | ⏳ manual (§9) |
+| Gate                                        | Method                                                                         | Result                                                              |
+|---------------------------------------------|--------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| Vitest tests AC-15…19 + FR-35 helper        | `npm test` (extension/)                                                        | ✅ **19/19 PASS** (15 component + 4 resultState)                    |
+| `tsc --noEmit` exits 0                      | `npm run typecheck`                                                            | ✅ PASS (0 errors)                                                  |
+| `vite build` succeeds                       | `npm run build`                                                                | ✅ PASS — `dist/sidebar/*.js` + `dist/assets/sidebar-*.css` emitted |
+| Backend regression + new 422 contract tests | `pytest tests/unit tests/integration tests/contract -q`                        | ✅ **109 passed**, 0 failed (CT-08/CT-09 added)                     |
+| ruff check / format / mypy / import-linter  | backend gate suite                                                             | ✅ all pass                                                         |
+| Frozen files unchanged                      | `git diff --stat content.ts background.ts manifest.json vite.config.ts api.ts` | ✅ empty                                                            |
+| AC-15 all 5 colours (browser)               | E2E `test_sidebar_ui.spec.ts`                                                  | ⏳ manual (§9)                                                      |
+| AC-16 panel toggle (browser)                | E2E                                                                            | ⏳ manual (§9)                                                      |
+| AC-17 dead-link check (live)                | E2E live                                                                       | ⏳ manual (§9)                                                      |
+| AC-18 error isolation                       | Vitest (jsdom) + visual                                                        | ✅ Vitest; ⏳ visual                                                |
+| **AC-19 English-only msg (end-to-end)**     | Vitest component + CT-08 contract                                              | ✅ **component + backend contract; full browser E2E ⏳ manual**     |
+| AC-23 axe-core 0 critical + keyboard        | E2E axe + keyboard                                                             | ⏳ manual (§9)                                                      |
+| E2E-EXT-02 ClaimCard+badge renders          | E2E                                                                            | ⏳ manual (§9)                                                      |
+| 5 live articles render                      | manual                                                                         | ⏳ manual (§9)                                                      |
 
 `dist/` at audit time (build verified this session):
 ```
@@ -286,13 +286,13 @@ untouched.
 
 ## 8. Decisions
 
-| # | Decision | Resolution |
-|---|----------|-----------|
-| **D1** | FR-30 one-sentence summary — backend field vs client derivation | **DONE: client-derived** in `verdictSummary.ts`. Keeps the §7.7 contract unchanged; the spec does not mandate a backend summary field. |
-| **D2** | ErrorCard alert vs article role | **DONE:** nested `role="alert"` inside `<article>` (F-2). |
-| **D3** | 422 envelope fix location | **DONE (this phase), backend only.** `app/main.py` now emits the §6.1 `{"error": …}` envelope (sentinels via `JSONResponse`; validation via a `RequestValidationError` handler). No frontend change (F-1). |
-| **D4** | FR-35 all-timeout top-level retry | **DONE (this phase).** `lib/resultState.ts` + `renderSuccess` in `main.tsx` (F-3). |
-| **D5** | eslint/prettier + extension CI job | **DECIDED: Phase 9** (carried from Phase 7 D1/D2) — not in scope now, non-blocking. |
+| #      | Decision                                                        | Resolution                                                                                                                                                                                                 |
+|--------|-----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **D1** | FR-30 one-sentence summary — backend field vs client derivation | **DONE: client-derived** in `verdictSummary.ts`. Keeps the §7.7 contract unchanged; the spec does not mandate a backend summary field.                                                                     |
+| **D2** | ErrorCard alert vs article role                                 | **DONE:** nested `role="alert"` inside `<article>` (F-2).                                                                                                                                                  |
+| **D3** | 422 envelope fix location                                       | **DONE (this phase), backend only.** `app/main.py` now emits the §6.1 `{"error": …}` envelope (sentinels via `JSONResponse`; validation via a `RequestValidationError` handler). No frontend change (F-1). |
+| **D4** | FR-35 all-timeout top-level retry                               | **DONE (this phase).** `lib/resultState.ts` + `renderSuccess` in `main.tsx` (F-3).                                                                                                                         |
+| **D5** | eslint/prettier + extension CI job                              | **DECIDED: Phase 9** (carried from Phase 7 D1/D2) — not in scope now, non-blocking.                                                                                                                        |
 
 ---
 

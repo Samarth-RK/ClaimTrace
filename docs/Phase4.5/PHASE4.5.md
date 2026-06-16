@@ -31,13 +31,13 @@ existed in `app/models.py` from Phase 0 (§7.4).
 
 ## 2. Files Delivered
 
-| File | Change | Purpose |
-|------|--------|---------|
-| `app/agents/intra_claim_conflict.py` | **new** | `detect_intra_conflict()` — deterministic cred>6.0 pre-filter → LLM conflict detection → URL hallucination guard → conservative default on failure |
-| `app/orchestrator.py` | **modified** | `_process_single_claim()` now runs `analyse_context` ‖ `detect_intra_conflict` via `asyncio.gather`; `intra_conflict_result` added to the success path and both fallback dicts |
-| `tests/unit/test_intra_conflict.py` | **new** | 6 unit tests (UT-ICA-01…06), LLM mocked |
-| `tests/integration/test_pipeline.py` | **modified** | IT-05, IT-06 appended (existing IT-01/02/09 untouched) |
-| `CLAUDE.md`, `docs/CODEMAP.md` | **modified** | Phase 4.5 marked COMPLETE; status rows + pipeline shape updated |
+| File                                 | Change       | Purpose                                                                                                                                                                        |
+|--------------------------------------|--------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `app/agents/intra_claim_conflict.py` | **new**      | `detect_intra_conflict()` — deterministic cred>6.0 pre-filter → LLM conflict detection → URL hallucination guard → conservative default on failure                             |
+| `app/orchestrator.py`                | **modified** | `_process_single_claim()` now runs `analyse_context` ‖ `detect_intra_conflict` via `asyncio.gather`; `intra_conflict_result` added to the success path and both fallback dicts |
+| `tests/unit/test_intra_conflict.py`  | **new**      | 6 unit tests (UT-ICA-01…06), LLM mocked                                                                                                                                        |
+| `tests/integration/test_pipeline.py` | **modified** | IT-05, IT-06 appended (existing IT-01/02/09 untouched)                                                                                                                         |
+| `CLAUDE.md`, `docs/CODEMAP.md`       | **modified** | Phase 4.5 marked COMPLETE; status rows + pipeline shape updated                                                                                                                |
 
 No changes to `models.py` were required.
 
@@ -116,12 +116,12 @@ default, so a per-claim failure can never fabricate a conflict.
 
 ## 4. Deterministic Contract (the part the LLM cannot touch)
 
-| Rule | Value | Source |
-|------|-------|--------|
-| Conflict-eligibility credibility threshold | `> 6.0`, hardcoded constant | §8.5 Deterministic |
-| Minimum eligible sources to even call the LLM | `2` | §8.5 (need 2 to conflict) |
-| DISPUTED severity threshold (≥ 0.5) | **NOT applied here** — Phase 6 only | §8.5, §9.3 |
-| Soft LLM budget | `asyncio.timeout(1.5s)` | §13.2 |
+| Rule                                          | Value                               | Source                    |
+|-----------------------------------------------|-------------------------------------|---------------------------|
+| Conflict-eligibility credibility threshold    | `> 6.0`, hardcoded constant         | §8.5 Deterministic        |
+| Minimum eligible sources to even call the LLM | `2`                                 | §8.5 (need 2 to conflict) |
+| DISPUTED severity threshold (≥ 0.5)           | **NOT applied here** — Phase 6 only | §8.5, §9.3                |
+| Soft LLM budget                               | `asyncio.timeout(1.5s)`             | §13.2                     |
 
 The threshold is `>` (strictly greater than) 6.0 — a source at exactly 6.0 is **not**
 eligible, matching UT-ICA-03's "cred ≤ 5.9 → not flagged" intent and the spec's
@@ -144,16 +144,16 @@ eligible, matching UT-ICA-03's "cred ≤ 5.9 → not flagged" intent and the spe
 
 ## 6. Hallucination Guard & Failure Handling
 
-| Condition | Behaviour |
-|-----------|-----------|
-| < 2 sources with cred > 6.0 | Conservative default; **LLM never called** (UT-ICA-03) |
-| LLM `severity` outside [0,1] | Clamped to [0,1] + logged |
-| Pair references a URL not in the eligible set | Whole pair rejected + logged (UT-ICA-06) |
-| LLM returned pairs but **all** are rejected | Conservative default + logged |
-| LLM says `intra_conflict=true` but no valid pair survives | Coerced to `intra_conflict=False`, severity 0.0 |
-| `conflict_description` > 500 chars | Truncated to 500 (Pydantic-bounded field) |
-| LLM soft timeout (1.5 s) / call failure / parse error | Conservative default (UT-ICA-05) |
-| Any unhandled exception (incl. Pydantic) | Conservative default via outer guard; never raises |
+| Condition                                                 | Behaviour                                              |
+|-----------------------------------------------------------|--------------------------------------------------------|
+| < 2 sources with cred > 6.0                               | Conservative default; **LLM never called** (UT-ICA-03) |
+| LLM `severity` outside [0,1]                              | Clamped to [0,1] + logged                              |
+| Pair references a URL not in the eligible set             | Whole pair rejected + logged (UT-ICA-06)               |
+| LLM returned pairs but **all** are rejected               | Conservative default + logged                          |
+| LLM says `intra_conflict=true` but no valid pair survives | Coerced to `intra_conflict=False`, severity 0.0        |
+| `conflict_description` > 500 chars                        | Truncated to 500 (Pydantic-bounded field)              |
+| LLM soft timeout (1.5 s) / call failure / parse error     | Conservative default (UT-ICA-05)                       |
+| Any unhandled exception (incl. Pydantic)                  | Conservative default via outer guard; never raises     |
 
 The agent **never raises** to the orchestrator. Worst case = conservative default, which
 by design **cannot suppress** a verdict that would otherwise fire (FR-24, NFR-6).
@@ -170,17 +170,17 @@ SDK appears. The import-linter `Vendor LLM SDKs only in providers` contract pass
 
 ## 8. Test Coverage Map
 
-| Test ID | Spec ref | What it proves | Type |
-|---------|----------|----------------|------|
-| UT-ICA-01 | §8.5 | two cred > 6.0 sources contradict → `intra_conflict=True`, severity ≥ 0.5, 1 pair | agent (mocked) |
-| UT-ICA-02 | §8.5 | all sources agree → `intra_conflict=False`, severity 0.0, no pairs | agent (mocked) |
-| UT-ICA-03 | §8.5 | all sources cred ≤ 6.0 → default; **LLM `assert_not_called()`** | agent (no LLM) |
-| UT-ICA-04 | §8.5 | two cred > 8.0 contradict → severity ≥ 0.8 flows through | agent (mocked) |
-| UT-ICA-05 | §8.5, NFR-6 | `asyncio.TimeoutError` → conservative default, no exception escapes | agent (mocked) |
-| UT-ICA-06 | §8.5 guard | pair with a hallucinated `source_b_url` → pair rejected, 0 pairs in output | agent (mocked) |
-| UT-ICA-07 | §8.5 guard | out-of-range severity (1.7) clamped + hallucinated `source_a_url` rejected → conservative default | agent (mocked) |
-| IT-05 | §16.4 | context ‖ conflict both called per claim; `intra_conflict_result` stored in `claim_results` | integration |
-| IT-06 | §16.4 | conflict severity 0.7 flows unchanged into `claim_results` | integration |
+| Test ID   | Spec ref    | What it proves                                                                                    | Type           |
+|-----------|-------------|---------------------------------------------------------------------------------------------------|----------------|
+| UT-ICA-01 | §8.5        | two cred > 6.0 sources contradict → `intra_conflict=True`, severity ≥ 0.5, 1 pair                 | agent (mocked) |
+| UT-ICA-02 | §8.5        | all sources agree → `intra_conflict=False`, severity 0.0, no pairs                                | agent (mocked) |
+| UT-ICA-03 | §8.5        | all sources cred ≤ 6.0 → default; **LLM `assert_not_called()`**                                   | agent (no LLM) |
+| UT-ICA-04 | §8.5        | two cred > 8.0 contradict → severity ≥ 0.8 flows through                                          | agent (mocked) |
+| UT-ICA-05 | §8.5, NFR-6 | `asyncio.TimeoutError` → conservative default, no exception escapes                               | agent (mocked) |
+| UT-ICA-06 | §8.5 guard  | pair with a hallucinated `source_b_url` → pair rejected, 0 pairs in output                        | agent (mocked) |
+| UT-ICA-07 | §8.5 guard  | out-of-range severity (1.7) clamped + hallucinated `source_a_url` rejected → conservative default | agent (mocked) |
+| IT-05     | §16.4       | context ‖ conflict both called per claim; `intra_conflict_result` stored in `claim_results`       | integration    |
+| IT-06     | §16.4       | conflict severity 0.7 flows unchanged into `claim_results`                                        | integration    |
 
 All ICA tests mock the LLM at `app.agents.intra_claim_conflict.call_llm_with_retry`
 returning `MagicMock(content=...)`; local `make_ranked_source` / `make_claim` factories.
@@ -194,13 +194,13 @@ rejection); UT-ICA-06 already covered the `source_b_url` branch.
 
 ## 9. Acceptance / Gate Status
 
-| Item | Requirement | Result |
-|------|-------------|--------|
-| UT-ICA-01…07 | All seven unit tests pass | **PASS** (7/7) |
-| IT-05 | context + intra-conflict run concurrently; both resolve; results stored | **PASS** |
-| IT-06 | intra severity 0.7 flows through to `claim_results` | **PASS** |
-| Regressions | IT-01/02/09 + all prior unit tests still green | **PASS** (68/68 total) |
-| FR-24 | agent emits signal only, never decides verdict | **PASS** (returns `IntraConflictResult` only) |
+| Item         | Requirement                                                             | Result                                        |
+|--------------|-------------------------------------------------------------------------|-----------------------------------------------|
+| UT-ICA-01…07 | All seven unit tests pass                                               | **PASS** (7/7)                                |
+| IT-05        | context + intra-conflict run concurrently; both resolve; results stored | **PASS**                                      |
+| IT-06        | intra severity 0.7 flows through to `claim_results`                     | **PASS**                                      |
+| Regressions  | IT-01/02/09 + all prior unit tests still green                          | **PASS** (68/68 total)                        |
+| FR-24        | agent emits signal only, never decides verdict                          | **PASS** (returns `IntraConflictResult` only) |
 
 > **IT-06 is partial by design.** Spec §16.4 phrases IT-06 as "intra severity 0.7 →
 > metrics carry 0.7 → DISPUTED". The `→ metrics → DISPUTED` half depends on
@@ -212,14 +212,14 @@ rejection); UT-ICA-06 already covered the `source_b_url` branch.
 
 ## 10. CI / Gate Results (Phase 4.5)
 
-| Job | Command | Result |
-|-----|---------|--------|
-| lint | `ruff check app/ tests/` | PASS — All checks passed! |
-| format | `ruff format --check app/ tests/` | PASS — 44 files already formatted |
-| imports | `lint-imports --config .importlinter` | PASS — 2 kept, 0 broken |
-| typecheck | `mypy app/ --ignore-missing-imports` | PASS — 0 issues, 27 files |
-| unit + integration | `pytest tests/unit tests/integration --cov=app --cov-fail-under=35` | PASS — 68/68, coverage 58.8% |
-| smoke | `import detect_intra_conflict, run_pipeline` | PASS |
+| Job                | Command                                                             | Result                            |
+|--------------------|---------------------------------------------------------------------|-----------------------------------|
+| lint               | `ruff check app/ tests/`                                            | PASS — All checks passed!         |
+| format             | `ruff format --check app/ tests/`                                   | PASS — 44 files already formatted |
+| imports            | `lint-imports --config .importlinter`                               | PASS — 2 kept, 0 broken           |
+| typecheck          | `mypy app/ --ignore-missing-imports`                                | PASS — 0 issues, 27 files         |
+| unit + integration | `pytest tests/unit tests/integration --cov=app --cov-fail-under=35` | PASS — 68/68, coverage 58.8%      |
+| smoke              | `import detect_intra_conflict, run_pipeline`                        | PASS                              |
 
 ---
 

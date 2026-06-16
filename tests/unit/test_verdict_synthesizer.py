@@ -139,9 +139,10 @@ async def test_vs_02_all_agree_factor_1(mock_provider):
     assert result.confidence > 0.0
 
 
-# UT-VS-03: 1 contradicting of 5 (contradiction_score=0.2 ≤ 0.5) → agreement_factor=0.6
+# UT-VS-03: Option 2 — confidence is the calibrated LLM confidence; with ≥3 sources,
+# no unknown domains and no conflict there is no penalty, so it equals the LLM value.
 @pytest.mark.asyncio
-async def test_vs_03_mixed_sources_factor_06(mock_provider):
+async def test_vs_03_calibrated_confidence_no_penalty(mock_provider):
     sources = [
         make_source(
             f"https://reuters.com/{i}", 7.5, SourceRole.SUPPORTING, composite=7.5
@@ -159,54 +160,47 @@ async def test_vs_03_mixed_sources_factor_06(mock_provider):
         result = await synthesise_verdict(
             make_claim(), sources, None, no_conflict(), [], mock_provider
         )
-    # contradiction_score=0.2 → factor=0.6 → confidence = (7.5/10)*0.6 = 0.45
-    assert result.confidence == round((7.5 / 10.0) * 0.6, 2)
+    # llm confidence 0.8, n=5 (>=3 → factor 1.0), no unknown domain, severity 0 → 0.8
+    assert result.confidence == 0.8
 
 
-# UT-VS-04: majority contradict (contradiction_score > 0.5) → agreement_factor=0.3
+# UT-VS-04: Option 2 — few sources (n=2) discount confidence by min(1, n/3)
 @pytest.mark.asyncio
-async def test_vs_04_majority_contradict_factor_03(mock_provider):
+async def test_vs_04_confidence_few_sources_penalty(mock_provider):
     sources = [
-        make_source(
-            f"https://reuters.com/{i}", 7.5, SourceRole.CONTRADICTING, composite=7.5
+        make_source("https://reuters.com/0", 7.5, SourceRole.SUPPORTING, composite=7.5),
+        make_source("https://apnews.com/1", 7.5, SourceRole.SUPPORTING, composite=7.5),
+    ]
+    with patch(
+        "app.agents.verdict_synthesizer.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = good_llm_response("VERIFIED")
+        result = await synthesise_verdict(
+            make_claim(), sources, None, no_conflict(), [], mock_provider
         )
+    # 0.8 * min(1, 2/3) = 0.533 → 0.53
+    assert result.confidence == round(0.8 * (2 / 3), 2)
+
+
+# UT-VS-05: Option 2 — intra-conflict severity > 0.2 caps confidence at 0.75
+@pytest.mark.asyncio
+async def test_vs_05_confidence_conflict_cap(mock_provider):
+    sources = [
+        make_source(f"https://reuters.com/{i}", 7.5, SourceRole.SUPPORTING)
         for i in range(3)
-    ] + [
-        make_source(f"https://bbc.com/{i}", 7.5, SourceRole.SUPPORTING, composite=7.5)
-        for i in range(2)
     ]
+    conflict = IntraConflictResult(
+        claim_id="claim-1", intra_conflict=True, severity=0.3, conflict_pairs=[]
+    )
     with patch(
         "app.agents.verdict_synthesizer.call_llm_with_retry", new_callable=AsyncMock
     ) as mock_llm:
-        mock_llm.return_value = good_llm_response("FALSE")
+        mock_llm.return_value = good_llm_response("VERIFIED")
         result = await synthesise_verdict(
-            make_claim(), sources, None, no_conflict(), [], mock_provider
+            make_claim(), sources, None, conflict, [], mock_provider
         )
-    expected = round((7.5 / 10.0) * 0.3, 2)
-    assert result.confidence == expected
-
-
-# UT-VS-05: avg_credibility=7.5, agreement_factor=0.6 → confidence=0.45
-@pytest.mark.asyncio
-async def test_vs_05_confidence_formula(mock_provider):
-    sources = [
-        make_source(
-            f"https://reuters.com/{i}", 7.5, SourceRole.SUPPORTING, composite=7.5
-        )
-        for i in range(4)
-    ] + [
-        make_source(
-            "https://apnews.com/1", 7.5, SourceRole.CONTRADICTING, composite=7.5
-        )
-    ]
-    with patch(
-        "app.agents.verdict_synthesizer.call_llm_with_retry", new_callable=AsyncMock
-    ) as mock_llm:
-        mock_llm.return_value = good_llm_response("DISPUTED")
-        result = await synthesise_verdict(
-            make_claim(), sources, None, no_conflict(), [], mock_provider
-        )
-    assert abs(result.confidence - 0.45) < 0.01
+    # 0.8 capped to 0.75 because severity 0.3 > 0.2
+    assert result.confidence == 0.75
 
 
 # UT-VS-06: context_gap non-null → context_risk=1.0 → context_gap preserved
@@ -332,9 +326,9 @@ def test_vs_14_disputed_beats_misleading_context():
     assert verdict == Verdict.DISPUTED
 
 
-# UT-VS-15: LLM returns VERIFIED but support_score=0.0 (all NEUTRAL) → deterministic override
+# UT-VS-15: Option 2 — the LLM verdict wins where the deterministic rule would not VERIFY
 @pytest.mark.asyncio
-async def test_vs_15_deterministic_override(mock_provider):
+async def test_vs_15_llm_verdict_wins(mock_provider):
     sources = [
         make_source(f"https://reuters.com/{i}", 7.5, SourceRole.NEUTRAL)
         for i in range(5)
@@ -346,12 +340,32 @@ async def test_vs_15_deterministic_override(mock_provider):
         result = await synthesise_verdict(
             make_claim(), sources, None, no_conflict(), [], mock_provider
         )
-    # support_score=0.0 → VERIFIED rule cannot fire → deterministic overrides LLM
-    assert result.verdict != Verdict.VERIFIED
-    assert (
-        "OVERRIDE" in result.reasoning_chain.step_verdict
-        or result.verdict == Verdict.UNVERIFIABLE
-    )
+    # All sources NEUTRAL → the deterministic rule would return UNVERIFIABLE, but the LLM
+    # judge said VERIFIED and the evidence clears the credibility floor → LLM verdict stands.
+    assert result.verdict == Verdict.VERIFIED
+    assert "LLM judge: VERIFIED" in result.reasoning_chain.step_verdict
+
+
+# UT-VS-15b: Option 2 safety floor — LLM VERIFIED on weak evidence → UNVERIFIABLE
+@pytest.mark.asyncio
+async def test_vs_15b_verified_safety_floor(mock_provider):
+    # avg composite 5.5 < 6.0 but >= 4.0 (so no UNVERIFIABLE fast-path before the LLM call)
+    sources = [
+        make_source(
+            f"https://smallblog{i}.com/x", 5.0, SourceRole.SUPPORTING, composite=5.5
+        )
+        for i in range(3)
+    ]
+    with patch(
+        "app.agents.verdict_synthesizer.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = good_llm_response("VERIFIED")
+        result = await synthesise_verdict(
+            make_claim(), sources, None, no_conflict(), [], mock_provider
+        )
+    # avg_credibility 5.5 < 6.0 → the VERIFIED floor downgrades to UNVERIFIABLE
+    assert result.verdict == Verdict.UNVERIFIABLE
+    assert "FLOOR" in result.reasoning_chain.step_verdict
 
 
 # ── Hallucination guard tests ─────────────────────────────────────────────────
@@ -429,9 +443,12 @@ async def test_vs_18_hallucinated_url_removed_from_reasoning(mock_provider):
     assert hallucinated not in (result.reasoning_chain.arbiter_note or "")
 
 
-# UT-VS-19: LLM validation fails twice → UNVERIFIABLE(llm_validation_error)
+# UT-VS-19: Option 2 — LLM validation fails twice → UNVERIFIABLE(llm_validation_error).
+# On LLM failure there is no judge verdict to trust, so the result degrades to
+# UNVERIFIABLE + error_flag (preserving the §10 matrix and the FR-35 retry UX) rather
+# than resurrecting a deterministic verdict that would contradict the error flag.
 @pytest.mark.asyncio
-async def test_vs_19_double_failure_returns_unverifiable(mock_provider):
+async def test_vs_19_llm_failure_unverifiable(mock_provider):
     sources = [
         make_source(f"https://reuters.com/{i}", 7.5, SourceRole.SUPPORTING)
         for i in range(3)

@@ -30,6 +30,21 @@ def _seconds(env_name: str, default: float) -> float:
         return default
 
 
+def _int(env_name: str, default: int) -> int:
+    """Return int from env var `env_name`, falling back to `default`."""
+    raw = os.getenv(env_name)
+    if raw is None or raw == "":
+        return default
+    try:
+        value = int(raw)
+        if value <= 0:
+            raise ValueError("must be > 0")
+        return value
+    except ValueError:
+        logger.warning("Invalid %s=%r — using default %d", env_name, raw, default)
+        return default
+
+
 # Per-claim hard cap (orchestrator + retrieval + ranking) — NFR-3
 def per_claim_hard() -> float:
     return _seconds("PER_CLAIM_HARD_TIMEOUT_S", 8.0)
@@ -74,3 +89,24 @@ def verdict_judge() -> float:
 
 def verdict_arbiter() -> float:
     return _seconds("VERDICT_ARBITER_TIMEOUT_S", 1.5)
+
+
+# ── Retrieval content-quality knobs ──────────────────────────────────────────
+# These control how much page content reaches the LLM relevance scorer.
+# Defaults are tuned for gemini-2.5-flash-lite (smaller model, shorter prompts).
+# Bump CONTENT_WINDOW_CHARS to 4000–6000 and MAX_SOURCES_RANKED to 25–30
+# when switching to a paid/larger model (Gemini Flash, Claude Sonnet, etc.).
+
+def content_window_chars() -> int:
+    """Max chars of page content extracted per source (keyword-window target).
+
+    This controls how much of the article we STORE in source.snippet.
+    The ranking LLM only sees 600 chars regardless (see evidence_ranking.py).
+    Raise for future paid-model experiments; Flash Lite default is 600.
+    """
+    return _int("CONTENT_WINDOW_CHARS", 600)
+
+
+def max_sources_ranked() -> int:
+    """Max sources sent to the LLM relevance scorer (top-N by credibility)."""
+    return _int("MAX_SOURCES_RANKED", 15)

@@ -13,6 +13,7 @@ source_modules =
 forbidden_modules =
     google
     anthropic
+    groq
 
 [importlinter:contract:no-vendor-in-utils]
 name = Vendor LLM SDKs only in providers (utils)
@@ -31,3 +32,4 @@ source_modules =
 forbidden_modules =
     google
     anthropic
+    groq

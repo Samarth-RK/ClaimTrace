@@ -52,15 +52,15 @@ The sections below are preserved as the original diagnosis (historical context).
 
 ## 1. Git / release state (as of this handoff)
 
-| Item | State |
-|---|---|
-| Branch `main` | at `91aecc8` — `fix: extraction-stage LLM outage → 503 llm_unavailable` (v1.0.1) |
-| Branch `phase9` | synced to `main` (`91aecc8`), pushed |
-| Tag `v1.0.0` | created + pushed (the live release tag) |
-| `v1.0.1` | **committed + pushed, NOT tagged.** Logged as CHG-010 in CHANGELOG under `[1.0.1] — unreleased`. Cut a `v1.0.1` tag when ready. |
-| Tests | 131 backend + 22 frontend green; ruff/format/mypy/import-linter clean |
-| Working tree | clean except pre-existing untracked `Documents/` (spec PDFs) and `docs/Phase8/phase8_prompt.txt` |
-| `.env` | gitignored — local change `GEMINI_MODEL=gemini-2.5-flash-lite` is **not** in git |
+| Item            | State                                                                                                                           |
+|-----------------|---------------------------------------------------------------------------------------------------------------------------------|
+| Branch `main`   | at `91aecc8` — `fix: extraction-stage LLM outage → 503 llm_unavailable` (v1.0.1)                                                |
+| Branch `phase9` | synced to `main` (`91aecc8`), pushed                                                                                            |
+| Tag `v1.0.0`    | created + pushed (the live release tag)                                                                                         |
+| `v1.0.1`        | **committed + pushed, NOT tagged.** Logged as CHG-010 in CHANGELOG under `[1.0.1] — unreleased`. Cut a `v1.0.1` tag when ready. |
+| Tests           | 131 backend + 22 frontend green; ruff/format/mypy/import-linter clean                                                           |
+| Working tree    | clean except pre-existing untracked `Documents/` (spec PDFs) and `docs/Phase8/phase8_prompt.txt`                                |
+| `.env`          | gitignored — local change `GEMINI_MODEL=gemini-2.5-flash-lite` is **not** in git                                                |
 
 ---
 
@@ -87,13 +87,13 @@ All three layers were probed **directly** (bypassing ClaimTrace) to isolate caus
   per-minute requests, per-minute input tokens, **and per-day requests**.
 - Per-model probe:
 
-  | Model | generateContent |
-  |---|---|
-  | `gemini-2.0-flash` | ❌ 429 `limit: 0` |
-  | `gemini-2.0-flash-lite` | ❌ 429 `limit: 0` |
-  | `gemini-2.5-flash` | ✅ 200 |
-  | `gemini-2.5-flash-lite` | ✅ 200 |
-  | `gemini-flash-latest` | ✅ 200 |
+| Model                   | generateContent   |
+|-------------------------|-------------------|
+| `gemini-2.0-flash`      | ❌ 429 `limit: 0` |
+| `gemini-2.0-flash-lite` | ❌ 429 `limit: 0` |
+| `gemini-2.5-flash`      | ✅ 200            |
+| `gemini-2.5-flash-lite` | ✅ 200            |
+| `gemini-flash-latest`   | ✅ 200            |
 
   **Conclusion:** Google has retired free-tier quota on the Gemini **2.0** family for this
   project. **Billing is NOT required** — 2.5 works free. The key prefix is `AQ.A…` (a newer
@@ -233,16 +233,16 @@ locally). Cut `v1.0.1` (or fold D-1/D-2 into `v1.1.0`).
 
 ## 7. Quick status board
 
-| Area | Status |
-|---|---|
-| Backend pipeline (6 agents) | ✅ works end-to-end (proven live) |
-| Gemini provider | ✅ default now `gemini-2.5-flash` (D-1 done); `GEMINI_MODEL`/`GEMINI_RPM_LIMIT` overrides |
-| Serper retrieval | ✅ works; soft budgets now env-configurable (D-2) + partial-results kept (D-3) |
-| §6.1 error envelope (incl. 503 llm_unavailable) | ✅ verified live |
-| Metrics (§14.2) | ✅ incrementing on live traffic |
-| Tests (offline) | ✅ 135 backend + 22 frontend green |
-| Live gates (perf/golden/E2E/PII) | ⏳ pre-release, need staging deploy (D-5) |
-| Release | ✅ v1.0.0 tagged+live; v1.0.1 + v1.1.0 committed, untagged |
+| Area                                            | Status                                                                                    |
+|-------------------------------------------------|-------------------------------------------------------------------------------------------|
+| Backend pipeline (6 agents)                     | ✅ works end-to-end (proven live)                                                         |
+| Gemini provider                                 | ✅ default now `gemini-2.5-flash` (D-1 done); `GEMINI_MODEL`/`GEMINI_RPM_LIMIT` overrides |
+| Serper retrieval                                | ✅ works; soft budgets now env-configurable (D-2) + partial-results kept (D-3)            |
+| §6.1 error envelope (incl. 503 llm_unavailable) | ✅ verified live                                                                          |
+| Metrics (§14.2)                                 | ✅ incrementing on live traffic                                                           |
+| Tests (offline)                                 | ✅ 135 backend + 22 frontend green                                                        |
+| Live gates (perf/golden/E2E/PII)                | ⏳ pre-release, need staging deploy (D-5)                                                 |
+| Release                                         | ✅ v1.0.0 tagged+live; v1.0.1 + v1.1.0 committed, untagged                                |
 
 **No blockers. D-1/D-2/D-3 are done. Remaining: D-5 — deploy to Render and run the
 live gates (and optionally cut a v1.1.0 tag).**

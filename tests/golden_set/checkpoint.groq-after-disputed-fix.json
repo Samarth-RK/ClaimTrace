@@ -1,0 +1,108 @@
+{
+  "label": "groq-after-disputed-fix",
+  "rows": [
+    {
+      "id": "false-01",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "MISLEADING_CONTEXT",
+      "type": "medical"
+    },
+    {
+      "id": "false-02",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "DISPUTED",
+      "type": "scientific"
+    },
+    {
+      "id": "false-03",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "FALSE",
+      "type": "medical"
+    },
+    {
+      "id": "false-04",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "FALSE",
+      "type": "political"
+    },
+    {
+      "id": "false-05",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "FALSE",
+      "type": "scientific"
+    },
+    {
+      "id": "false-06",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "DISPUTED",
+      "type": "scientific"
+    },
+    {
+      "id": "false-07",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "DISPUTED",
+      "type": "medical"
+    },
+    {
+      "id": "false-08",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "FALSE",
+      "type": "historical"
+    },
+    {
+      "id": "false-09",
+      "expected": "FALSE",
+      "got": "FALSE",
+      "got_deterministic": "MISLEADING_CONTEXT",
+      "type": "medical"
+    },
+    {
+      "id": "verified-01",
+      "expected": "VERIFIED",
+      "got": "VERIFIED",
+      "got_deterministic": "VERIFIED",
+      "type": "medical"
+    },
+    {
+      "id": "verified-02",
+      "expected": "VERIFIED",
+      "got": "VERIFIED",
+      "got_deterministic": "VERIFIED",
+      "type": "historical"
+    },
+    {
+      "id": "verified-03",
+      "expected": "VERIFIED",
+      "got": "VERIFIED",
+      "got_deterministic": "VERIFIED",
+      "type": "scientific"
+    },
+    {
+      "id": "verified-04",
+      "expected": "VERIFIED",
+      "got": "VERIFIED",
+      "got_deterministic": "VERIFIED",
+      "type": "medical"
+    }
+  ],
+  "correct": 13,
+  "correct_det": 8,
+  "per_verdict": {
+    "FALSE": [
+      9,
+      9
+    ],
+    "VERIFIED": [
+      4,
+      4
+    ]
+  }
+}

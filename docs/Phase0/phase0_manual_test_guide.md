@@ -124,11 +124,11 @@ curl http://localhost:8000/health
 {"status": "ok", "version": "3.0.0"}
 ```
 
-| What to check        | Expected value     |
-| -------------------- | ------------------ |
-| HTTP status code     | 200                |
-| `status` field       | `"ok"`             |
-| `version` field      | `"3.0.0"`          |
+| What to check    | Expected value |
+|------------------|----------------|
+| HTTP status code | 200            |
+| `status` field   | `"ok"`         |
+| `version` field  | `"3.0.0"`      |
 
 ---
 
@@ -152,11 +152,11 @@ curl http://localhost:8000/ready
 {"status": "not_ready", "reason": "SERPER_API_KEY is required but not set. ..."}
 ```
 
-| Scenario                        | HTTP status | `status` field  |
-| ------------------------------- | ----------- | --------------- |
-| All env vars present and valid  | 200         | `"ready"`       |
-| A required env var is missing   | 503         | `"not_ready"`   |
-| Unknown `LLM_PROVIDER` value    | 503         | `"not_ready"`   |
+| Scenario                       | HTTP status | `status` field |
+|--------------------------------|-------------|----------------|
+| All env vars present and valid | 200         | `"ready"`      |
+| A required env var is missing  | 503         | `"not_ready"`  |
+| Unknown `LLM_PROVIDER` value   | 503         | `"not_ready"`  |
 
 To test the failing case deliberately, temporarily rename your `.env` file, restart the server, and hit `/ready` again.
 
@@ -179,7 +179,7 @@ curl -X POST http://localhost:8000/api/verify \
 ```
 
 | What to check    | Expected value        |
-| ---------------- | --------------------- |
+|------------------|-----------------------|
 | HTTP status code | 501 (Not Implemented) |
 | `error` field    | `"not_implemented"`   |
 | `request_id`     | A UUID string         |
@@ -222,11 +222,11 @@ pytest tests/unit/ -v
 
 Each test name maps to a specific spec requirement:
 
-| Test file                     | What it covers                                            | Tests |
-| ----------------------------- | --------------------------------------------------------- | ----- |
-| `test_models.py`              | Pydantic model validation — required fields, constraints  | 6     |
-| `test_domain_tiers.py`        | Domain credibility lookup — known domains, unknown domain | 5     |
-| `test_recency.py`             | Recency scoring — historical, estimated, weight vectors   | 8     |
+| Test file              | What it covers                                            | Tests |
+|------------------------|-----------------------------------------------------------|-------|
+| `test_models.py`       | Pydantic model validation — required fields, constraints  | 6     |
+| `test_domain_tiers.py` | Domain credibility lookup — known domains, unknown domain | 5     |
+| `test_recency.py`      | Recency scoring — historical, estimated, weight vectors   | 8     |
 
 ---
 
@@ -263,10 +263,10 @@ lint-imports --config .importlinter
 Contracts: 2 kept, 0 broken.
 ```
 
-| Contract name                              | What it enforces                                           |
-| ------------------------------------------ | ---------------------------------------------------------- |
-| Vendor LLM SDKs only in providers          | Agents, orchestrator, prompts cannot import `google`       |
-| Vendor LLM SDKs only in providers (utils)  | Utility files like cache, ratelimit cannot import `google` |
+| Contract name                             | What it enforces                                           |
+|-------------------------------------------|------------------------------------------------------------|
+| Vendor LLM SDKs only in providers         | Agents, orchestrator, prompts cannot import `google`       |
+| Vendor LLM SDKs only in providers (utils) | Utility files like cache, ratelimit cannot import `google` |
 
 If you see `BROKEN` next to any contract, a vendor SDK import has leaked outside the provider layer.
 
@@ -320,17 +320,17 @@ Success: no issues found in XX source files
 
 Run these one after the other from the project root. Each should pass before you move to Phase 1.
 
-| #  | Command                                             | What passes looks like                    |
-| -- | --------------------------------------------------- | ----------------------------------------- |
-| 1  | `python -c "from app.models import *; print('OK')"` | Prints `OK`                               |
-| 2  | `python -c "from app.main import app; print('OK')"` | Prints `OK`                               |
-| 3  | `curl http://localhost:8000/health`                 | `{"status": "ok"}`                        |
-| 4  | `curl http://localhost:8000/ready`                  | `{"status": "ready"}`                     |
-| 5  | `curl -X POST /api/verify` (see section 6)          | HTTP 501, `"not_implemented"`             |
-| 6  | `curl http://localhost:8000/metrics`                | Lines starting with `# HELP`             |
-| 7  | `pytest tests/unit/ -v`                             | `19 passed`                               |
-| 8  | `pytest tests/unit/ --cov=app --cov-fail-under=35`  | `35%+ coverage, 19 passed`               |
-| 9  | `lint-imports --config .importlinter`               | `2 kept, 0 broken`                        |
-| 10 | `ruff check app/ tests/`                            | `All checks passed!`                      |
-| 11 | `ruff format --check app/ tests/`                   | `X files already formatted`              |
-| 12 | `mypy app/ --ignore-missing-imports`                | `Success: no issues found`                |
+| #  | Command                                             | What passes looks like        |
+|----|-----------------------------------------------------|-------------------------------|
+| 1  | `python -c "from app.models import *; print('OK')"` | Prints `OK`                   |
+| 2  | `python -c "from app.main import app; print('OK')"` | Prints `OK`                   |
+| 3  | `curl http://localhost:8000/health`                 | `{"status": "ok"}`            |
+| 4  | `curl http://localhost:8000/ready`                  | `{"status": "ready"}`         |
+| 5  | `curl -X POST /api/verify` (see section 6)          | HTTP 501, `"not_implemented"` |
+| 6  | `curl http://localhost:8000/metrics`                | Lines starting with `# HELP`  |
+| 7  | `pytest tests/unit/ -v`                             | `19 passed`                   |
+| 8  | `pytest tests/unit/ --cov=app --cov-fail-under=35`  | `35%+ coverage, 19 passed`    |
+| 9  | `lint-imports --config .importlinter`               | `2 kept, 0 broken`            |
+| 10 | `ruff check app/ tests/`                            | `All checks passed!`          |
+| 11 | `ruff format --check app/ tests/`                   | `X files already formatted`   |
+| 12 | `mypy app/ --ignore-missing-imports`                | `Success: no issues found`    |

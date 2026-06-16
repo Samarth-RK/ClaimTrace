@@ -57,15 +57,17 @@ async def test_cea_01_three_claims_two_opinions(mock_provider):
 # UT-CEA-02: text with 8 falsifiable claims → max 6 returned
 @pytest.mark.asyncio
 async def test_cea_02_max_six_claims(mock_provider):
-    words = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
-    text = " ".join(f"Claim {w} fact." for w in words)
+    nums = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
+    # Use realistic-length claims (≥ 5 words) so the quality gate does not
+    # interfere with the max-6 cap being tested here.
+    text = " ".join(f"Study {n} confirmed the finding." for n in nums)
     eight_claims = [
         {
-            "text": f"Claim {w} fact.",
+            "text": f"Study {n} confirmed the finding.",
             "type": "other",
-            "verbatim_span": f"Claim {w} fact",
+            "verbatim_span": f"Study {n} confirmed the finding",
         }
-        for w in words
+        for n in nums
     ]
     with patch(
         "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
@@ -199,6 +201,29 @@ async def test_cea_10_malformed_json_graceful_degradation(mock_provider):
         mock_llm.side_effect = LLMParseError("JSON parse failed after retry")
         result = await extract_claims(text, mock_provider)
     assert result == []
+
+
+# UT-CEA-12: span with curly quotes / em-dash → normalised match passes (FR-12)
+@pytest.mark.asyncio
+async def test_cea_12_normalised_span_unicode_variants(mock_provider):
+    # Source text uses straight quotes and a hyphen (as typically seen after
+    # clean_for_llm strips IPA).  LLM returns the span with curly quotes and
+    # an en-dash — minor Unicode variants that must not cause the claim to
+    # be silently dropped.
+    text = "The report covers 1939-1945 and the 'post-war' recovery period."
+    # LLM returns span with en-dash (–) and curly quotes (‘’)
+    llm_span = "report covers 1939–1945 and the ‘post-war’"
+    response = json.dumps([{
+        "text": "The report covers 1939-1945 and the post-war recovery period.",
+        "type": "historical",
+        "verbatim_span": llm_span,
+    }])
+    with patch(
+        "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = make_llm_response(response)
+        result = await extract_claims(text, mock_provider)
+    assert len(result) == 1, "normalised span should match despite Unicode differences"
 
 
 # UT-CEA-11: LLM provider unavailable (429/5xx/timeout) at extraction → distinct

@@ -15,8 +15,6 @@ import { InterConflictBanner } from "./components/InterConflictBanner";
 import { allClaimsFailedMessage } from "./lib/resultState";
 import "./styles.css";
 
-const EXTENSION_ORIGIN = chrome.runtime.getURL("").slice(0, -1);
-
 type SidebarState =
   | { status: "idle" }
   | { status: "loading" }
@@ -107,9 +105,16 @@ function Sidebar() {
     headingRef.current?.focus();
 
     const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== EXTENSION_ORIGIN) return; // NFR-16
+      // NFR-16 — VERIFY_REQUEST is posted by content.js, which runs in the HOST
+      // PAGE's context, so event.origin is the page origin (e.g.
+      // https://en.wikipedia.org), NOT the extension origin. The correct trust
+      // boundary for an embedded iframe is therefore SENDER IDENTITY: only accept
+      // messages from our immediate embedder (window.parent); ignore anything
+      // from nested frames or other windows.
+      if (event.source !== window.parent) return;
       const msg = event.data as ContentToSidebarMessage;
       if (msg?.type !== "VERIFY_REQUEST") return;
+      console.log("[ClaimTrace] sidebar received VERIFY_REQUEST — verifying");
       runVerification(msg.payload.highlighted_text, msg.payload.source_url);
     };
 
@@ -147,18 +152,40 @@ function Sidebar() {
         />
       );
     }
+
+    const goodVerdicts = result.verdicts.filter((v) => !v.error_flag);
+    const trustScore =
+      goodVerdicts.length > 0
+        ? Math.round(
+            (goodVerdicts.reduce((s, v) => s + v.confidence, 0) /
+              goodVerdicts.length) *
+              100
+          )
+        : 0;
+
+    const scoreColor =
+      trustScore >= 65 ? "ct-score-high" :
+      trustScore >= 40 ? "ct-score-mid"  :
+                         "ct-score-low";
+
     return (
       <>
-        <div className="ct-meta">
-          <span>
+        <div className="ct-trust-bar">
+          <div className={`ct-trust-score ${scoreColor}`}>{trustScore}</div>
+          <div className="ct-trust-meta">
+            <div className="ct-trust-label">Source confidence score</div>
+            <div className="ct-trust-track">
+              <div className={`ct-trust-fill ${scoreColor}`} style={{ width: `${trustScore}%` }} />
+            </div>
+          </div>
+          <div className="ct-scan-tag">
             {result.claims_processed}{" "}
             {result.claims_processed === 1 ? "claim" : "claims"}
-          </span>
-          <span>{(result.pipeline_duration_ms / 1000).toFixed(1)}s</span>
+          </div>
         </div>
         <InterConflictBanner conflicts={result.inter_claim_conflicts} />
-        {result.verdicts.map((v) => (
-          <ClaimCard key={v.claim_id} verdict={v} />
+        {result.verdicts.map((v, i) => (
+          <ClaimCard key={v.claim_id} verdict={v} index={i + 1} />
         ))}
       </>
     );

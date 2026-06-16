@@ -4,14 +4,14 @@ Wire these via Render log-based alerts and/or Sentry (gated behind `SENTRY_DSN`,
 which is read in `app/config.py`). Each alert references a metric from
 `/metrics` (see `ops/observability.md`) or a structured log field (§14.1).
 
-| Alert | Condition | Window | Source |
-|---|---|---|---|
-| **Error rate** | `claimtrace_requests_total{status="5xx"}` / total > 5 % | 10 min | `/metrics` |
-| **p95 latency** | `claimtrace_request_duration_seconds` p95 > 8 s | 10 min | `/metrics` |
-| **Cache collapse** | cache hit-rate drops below 10 % during steady traffic | 30 min | `/metrics` |
-| **Readiness flap** | `/ready` toggling 200 ↔ 503 | 10 min | health probe |
-| **Quota pressure** | Gemini 429s sustained / Serper monthly credits near limit | rolling | logs |
-| **Rate-limit spike** | sustained `rate_limit_exceeded` 429s from many IP hashes | 10 min | logs (`error` field) |
+| Alert                | Condition                                                 | Window  | Source               |
+|----------------------|-----------------------------------------------------------|---------|----------------------|
+| **Error rate**       | `claimtrace_requests_total{status="5xx"}` / total > 5 %   | 10 min  | `/metrics`           |
+| **p95 latency**      | `claimtrace_request_duration_seconds` p95 > 8 s           | 10 min  | `/metrics`           |
+| **Cache collapse**   | cache hit-rate drops below 10 % during steady traffic     | 30 min  | `/metrics`           |
+| **Readiness flap**   | `/ready` toggling 200 ↔ 503                               | 10 min  | health probe         |
+| **Quota pressure**   | Gemini 429s sustained / Serper monthly credits near limit | rolling | logs                 |
+| **Rate-limit spike** | sustained `rate_limit_exceeded` 429s from many IP hashes  | 10 min  | logs (`error` field) |
 
 ## Notes
 

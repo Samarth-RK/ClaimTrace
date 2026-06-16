@@ -15,5 +15,9 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   chrome.tabs.sendMessage(tab.id, {
     type: "CONTEXT_MENU_VERIFY",
     selectionText: info.selectionText ?? "",
+  }).catch(() => {
+    // Content script not loaded in this tab — the page needs a refresh
+    // before ClaimTrace can receive messages. Swallow the rejection so
+    // Chrome does not log an uncaught-promise error in the service worker.
   });
 });
