@@ -43,28 +43,34 @@
 
 * { box-sizing: border-box; }
 
+/* Scroll model: let the iframe's OWN document be the scroller (the root
+   scroller). Chrome reliably scrolls a cross-origin iframe's document on wheel,
+   but is flaky about scrolling a nested overflow:auto div inside one — which is
+   why the inner-div approach didn't work. overscroll-behavior:contain stops the
+   scroll from chaining to the host page at the top/bottom. */
 html {
   height: 100%;
-  overflow: hidden;
 }
-
 body {
   margin: 0;
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
   background: var(--ct-bg);
+  overscroll-behavior: contain;
+}
+
+#root {
+  min-height: 100vh;
 }
 
 .ct-root {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  min-height: 100vh;          /* grow with content; the document scrolls */
   font-family: var(--ct-font);
   font-size: 13px;
   line-height: 1.5;
   color: var(--ct-text);
   background: var(--ct-bg);
-  overflow: hidden;
 }
 
 /* Header */
@@ -76,6 +82,9 @@ body {
   border-bottom: 1px solid var(--ct-border);
   background: var(--ct-surface);
   flex-shrink: 0;
+  position: sticky;   /* stay pinned while the document scrolls */
+  top: 0;
+  z-index: 10;
 }
 .ct-wordmark {
   font-weight: 700;
@@ -99,10 +108,6 @@ body {
 /* Body / scroll region */
 .ct-body {
   flex: 1;
-  min-height: 0;            /* flex child default is min-height:auto which blocks scroll */
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain; /* stop scroll chaining to the parent page */
   padding: var(--ct-space-4);
   display: flex;
   flex-direction: column;

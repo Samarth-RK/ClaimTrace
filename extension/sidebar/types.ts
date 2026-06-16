@@ -94,11 +94,19 @@ export interface SidebarReadyMessage {
   type: "SIDEBAR_READY";
 }
 
+// Cross-origin iframes don't expose wheel events to the host page and Chrome
+// scrolls the page underneath instead of the iframe. The content script catches
+// the wheel over the sidebar and forwards the delta so the iframe scrolls itself.
+export interface ScrollSidebarMessage {
+  type: "SCROLL_SIDEBAR";
+  deltaY: number;
+}
+
 export interface ContextMenuVerifyMessage {
   type: "CONTEXT_MENU_VERIFY";
   selectionText: string;
 }
 
-export type ContentToSidebarMessage = VerifyRequestMessage;
+export type ContentToSidebarMessage = VerifyRequestMessage | ScrollSidebarMessage;
 export type SidebarToContentMessage = CloseSidebarMessage | SidebarReadyMessage;
 export type BackgroundToContentMessage = ContextMenuVerifyMessage;

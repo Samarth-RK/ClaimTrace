@@ -113,6 +113,14 @@ function Sidebar() {
       // from nested frames or other windows.
       if (event.source !== window.parent) return;
       const msg = event.data as ContentToSidebarMessage;
+
+      // Wheel forwarded from the host-page content script (cross-origin iframe
+      // scroll fix) — scroll our own document by the delta.
+      if (msg?.type === "SCROLL_SIDEBAR") {
+        window.scrollBy(0, msg.deltaY);
+        return;
+      }
+
       if (msg?.type !== "VERIFY_REQUEST") return;
       console.log("[ClaimTrace] sidebar received VERIFY_REQUEST — verifying");
       runVerification(msg.payload.highlighted_text, msg.payload.source_url);

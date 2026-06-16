@@ -171,9 +171,34 @@ chrome.runtime.onMessage.addListener(
   }
 );
 
-// Escape key closes sidebar (FR-8)
-document.addEventListener("keydown", (event: KeyboardEvent) => {
-  if (event.key === "Escape" && sidebarHost) {
-    removeSidebar();
-  }
-});
+// The sidebar closes ONLY via the ✕ button (which posts CLOSE_SIDEBAR).
+// No outside-click handler and no Escape shortcut — per explicit product
+// decision the user must click ✕ to dismiss it.
+
+// Sidebar scroll fix.
+// The sidebar is a cross-origin (chrome-extension://) iframe overlaid on the
+// host page. Chrome does not expose wheel events inside such an iframe to the
+// host page, and when the iframe content isn't the scroll target it scrolls the
+// host page underneath instead — exactly the bug the user hit. We catch the
+// wheel on the host page while the cursor is over the sidebar, stop the page
+// from scrolling, and forward the delta into the iframe so it scrolls itself.
+function onSidebarWheel(event: WheelEvent): void {
+  if (!sidebarHost || !sidebarIframe?.contentWindow) return;
+  const rect = sidebarHost.getBoundingClientRect();
+  const overSidebar =
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom;
+  if (!overSidebar) return;
+
+  // Stop the host page (the news article) from scrolling.
+  event.preventDefault();
+  sidebarIframe.contentWindow.postMessage(
+    { type: "SCROLL_SIDEBAR", deltaY: event.deltaY } satisfies import("./sidebar/types").ContentToSidebarMessage,
+    EXTENSION_ORIGIN,
+  );
+}
+
+// Capture phase + non-passive so preventDefault() actually blocks page scroll.
+window.addEventListener("wheel", onSidebarWheel, { passive: false, capture: true });
