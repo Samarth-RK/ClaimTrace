@@ -97,6 +97,7 @@ def verdict_arbiter() -> float:
 # Bump CONTENT_WINDOW_CHARS to 4000–6000 and MAX_SOURCES_RANKED to 25–30
 # when switching to a paid/larger model (Gemini Flash, Claude Sonnet, etc.).
 
+
 def content_window_chars() -> int:
     """Max chars of page content extracted per source (keyword-window target).
 

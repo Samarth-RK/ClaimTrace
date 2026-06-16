@@ -21,7 +21,9 @@ def test_reuters_score():
 
 def test_unknown_domain():
     score, unknown = get_domain_credibility("obscuresite123.io")
-    assert score == 4.5  # raised from 4.0 so moderate-relevance unknown sources clear UNVERIFIABLE
+    assert (
+        score == 4.5
+    )  # raised from 4.0 so moderate-relevance unknown sources clear UNVERIFIABLE
     assert unknown
 
 

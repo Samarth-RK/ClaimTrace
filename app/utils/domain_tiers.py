@@ -203,26 +203,26 @@ _WPRSP_EXTRA: dict[str, float] = {
     "researchgate.net": 5.0,  # mixed: hosts preprints + final PDFs
     # Popular educational / encyclopedic — commonly returned by search
     "history.com": 5.5,
-    "historyextra.com": 6.0,       # BBC History Magazine
+    "historyextra.com": 6.0,  # BBC History Magazine
     "historyhit.com": 5.5,
-    "thoughtco.com": 5.5,          # About.com successor, education-focused
+    "thoughtco.com": 5.5,  # About.com successor, education-focused
     "mentalfloss.com": 5.5,
     "livescience.com": 6.0,
     "space.com": 6.0,
     "earthsky.org": 6.0,
-    "worldhistory.org": 6.5,       # World History Encyclopedia (peer-reviewed)
+    "worldhistory.org": 6.5,  # World History Encyclopedia (peer-reviewed)
     "khanacademy.org": 6.5,
     "ted.com": 6.0,
     "howstuffworks.com": 5.5,
     "biography.com": 5.0,
     "infoplease.com": 5.5,
-    "merriam-webster.com": 7.0,    # authoritative dictionary / reference
+    "merriam-webster.com": 7.0,  # authoritative dictionary / reference
     "etymonline.com": 6.5,
     # Health / medical — commonly returned by health queries
     "mayoclinic.org": 7.5,
     "clevelandclinic.org": 7.0,
     "hopkinsmedicine.org": 7.5,
-    "medlineplus.gov": 9.0,        # NLM / NIH consumer health
+    "medlineplus.gov": 9.0,  # NLM / NIH consumer health
     "drugs.com": 5.5,
     # Business / economics — commonly returned by financial queries
     "cnbc.com": 6.5,
@@ -237,20 +237,20 @@ _WPRSP_EXTRA: dict[str, float] = {
     "cnet.com": 5.5,
     "engadget.com": 5.5,
     "arstechnica.com": 6.5,
-    "technologyreview.com": 7.0,   # MIT Technology Review
+    "technologyreview.com": 7.0,  # MIT Technology Review
     # Official / cultural institutions — frequently cited for history/culture queries
-    "toureiffel.paris": 7.5,       # Official Eiffel Tower site
+    "toureiffel.paris": 7.5,  # Official Eiffel Tower site
     "louvre.fr": 7.0,
     "musee-orsay.fr": 7.0,
     "metmuseum.org": 7.5,
     "britishmuseum.org": 7.5,
-    "si.edu": 8.0,                  # Smithsonian Institution
-    "loc.gov": 9.0,                 # Library of Congress
-    "archives.gov": 9.0,            # US National Archives
+    "si.edu": 8.0,  # Smithsonian Institution
+    "loc.gov": 9.0,  # Library of Congress
+    "archives.gov": 9.0,  # US National Archives
     "historicengland.org.uk": 7.5,
     "english-heritage.org.uk": 7.5,
     "nationaltrust.org.uk": 7.0,
-    "theoi.com": 6.5,               # classical reference
+    "theoi.com": 6.5,  # classical reference
     "stanford.edu": 8.5,
     "mit.edu": 8.5,
     "harvard.edu": 8.5,

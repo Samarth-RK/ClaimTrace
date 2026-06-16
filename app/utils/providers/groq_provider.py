@@ -4,8 +4,10 @@ import asyncio
 import logging
 import os
 import time
+from typing import cast
 
 from groq import AsyncGroq  # noqa: PLC0415 — only provider import allowed here
+from groq.types.chat import ChatCompletionMessageParam
 
 from app.models import LLMMessage, LLMResponse
 
@@ -32,7 +34,9 @@ class _TokenBucket:
         while True:
             async with self._lock:
                 now = time.monotonic()
-                self._timestamps = [t for t in self._timestamps if now - t < self._window]
+                self._timestamps = [
+                    t for t in self._timestamps if now - t < self._window
+                ]
                 if len(self._timestamps) < self._rpm:
                     self._timestamps.append(now)
                     return
@@ -67,11 +71,13 @@ class GroqProvider:
         """Convert list[LLMMessage] to Groq format and call the API asynchronously."""
         await self._bucket.acquire()
 
-        # Groq supports system + user roles natively (OpenAI-compatible)
-        groq_messages = [
-            {"role": msg.role.value, "content": msg.content}
-            for msg in messages
-        ]
+        # Groq supports system + user roles natively (OpenAI-compatible).
+        # cast: the SDK expects typed ChatCompletionMessageParam TypedDicts;
+        # our role/content dicts are structurally compatible.
+        groq_messages = cast(
+            "list[ChatCompletionMessageParam]",
+            [{"role": msg.role.value, "content": msg.content} for msg in messages],
+        )
 
         # Note: Groq's json_object mode forces dict output, breaking agents that
         # expect arrays. Rely on prompt instructions ("Return JSON array only")

@@ -213,11 +213,15 @@ async def test_cea_12_normalised_span_unicode_variants(mock_provider):
     text = "The report covers 1939-1945 and the 'post-war' recovery period."
     # LLM returns span with en-dash (–) and curly quotes (‘’)
     llm_span = "report covers 1939–1945 and the ‘post-war’"
-    response = json.dumps([{
-        "text": "The report covers 1939-1945 and the post-war recovery period.",
-        "type": "historical",
-        "verbatim_span": llm_span,
-    }])
+    response = json.dumps(
+        [
+            {
+                "text": "The report covers 1939-1945 and the post-war recovery period.",
+                "type": "historical",
+                "verbatim_span": llm_span,
+            }
+        ]
+    )
     with patch(
         "app.agents.claim_extraction.call_llm_with_retry", new_callable=AsyncMock
     ) as mock_llm:

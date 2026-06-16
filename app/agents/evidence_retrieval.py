@@ -29,15 +29,58 @@ from app.utils.text import strip_html
 # ── Keyword-window extraction helpers ────────────────────────────────────────
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _KEYWORDS = re.compile(r"\b[a-zA-Z]{4,}\b")
-_STOP_WORDS = frozenset({
-    "about", "after", "also", "been", "both", "could", "each", "even",
-    "from", "have", "into", "just", "made", "many", "more", "most",
-    "much", "must", "only", "other", "over", "said", "same", "should",
-    "some", "such", "than", "that", "their", "them", "then", "there",
-    "these", "they", "this", "those", "through", "very", "well",
-    "were", "what", "when", "where", "which", "while", "will", "with",
-    "would",
-})
+_STOP_WORDS = frozenset(
+    {
+        "about",
+        "after",
+        "also",
+        "been",
+        "both",
+        "could",
+        "each",
+        "even",
+        "from",
+        "have",
+        "into",
+        "just",
+        "made",
+        "many",
+        "more",
+        "most",
+        "much",
+        "must",
+        "only",
+        "other",
+        "over",
+        "said",
+        "same",
+        "should",
+        "some",
+        "such",
+        "than",
+        "that",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "through",
+        "very",
+        "well",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "will",
+        "with",
+        "would",
+    }
+)
 
 logger = logging.getLogger(__name__)
 
@@ -293,8 +336,7 @@ def _extract_relevant_window(text: str, claim_text: str, window_chars: int) -> s
     page has no parseable sentences (very rare after strip_html).
     """
     claim_keywords = {
-        w.lower() for w in _KEYWORDS.findall(claim_text)
-        if w.lower() not in _STOP_WORDS
+        w.lower() for w in _KEYWORDS.findall(claim_text) if w.lower() not in _STOP_WORDS
     }
 
     sentences = [s.strip() for s in _SENTENCE_END.split(text) if len(s.strip()) > 30]
@@ -339,7 +381,9 @@ def _extract_relevant_window(text: str, claim_text: str, window_chars: int) -> s
     return window_text[:window_chars]
 
 
-async def _fetch_page_content(url: str, claim_text: str, client: httpx.AsyncClient) -> str:
+async def _fetch_page_content(
+    url: str, claim_text: str, client: httpx.AsyncClient
+) -> str:
     """Fetch URL; return a claim-relevant window of up to CONTENT_WINDOW_CHARS.
 
     Never raises — returns "" on timeout, HTTP error, or any exception so
@@ -355,7 +399,9 @@ async def _fetch_page_content(url: str, claim_text: str, client: httpx.AsyncClie
         if resp.status_code != 200:
             return ""
         full_text = strip_html(resp.text[:80_000])
-        return _extract_relevant_window(full_text, claim_text, timeouts.content_window_chars())
+        return _extract_relevant_window(
+            full_text, claim_text, timeouts.content_window_chars()
+        )
     except Exception:
         return ""
 
@@ -376,7 +422,9 @@ def _content_is_useful(content: str, claim_keywords: frozenset[str]) -> bool:
     return bool(claim_keywords & content_words)
 
 
-async def _augment_sources(sources: list[RawSource], claim_text: str) -> list[RawSource]:
+async def _augment_sources(
+    sources: list[RawSource], claim_text: str
+) -> list[RawSource]:
     """Replace Serper snippets with claim-relevant page content where a fetch succeeds.
 
     All pages are fetched in parallel (3 s per-page timeout inside
@@ -389,8 +437,7 @@ async def _augment_sources(sources: list[RawSource], claim_text: str) -> list[Ra
     timeout, or zero keyword overlap.
     """
     claim_keywords = frozenset(
-        w.lower() for w in _KEYWORDS.findall(claim_text)
-        if w.lower() not in _STOP_WORDS
+        w.lower() for w in _KEYWORDS.findall(claim_text) if w.lower() not in _STOP_WORDS
     )
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(4.0)) as client:

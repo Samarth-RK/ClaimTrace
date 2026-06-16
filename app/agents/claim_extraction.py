@@ -141,7 +141,9 @@ async def extract_claims(
         # nouns that lower langdetect confidence without making the article
         # non-English.  Skip detection for short texts (< 40 chars).
         if len(llm_text) >= 40 and not is_english(llm_text, threshold=0.7):
-            logger.info("claim_extraction: language gate rejected text → language_not_supported")
+            logger.info(
+                "claim_extraction: language gate rejected text → language_not_supported"
+            )
             return "language_not_supported"
 
         # Step 3: LLM extraction call
