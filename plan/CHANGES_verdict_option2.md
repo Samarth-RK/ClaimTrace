@@ -32,22 +32,21 @@ Confidence switched from "always deterministic" to the **calibrated LLM confiden
 > keys off error_flag → UNVERIFIABLE). The deterministic rule is still the *confidence*
 > fallback and the floor source.
 
-## Measurement status (IMPORTANT)
+## Measurement status — DONE (updated 2026-06-17)
 
-The before/after golden numbers were **not** captured: the Gemini **free tier allows only
-20 requests/day** (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`, confirmed for
-`gemini-2.5-flash` and `gemini-2.5-flash-lite`). One golden claim costs ~6–15 LLM
-requests, so a 16-claim run exhausts the daily quota. Getting the empirical delta needs
-**billing enabled** (or a higher-quota key). The runner was upgraded so a *single* run
-prints both Option-2 and reconstructed-deterministic accuracy:
+The before/after numbers **were captured** — on **Groq** (`llama-3.3-70b-versatile`,
+`SKIP_LLM_QUERY_GEN=true`), not Gemini, because Gemini's free tier (20 req/day) can't finish a
+35-claim run. Recorded as `groq-baseline-full` in `tests/golden_set/results_history.json`:
+
+> **Option 2 = 74.3% (26/35) vs deterministic-override = 48.6% (17/35), +25.7 pp** on identical
+> evidence. Per-type Option 2: FALSE 7/9 · VERIFIED 8/8 · MISLEADING_CONTEXT 5/5 · UNVERIFIABLE
+> 5/6 · DISPUTED 1/7 (the sole regression — the known one-sided-retrieval issue).
+
+Full report: `docs/verdict_option2_measurement.md`. Forward plan: `plan/ROADMAP.md`.
 
 ```
-PYTHONPATH=. GEMINI_MODEL=gemini-2.5-flash-lite GEMINI_RPM_LIMIT=8 \
-  .venv/Scripts/python.exe scripts/run_golden_local.py option2
+.venv/Scripts/python.exe scripts/run_golden_local.py <label>   # Groq; reconstructs both numbers
 ```
-
-`tests/golden_set/results_history.json` is currently `[]` (the two attempted baselines
-were quota-contaminated and removed).
 
 ---
 
@@ -142,4 +141,4 @@ tests to the deterministic-confidence / override assertions.
   is a pre-existing concurrency flake; passes in isolation).
 - `mypy app/ --ignore-missing-imports`, `ruff check app/ tests/`,
   `lint-imports --config .importlinter` → clean.
-- Empirical golden before/after → **pending billing/quota** (see Measurement status).
+- Empirical golden before/after → **DONE**: Option 2 74.3% vs deterministic 48.6% (`groq-baseline-full`, Groq). See Measurement status above + `docs/verdict_option2_measurement.md`.

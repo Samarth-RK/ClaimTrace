@@ -4,14 +4,22 @@ import pytest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
-from app.models import Claim, ClaimType, LLMProvider, LLMResponse, RawSource
+from app.models import (
+    Claim,
+    ClaimType,
+    LLMProvider,
+    LLMResponse,
+    RankedSource,
+    RawSource,
+    SourceRole,
+)
 from app.utils.domain_tiers import get_domain_credibility
 from app.utils.recency import (
     compute_composite_score,
     get_recency_score,
     get_weight_vector,
 )
-from app.agents.evidence_ranking import rank_evidence
+from app.agents.evidence_ranking import _reserve_opposing_slot, rank_evidence
 
 now = datetime.now(timezone.utc)
 
@@ -199,3 +207,56 @@ def test_rnk_12_historical_weight_vector():
     score = compute_composite_score(8.0, 7.0, 9.0, ClaimType.HISTORICAL)
     # (8.0 * 0.65) + (7.0 * 0.35) + (9.0 * 0.00) = 5.2 + 2.45 + 0.0 = 7.65
     assert abs(score - 7.65) < 0.01
+
+
+# ── Step 2 (handoff Option 1): reserve a top-5 slot for an opposing source ───
+def make_ranked(
+    i: int, composite: float, role: SourceRole = SourceRole.SUPPORTING
+) -> RankedSource:
+    return RankedSource(
+        url=f"https://example{i}.com/a",
+        title=f"Source {i}",
+        snippet="snippet of sufficient length to pass validation.",
+        domain=f"example{i}.com",
+        published_at=None,
+        retrieved_at=now,
+        credibility_score=composite,
+        relevance_score=composite,
+        recency_score=composite,
+        composite_score=composite,
+        role=role,
+        recency_estimated=False,
+        summary="summary",
+        domain_unknown=False,
+    )
+
+
+def test_reserve_opposing_promotes_dissent_into_top5():
+    # 5 strong SUPPORTING + 1 weak CONTRADICTING below the cut.
+    ranked = [make_ranked(i, 9.0 - i * 0.1) for i in range(5)]
+    contra = make_ranked(99, 4.0, SourceRole.CONTRADICTING)
+    result = _reserve_opposing_slot(ranked + [contra])
+
+    assert len(result) == 5
+    assert contra in result, "opposing source must be promoted into the top-5"
+    # The weakest original SUPPORTING source (composite 8.6) was displaced.
+    assert ranked[4] not in result
+    # Still sorted by composite descending.
+    assert [s.composite_score for s in result] == sorted(
+        (s.composite_score for s in result), reverse=True
+    )
+
+
+def test_reserve_opposing_noop_when_dissent_already_in_top5():
+    ranked = [make_ranked(i, 9.0 - i) for i in range(4)]
+    contra = make_ranked(50, 5.0, SourceRole.CONTRADICTING)  # makes the top-5
+    result = _reserve_opposing_slot(ranked + [contra])
+    assert result == (ranked + [contra])[:5]
+    assert contra in result
+
+
+def test_reserve_opposing_noop_when_no_dissent_exists():
+    ranked = [make_ranked(i, 9.0 - i * 0.1) for i in range(7)]  # all SUPPORTING
+    result = _reserve_opposing_slot(ranked)
+    assert result == ranked[:5]
+    assert all(s.role == SourceRole.SUPPORTING for s in result)

@@ -1,5 +1,12 @@
 # Plan: Fix DISPUTED Verdict Accuracy
 
+> ✅ **STATUS (2026-06-17): Fixes 1–3 IMPLEMENTED & committed (`3b99665`).** They moved DISPUTED
+> 1/7 → **2/7** on a `--filter=disputed` re-test — below the ≥4/7 target. Root cause confirmed:
+> two-sided retrieval is **insufficient** because dissent sources get out-ranked out of the top-5.
+> **Superseded by [`plan/ROADMAP.md`](./ROADMAP.md) §4.2** — the next step is reserving a top-5
+> slot for an opposing source in ranking (handoff Option 1), not more retrieval-query work.
+> This file is retained for its root-cause analysis (still accurate).
+
 > Revised 2026-06-15 after reading the actual verdict/context/retrieval code. The first
 > draft's root cause was wrong (it assumed the LLM judge sees the deterministic advisory
 > verdict — it does NOT). This version is grounded in the real prompts and the

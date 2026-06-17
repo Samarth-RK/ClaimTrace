@@ -11,7 +11,31 @@ import { ReasoningPanel } from "../ReasoningPanel";
 import { ClaimCard } from "../ClaimCard";
 import { RequestError } from "../RequestError";
 import { FIXTURE_ALL_VERDICTS } from "../../fixtures";
-import type { Verdict } from "../../types";
+import type { RankedSource, Verdict } from "../../types";
+
+function mkSource(
+  domain: string,
+  role: RankedSource["role"],
+  extra: Partial<RankedSource> = {},
+): RankedSource {
+  return {
+    url: `https://${domain}/x`,
+    title: `Report from ${domain}`,
+    snippet: "Evidence snippet of sufficient length to pass.",
+    domain,
+    published_at: null,
+    retrieved_at: "2024-01-15T10:00:00Z",
+    credibility_score: 7.0,
+    relevance_score: 8.0,
+    recency_score: 9.0,
+    composite_score: 7.0,
+    role,
+    recency_estimated: false,
+    summary: "s",
+    domain_unknown: false,
+    ...extra,
+  };
+}
 
 const ALL: Verdict[] = ["VERIFIED", "FALSE", "DISPUTED", "MISLEADING_CONTEXT", "UNVERIFIABLE"];
 
@@ -119,6 +143,51 @@ describe("AC-18 ClaimCard error isolation", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
     // Valid verdict badges still render
     expect(screen.getAllByRole("status").length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+// ── Step 1: transparency display — source grouping, tier/unknown flags, tally ─
+describe("Step 1 SourceList grouping & flags", () => {
+  it("groups sources by stance with counts", () => {
+    const sources = [
+      mkSource("a.com", "SUPPORTING"),
+      mkSource("b.com", "SUPPORTING"),
+      mkSource("c.com", "CONTRADICTING"),
+      mkSource("d.com", "NEUTRAL"),
+    ];
+    render(<SourceList sources={sources} />);
+    expect(screen.getByText("Supporting (2)")).toBeInTheDocument();
+    expect(screen.getByText("Opposing (1)")).toBeInTheDocument();
+    expect(screen.getByText("Neutral (1)")).toBeInTheDocument();
+    expect(screen.getAllByRole("link").length).toBe(4);
+  });
+
+  it("flags an unverified (unknown) domain and shows a credibility tier", () => {
+    render(
+      <SourceList
+        sources={[mkSource("rando.xyz", "SUPPORTING", { credibility_score: 4.5, domain_unknown: true })]}
+      />,
+    );
+    expect(screen.getByText(/unverified source/i)).toBeInTheDocument();
+    expect(screen.getByText("low")).toBeInTheDocument(); // 4.5 → low tier
+  });
+});
+
+describe("Step 1 ClaimCard evidence tally", () => {
+  it("shows support / contradict / neutral counts from the sources", () => {
+    const base = FIXTURE_ALL_VERDICTS.verdicts[0];
+    const verdict = {
+      ...base,
+      sources: [
+        mkSource("a.com", "SUPPORTING"),
+        mkSource("b.com", "SUPPORTING"),
+        mkSource("c.com", "CONTRADICTING"),
+      ],
+    };
+    render(<ClaimCard verdict={verdict} />);
+    expect(screen.getByText("2 support")).toBeInTheDocument();
+    expect(screen.getByText("1 contradict")).toBeInTheDocument();
+    expect(screen.getByText("0 neutral")).toBeInTheDocument();
   });
 });
 

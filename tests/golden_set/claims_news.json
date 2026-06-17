@@ -1,0 +1,93 @@
+[
+  {
+    "id": "news-false-01",
+    "claim_text": "The 2020 US presidential election was stolen through widespread voter fraud.",
+    "type": "political",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Attempts_to_overturn_the_2020_United_States_presidential_election"
+  },
+  {
+    "id": "news-false-02",
+    "claim_text": "Wind turbines cause cancer.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Wind_turbine_syndrome"
+  },
+  {
+    "id": "news-false-03",
+    "claim_text": "Immigrants to the United States commit violent crimes at higher rates than native-born citizens.",
+    "type": "political",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Immigration_and_crime"
+  },
+  {
+    "id": "news-verified-01",
+    "claim_text": "Russia launched a full-scale invasion of Ukraine in February 2022.",
+    "type": "political",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine"
+  },
+  {
+    "id": "news-verified-02",
+    "claim_text": "The US Federal Reserve raised interest rates multiple times during 2022 to combat inflation.",
+    "type": "economic",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Federal_funds_rate"
+  },
+  {
+    "id": "news-verified-03",
+    "claim_text": "Global average surface temperature has risen since the late 19th century.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Instrumental_temperature_record"
+  },
+  {
+    "id": "news-disputed-01",
+    "claim_text": "Rent control improves long-term housing affordability.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Rent_regulation"
+  },
+  {
+    "id": "news-disputed-02",
+    "claim_text": "Charter schools produce better student outcomes than traditional public schools.",
+    "type": "other",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Charter_school"
+  },
+  {
+    "id": "news-disputed-03",
+    "claim_text": "A universal basic income reduces poverty without reducing employment.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Universal_basic_income"
+  },
+  {
+    "id": "news-misleading-01",
+    "claim_text": "Electric vehicles produce zero emissions.",
+    "type": "other",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Environmental_aspects_of_the_electric_car"
+  },
+  {
+    "id": "news-misleading-02",
+    "claim_text": "The United States has recorded more COVID-19 deaths than any other country.",
+    "type": "medical",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/COVID-19_pandemic_death_rates_by_country"
+  },
+  {
+    "id": "news-unverifiable-01",
+    "claim_text": "The global economy will enter a recession within the next six months.",
+    "type": "economic",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Recession"
+  },
+  {
+    "id": "news-unverifiable-02",
+    "claim_text": "A government agency is secretly hiding evidence of contact with extraterrestrial life.",
+    "type": "other",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Unidentified_flying_object"
+  }
+]

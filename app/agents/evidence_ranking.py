@@ -99,10 +99,11 @@ async def _rank_evidence_inner(
         rec, rec_est = get_recency_score(
             source.published_at, source.retrieved_at, claim.type
         )
-        # Display summary kept at 500 chars; LLM gets 600 chars (focused keyword
-        # window content — small enough for Flash Lite, better than Serper snippet)
+        # Step 3 — the LLM relevance/role scorer (the #1 verdict input) gets the
+        # full claim-relevant window (RANKING_CONTENT_CHARS, ~1800 ≈ ~450 tokens),
+        # not a 600-char meta-description. Display summary stays at 500 for the UI.
         display_summary = source.snippet[:500]
-        llm_content = source.snippet[:600]
+        llm_content = source.snippet[: timeouts.ranking_content_chars()]
         score_map[url_str] = (cred, domain_unknown, rec, rec_est, display_summary)
         pre_scored.append(
             {
@@ -277,4 +278,30 @@ def _assemble_ranked(
         )
 
     ranked.sort(key=lambda s: s.composite_score, reverse=True)
-    return ranked[:5]
+    return _reserve_opposing_slot(ranked)
+
+
+def _reserve_opposing_slot(ranked: list[RankedSource]) -> list[RankedSource]:
+    """Step 2 (handoff Option 1) — guarantee the top-5 includes a CONTRADICTING source
+    when one exists anywhere in the ranked pool, so the verdict judge can see both sides
+    of a genuinely-disputed claim.
+
+    Rationale (confirmed DISPUTED root cause): for contested claims the dissenting
+    sources tend to score lower on credibility/composite and get out-ranked out of the
+    top-5, leaving the judge an all-supporting view → DISPUTED can never be detected.
+    When the natural top-5 has no CONTRADICTING source but one exists below the cut,
+    swap the weakest top-5 source for the highest-composite opposing source. No-op when
+    the top-5 already contains dissent, or when no dissent exists anywhere.
+    """
+    top5 = ranked[:5]
+    if len(ranked) <= 5:
+        return top5
+    if any(s.role == SourceRole.CONTRADICTING for s in top5):
+        return top5
+    overflow_contra = [s for s in ranked[5:] if s.role == SourceRole.CONTRADICTING]
+    if not overflow_contra:
+        return top5
+    best_contra = max(overflow_contra, key=lambda s: s.composite_score)
+    reserved = top5[:4] + [best_contra]
+    reserved.sort(key=lambda s: s.composite_score, reverse=True)
+    return reserved

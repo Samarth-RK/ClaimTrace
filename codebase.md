@@ -451,7 +451,7 @@ HTTP-level contract tests (CT-01…CT-10). Assert §6.1 envelope shape, error co
 SEC-01…09: CORS origin validation, hashed-IP rate limit, input sanitisation, no PII in logs, idempotency key handling.
 
 ### `tests/golden_set/`
-Accuracy baseline: 16-claim seed (`claims.json`). Runner compares verdicts against expected outcomes; target ≥ 85%.
+Accuracy baseline: 35-claim real-world misinformation set (`claims.json`); baseline `groq-baseline-full` = Option 2 74.3%. Runner (`scripts/run_golden_local.py`, Groq) compares verdicts against expected outcomes; target ≥ 85%. Canonical plan: `plan/ROADMAP.md`.
 
 ---
 

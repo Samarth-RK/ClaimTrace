@@ -242,6 +242,32 @@ async def test_vs_07_context_risk_clear(mock_provider):
     assert result.context_gap is None
 
 
+# UT-VS-04b: Step 4 — support/contradiction are credibility-WEIGHTED, not counted.
+# One strong SUPPORTING source (composite 9.0) outweighs two weak CONTRADICTING
+# sources (composite 3.5 each): support 9/16=0.56 (count would say 1/3=0.33).
+@pytest.mark.asyncio
+async def test_vs_04b_credibility_weighted_scores(mock_provider):
+    sources = [
+        make_source("https://nature.com/1", 9.0, SourceRole.SUPPORTING, composite=9.0),
+        make_source(
+            "https://blog.example/1", 3.5, SourceRole.CONTRADICTING, composite=3.5
+        ),
+        make_source(
+            "https://blog.example/2", 3.5, SourceRole.CONTRADICTING, composite=3.5
+        ),
+    ]
+    with patch(
+        "app.agents.verdict_synthesizer.call_llm_with_retry", new_callable=AsyncMock
+    ) as mock_llm:
+        mock_llm.return_value = good_llm_response("VERIFIED")
+        result = await synthesise_verdict(
+            make_claim(), sources, None, no_conflict(), [], mock_provider
+        )
+    # 9/(9+3.5+3.5)=0.5625 → 0.56 ; contradiction 7/16=0.4375 → 0.44
+    assert "support=0.56" in result.reasoning_chain.step_metrics
+    assert "contradiction=0.44" in result.reasoning_chain.step_metrics
+
+
 # ── Verdict rule tests (deterministic, call _apply_verdict_rules directly) ───
 
 

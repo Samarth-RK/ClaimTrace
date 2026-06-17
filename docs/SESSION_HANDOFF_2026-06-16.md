@@ -1,5 +1,8 @@
 # Session Handoff — DISPUTED Fix Attempt (2026-06-16)
 
+> ℹ️ **Folded into `plan/ROADMAP.md` §4.2** (the DISPUTED options 1–5 + recommendation live there
+> now). Fixes 1–3 are since committed (`3b99665`). Kept as the decision record for the options.
+
 Branch: `spec/layered-credibility`. All changes **uncommitted**. Read this, research a bit, then decide which option below to pursue.
 
 ---

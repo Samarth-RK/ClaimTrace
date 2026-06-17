@@ -250,6 +250,26 @@ body {
 .ct-role[data-role="CONTRADICTING"] { color: var(--ct-contradicting); }
 .ct-role[data-role="NEUTRAL"] { color: var(--ct-neutral); }
 
+/* Source grouping by stance + per-source credibility tier / flags (Step 1 transparency) */
+.ct-source-group { display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.ct-source-group-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.ct-source-group-label[data-role="SUPPORTING"] { color: var(--ct-supporting); }
+.ct-source-group-label[data-role="CONTRADICTING"] { color: var(--ct-contradicting); }
+.ct-source-group-label[data-role="NEUTRAL"] { color: var(--ct-neutral); }
+.ct-source-ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ct-space-2); }
+.ct-tier { font-size: 9.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.ct-tier[data-tier="high"] { color: var(--ct-supporting); }
+.ct-tier[data-tier="medium"] { color: var(--ct-text-muted); }
+.ct-tier[data-tier="low"] { color: var(--ct-disputed); }
+.ct-tier[data-tier="very low"] { color: var(--ct-contradicting); }
+.ct-unknown, .ct-rec { color: var(--ct-disputed); }
+
+/* Evidence support/contradict/neutral tally (Step 1 transparency) */
+.ct-tally { display: inline-flex; gap: var(--ct-space-3); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.ct-tally-seg[data-role="SUPPORTING"] { color: var(--ct-supporting); }
+.ct-tally-seg[data-role="CONTRADICTING"] { color: var(--ct-contradicting); }
+.ct-tally-seg[data-role="NEUTRAL"] { color: var(--ct-neutral); }
+
 /* Loading (FR-7) */
 .ct-loading { display: flex; flex-direction: column; gap: var(--ct-space-3); padding: var(--ct-space-2); }
 .ct-stage { display: flex; align-items: center; gap: var(--ct-space-3); font-size: 13px; color: var(--ct-text-dim); }

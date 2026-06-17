@@ -1,3 +1,6 @@
+> ⛔ **SUPERSEDED (historical) → current state in `docs/SESSION_HANDOFF_2026-06-16.md` and the
+> canonical plan `plan/ROADMAP.md`.** Kept for history; do not act on its "next steps."
+
 # Session Handoff — Groq Provider + Golden Run + Sidebar Fixes (2026-06-15)
 
 Read this first next session. Branch: `spec/layered-credibility`. Everything is **uncommitted**.

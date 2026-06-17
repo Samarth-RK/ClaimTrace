@@ -1,3 +1,6 @@
+> ⛔ **SUPERSEDED (historical) → current state in `docs/SESSION_HANDOFF_2026-06-16.md` and the
+> canonical plan `plan/ROADMAP.md`.** Kept for history; do not act on its "next steps."
+
 # Session Handoff — Verdict "Option 2" + Misinformation Golden Set (2026-06-14)
 
 Read this first next session. Everything below is **uncommitted** on branch

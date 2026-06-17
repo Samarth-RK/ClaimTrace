@@ -396,7 +396,7 @@ def get_domain_credibility(domain: str) -> tuple[float, bool]:
       1. Exact-domain lookup (curated table + WP:RSP-informed expansion).
       2. Suffix-pattern lookup (blogs / Substack / etc.).
       3. Structural TLD heuristic (.gov/.edu/.mil/.int — restricted registration).
-      4. Generic unknown default (4.0, flagged domain_unknown=True).
+      4. Generic unknown default (4.5, flagged domain_unknown=True).
     Steps 1–3 set domain_unknown=False (the domain WAS classified); only step 4 flags.
     """
     # 1. Exact match

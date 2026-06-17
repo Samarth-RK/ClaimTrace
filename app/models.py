@@ -39,7 +39,9 @@ class Claim(BaseModel):
 class RawSource(BaseModel):
     url: str  # validated as HTTP(S) URL; using str for flexibility with Pydantic HttpUrl serialisation
     title: str = Field(max_length=500)
-    snippet: str = Field(min_length=20, max_length=1000)
+    # max_length must be >= timeouts.content_window_chars() (the augmented keyword
+    # window stored here). 4000 gives headroom for paid-model CONTENT_WINDOW_CHARS bumps.
+    snippet: str = Field(min_length=20, max_length=4000)
     domain: str
     published_at: datetime | None = None
     retrieved_at: datetime

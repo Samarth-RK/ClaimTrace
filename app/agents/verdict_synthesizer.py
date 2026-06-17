@@ -208,8 +208,24 @@ async def _run(
     support_count = sum(1 for s in top5 if s.role == SourceRole.SUPPORTING)
     contradict_count = sum(1 for s in top5 if s.role == SourceRole.CONTRADICTING)
 
-    support_score = support_count / n if n else 0.0
-    contradiction_score = contradict_count / n if n else 0.0
+    # Step 4 — credibility-weighted support/contradiction (§8.7): weight each source's
+    # vote by its composite_score so a high-credibility source (CDC, Nature) outweighs
+    # several weak unknown blogs, instead of one-source-one-vote. Falls back to the
+    # count fraction only if every composite is 0. agreement_factor still keys off the
+    # raw contradict COUNT ("is there any dissent at all").
+    total_weight = sum(s.composite_score for s in top5)
+    support_weight = sum(
+        s.composite_score for s in top5 if s.role == SourceRole.SUPPORTING
+    )
+    contradict_weight = sum(
+        s.composite_score for s in top5 if s.role == SourceRole.CONTRADICTING
+    )
+    if total_weight > 0:
+        support_score = support_weight / total_weight
+        contradiction_score = contradict_weight / total_weight
+    else:
+        support_score = support_count / n if n else 0.0
+        contradiction_score = contradict_count / n if n else 0.0
     context_risk = 1.0 if context_gap else 0.0
     avg_credibility = sum(s.composite_score for s in top5) / n if n else 0.0
 
@@ -300,8 +316,31 @@ async def _run(
         "  or because a minority of low-credibility sources object. Settled findings\n"
         "  backed by high-credibility consensus remain VERIFIED or FALSE even if\n"
         "  fringe disagreement exists.\n\n"
+        "Hard decision rule (apply before answering):\n"
+        "- Before choosing DISPUTED, ask: is there explicit evidence on BOTH sides among\n"
+        "  the sources (at least one supporting AND at least one credible contradicting or\n"
+        "  qualifying source)? If YES → DISPUTED. If NO, but the claim is literally true\n"
+        "  while omitting key context → MISLEADING_CONTEXT.\n"
+        "- Never label DISPUTED without describing both sides; never label\n"
+        "  MISLEADING_CONTEXT without naming the specific missing context.\n\n"
+        "Your 'reasoning' must be evidence-tied and follow the template for the verdict:\n"
+        "- VERIFIED / FALSE: state what the credible sources show and the decisive evidence.\n"
+        "- MISLEADING_CONTEXT: 'Evidence supports [core claim], but the statement omits\n"
+        "  [missing context]. This matters because [impact on interpretation].'\n"
+        "- DISPUTED: 'Some sources find [position A], while others find [position B]. The\n"
+        "  disagreement centers on [core disputed issue].'\n\n"
+        "Worked examples:\n"
+        "- 'Rent control improves housing affordability' — one source shows lower rents for\n"
+        "  current tenants, another shows reduced housing supply → DISPUTED: 'Some sources\n"
+        "  find rent control lowers rents for current tenants, while others find it reduces\n"
+        "  supply over time. The disagreement centers on its long-term effect on affordability.'\n"
+        "- 'The US has more COVID-19 deaths than any country' — sources confirm the absolute\n"
+        "  total but note higher per-capita rates elsewhere → MISLEADING_CONTEXT: 'Evidence\n"
+        "  supports that the US has the highest absolute death count, but the statement omits\n"
+        "  population size. This matters because several countries have higher per-capita rates.'\n\n"
         "Return JSON only — no markdown, no preamble:\n"
-        '{"verdict": "...", "confidence": 0.0-1.0, "reasoning": "one paragraph max"}'
+        '{"verdict": "...", "confidence": 0.0-1.0, '
+        '"reasoning": "2-4 sentences following the template above"}'
     )
     base_user_content = (
         f"Claim: {claim.text}\n\n"

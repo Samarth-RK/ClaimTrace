@@ -91,23 +91,36 @@ def verdict_arbiter() -> float:
     return _seconds("VERDICT_ARBITER_TIMEOUT_S", 1.5)
 
 
-# ── Retrieval content-quality knobs ──────────────────────────────────────────
-# These control how much page content reaches the LLM relevance scorer.
-# Defaults are tuned for gemini-2.5-flash-lite (smaller model, shorter prompts).
-# Bump CONTENT_WINDOW_CHARS to 4000–6000 and MAX_SOURCES_RANKED to 25–30
-# when switching to a paid/larger model (Gemini Flash, Claude Sonnet, etc.).
+# ── Retrieval content-quality knobs (Step 3 — passage sizing for the ranker) ──
+# These control how much page content reaches the LLM relevance/role scorer — the
+# #1 verdict input. Defaults land in the RAG accuracy sweet spot (~450 tokens ×
+# ~8 sources): big enough to carry the stance signal, small enough to stay cheap
+# and avoid "lost in the middle". Bump CONTENT_WINDOW_CHARS / RANKING_CONTENT_CHARS
+# to ~3000+ and MAX_SOURCES_RANKED to ~15 only on a paid/larger model.
 
 
 def content_window_chars() -> int:
-    """Max chars of page content extracted per source (keyword-window target).
+    """Max chars of page content extracted + STORED per source (keyword window).
 
-    This controls how much of the article we STORE in source.snippet.
-    The ranking LLM only sees 600 chars regardless (see evidence_ranking.py).
-    Raise for future paid-model experiments; Flash Lite default is 600.
+    Must be >= ranking_content_chars(), otherwise the ranker can't see the full
+    window (it sends min(stored snippet, RANKING_CONTENT_CHARS)).
     """
-    return _int("CONTENT_WINDOW_CHARS", 600)
+    return _int("CONTENT_WINDOW_CHARS", 1800)
+
+
+def ranking_content_chars() -> int:
+    """Max chars of each source's snippet sent to the LLM relevance/role scorer.
+
+    ~1800 chars ≈ ~450 tokens — the per-passage RAG sweet spot. The display
+    summary stays at 500 chars (UI) regardless. Lower for free-tier token budgets.
+    """
+    return _int("RANKING_CONTENT_CHARS", 1800)
 
 
 def max_sources_ranked() -> int:
-    """Max sources sent to the LLM relevance scorer (top-N by credibility)."""
-    return _int("MAX_SOURCES_RANKED", 15)
+    """Max sources sent to the LLM relevance scorer (top-N by credibility).
+
+    Default 8 — the top-k accuracy sweet spot; keeps the ranking call's token
+    cost bounded. Raise on a paid/larger model.
+    """
+    return _int("MAX_SOURCES_RANKED", 8)

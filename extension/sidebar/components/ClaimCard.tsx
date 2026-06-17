@@ -4,6 +4,7 @@ import type { ClaimVerdict } from "../types";
 import { StatusPill } from "./StatusPill";
 import { ReasoningPanel } from "./ReasoningPanel";
 import { ErrorCard } from "./ErrorCard";
+import { tallyRoles } from "../lib/sourceDisplay";
 
 export function ClaimCard({
   verdict,
@@ -22,6 +23,7 @@ export function ClaimCard({
       ? verdict.sources.reduce((s, src) => s + src.composite_score, 0) /
         verdict.sources.length
       : null;
+  const tally = verdict.sources.length > 0 ? tallyRoles(verdict.sources) : null;
 
   return (
     <article className="ct-card" aria-label={`Claim ${index ?? ""}: ${verdict.verdict}`}>
@@ -61,6 +63,25 @@ export function ClaimCard({
             <span className="ct-dv">
               {verdict.sources.length} checked
               {avgCred !== null ? ` · avg ${avgCred.toFixed(1)}` : ""}
+            </span>
+          </div>
+        )}
+        {tally && (
+          <div className="ct-detail-kv">
+            <span className="ct-dk">Evidence</span>
+            <span
+              className="ct-dv ct-tally"
+              aria-label={`${tally.supporting} supporting, ${tally.contradicting} contradicting, ${tally.neutral} neutral sources`}
+            >
+              <span className="ct-tally-seg" data-role="SUPPORTING">
+                {tally.supporting} support
+              </span>
+              <span className="ct-tally-seg" data-role="CONTRADICTING">
+                {tally.contradicting} contradict
+              </span>
+              <span className="ct-tally-seg" data-role="NEUTRAL">
+                {tally.neutral} neutral
+              </span>
             </span>
           </div>
         )}

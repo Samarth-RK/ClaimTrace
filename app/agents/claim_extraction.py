@@ -62,14 +62,26 @@ Do NOT extract:
 ✗ Vague generalities with no concrete content ("many people believe", "this is significant")
 ✗ Noun phrases or sentence fragments — only full sentences
 
+DECONTEXTUALIZE — make each claim's "text" a STANDALONE, searchable sentence:
+- Resolve pronouns and vague references ("it", "they", "this", "the company", "the country")
+  to the actual named entity from the surrounding text.
+- Pull the relevant subject, place, and time period INTO the claim text, even when those
+  words are not all contiguous in the source, so the claim can be verified on its own.
+- A claim like "It rose 8% last year" is useless to a fact-checker — rewrite it to
+  "US inflation rose about 8% in 2022" using the article's context.
+
 For verbatim_span: copy a SHORT PHRASE of 5–15 words EXACTLY as it appears in the input.
+The "text" field may be rephrased/expanded for standalone clarity, but the "verbatim_span"
+MUST be copied verbatim from the input — it is the anchor proving the claim is in the source.
 
 Examples:
 [
   {"text": "Vaccines cause autism in children.", "type": "medical", "verbatim_span": "Vaccines cause autism in children"},
   {"text": "The Eiffel Tower stands 330 metres tall.", "type": "other", "verbatim_span": "stands 330 metres tall"},
   {"text": "Cutting tax rates always increases government revenue.", "type": "economic", "verbatim_span": "Cutting tax rates always increases government revenue"},
-  {"text": "Homework improves academic achievement for primary-school children.", "type": "other", "verbatim_span": "Homework improves academic achievement"}
+  {"text": "Homework improves academic achievement for primary-school children.", "type": "other", "verbatim_span": "Homework improves academic achievement"},
+  {"text": "US inflation rose about 8% in 2022.", "type": "economic", "verbatim_span": "rose 8% last year"},
+  {"text": "Russia launched a full-scale invasion of Ukraine in February 2022.", "type": "political", "verbatim_span": "full-scale invasion of Ukraine"}
 ]
 
 Claim types: "economic", "scientific", "historical", "political", "medical", "other"
