@@ -786,5 +786,581 @@
         "type": "economic"
       }
     ]
+  },
+  {
+    "date": "2026-06-17T18:59:34.706444+00:00",
+    "label": "v2-clean-baseline",
+    "mode": "local",
+    "accuracy": 0.52,
+    "accuracy_deterministic": 0.36,
+    "per_type": {
+      "FALSE": 0.8,
+      "VERIFIED": 1.0,
+      "MISLEADING_CONTEXT": 0.0,
+      "DISPUTED": 0.6667,
+      "UNVERIFIABLE": 0.25
+    },
+    "total": 25,
+    "rows": [
+      {
+        "id": "false-01",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "false-02",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "political"
+      },
+      {
+        "id": "false-03",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "false-04",
+        "expected": "FALSE",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "false-05",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "verified-01",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "medical"
+      },
+      {
+        "id": "verified-02",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "political"
+      },
+      {
+        "id": "verified-03",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "scientific"
+      },
+      {
+        "id": "misleading-01",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "UNVERIFIABLE",
+        "type": "other"
+      },
+      {
+        "id": "verified-04",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "medical"
+      },
+      {
+        "id": "disputed-01",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-02",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-03",
+        "expected": "DISPUTED",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-04",
+        "expected": "DISPUTED",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "scientific"
+      },
+      {
+        "id": "disputed-05",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "other"
+      },
+      {
+        "id": "disputed-06",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-02",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-03",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "misleading-04",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-05",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "political"
+      },
+      {
+        "id": "misleading-06",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "scientific"
+      },
+      {
+        "id": "unverifiable-01",
+        "expected": "UNVERIFIABLE",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      },
+      {
+        "id": "unverifiable-02",
+        "expected": "UNVERIFIABLE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "political"
+      },
+      {
+        "id": "unverifiable-03",
+        "expected": "UNVERIFIABLE",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "scientific"
+      },
+      {
+        "id": "unverifiable-04",
+        "expected": "UNVERIFIABLE",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      }
+    ]
+  },
+  {
+    "date": "2026-06-18T07:49:23.242237+00:00",
+    "label": "v2-after-p1",
+    "mode": "local",
+    "accuracy": 0.6,
+    "accuracy_deterministic": 0.44,
+    "per_type": {
+      "FALSE": 0.8,
+      "VERIFIED": 1.0,
+      "MISLEADING_CONTEXT": 0.0,
+      "DISPUTED": 0.8333,
+      "UNVERIFIABLE": 0.5
+    },
+    "total": 25,
+    "rows": [
+      {
+        "id": "false-01",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "medical"
+      },
+      {
+        "id": "false-02",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "political"
+      },
+      {
+        "id": "false-03",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "false-04",
+        "expected": "FALSE",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "false-05",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "verified-01",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "medical"
+      },
+      {
+        "id": "verified-02",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "political"
+      },
+      {
+        "id": "verified-03",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "scientific"
+      },
+      {
+        "id": "misleading-01",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "UNVERIFIABLE",
+        "type": "other"
+      },
+      {
+        "id": "verified-04",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "medical"
+      },
+      {
+        "id": "disputed-01",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-02",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-03",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-04",
+        "expected": "DISPUTED",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "scientific"
+      },
+      {
+        "id": "disputed-05",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "other"
+      },
+      {
+        "id": "disputed-06",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-02",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "VERIFIED",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-03",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "VERIFIED",
+        "got_deterministic": "UNVERIFIABLE",
+        "type": "scientific"
+      },
+      {
+        "id": "misleading-04",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-05",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "political"
+      },
+      {
+        "id": "misleading-06",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "scientific"
+      },
+      {
+        "id": "unverifiable-01",
+        "expected": "UNVERIFIABLE",
+        "got": "DISPUTED",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      },
+      {
+        "id": "unverifiable-02",
+        "expected": "UNVERIFIABLE",
+        "got": "FALSE",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "political"
+      },
+      {
+        "id": "unverifiable-03",
+        "expected": "UNVERIFIABLE",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "scientific"
+      },
+      {
+        "id": "unverifiable-04",
+        "expected": "UNVERIFIABLE",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      }
+    ]
+  },
+  {
+    "date": "2026-06-19T04:52:57.428229+00:00",
+    "label": "v2-after-p1-p2",
+    "mode": "local",
+    "accuracy": 0.64,
+    "accuracy_deterministic": 0.44,
+    "per_type": {
+      "FALSE": 0.8,
+      "MISLEADING_CONTEXT": 0.3333,
+      "VERIFIED": 1.0,
+      "DISPUTED": 0.6667,
+      "UNVERIFIABLE": 0.5
+    },
+    "total": 25,
+    "rows": [
+      {
+        "id": "false-01",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-01",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "UNVERIFIABLE",
+        "type": "other"
+      },
+      {
+        "id": "false-02",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "political"
+      },
+      {
+        "id": "false-03",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "false-04",
+        "expected": "FALSE",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "false-05",
+        "expected": "FALSE",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "verified-01",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "medical"
+      },
+      {
+        "id": "verified-02",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "political"
+      },
+      {
+        "id": "verified-03",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "scientific"
+      },
+      {
+        "id": "verified-04",
+        "expected": "VERIFIED",
+        "got": "VERIFIED",
+        "got_deterministic": "VERIFIED",
+        "type": "medical"
+      },
+      {
+        "id": "disputed-01",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-02",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-03",
+        "expected": "DISPUTED",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      },
+      {
+        "id": "disputed-04",
+        "expected": "DISPUTED",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "scientific"
+      },
+      {
+        "id": "disputed-05",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "other"
+      },
+      {
+        "id": "disputed-06",
+        "expected": "DISPUTED",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-02",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-03",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "FALSE",
+        "got_deterministic": "DISPUTED",
+        "type": "scientific"
+      },
+      {
+        "id": "misleading-04",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "FALSE",
+        "got_deterministic": "FALSE",
+        "type": "medical"
+      },
+      {
+        "id": "misleading-05",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "political"
+      },
+      {
+        "id": "misleading-06",
+        "expected": "MISLEADING_CONTEXT",
+        "got": "MISLEADING_CONTEXT",
+        "got_deterministic": "FALSE",
+        "type": "scientific"
+      },
+      {
+        "id": "unverifiable-01",
+        "expected": "UNVERIFIABLE",
+        "got": "DISPUTED",
+        "got_deterministic": "DISPUTED",
+        "type": "economic"
+      },
+      {
+        "id": "unverifiable-02",
+        "expected": "UNVERIFIABLE",
+        "got": "FALSE",
+        "got_deterministic": "UNVERIFIABLE",
+        "type": "political"
+      },
+      {
+        "id": "unverifiable-03",
+        "expected": "UNVERIFIABLE",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "VERIFIED",
+        "type": "scientific"
+      },
+      {
+        "id": "unverifiable-04",
+        "expected": "UNVERIFIABLE",
+        "got": "UNVERIFIABLE",
+        "got_deterministic": "MISLEADING_CONTEXT",
+        "type": "economic"
+      }
+    ]
   }
 ]

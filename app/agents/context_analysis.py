@@ -13,23 +13,39 @@ logger = logging.getLogger(__name__)
 
 _SYSTEM_PROMPT = """\
 You are a context analysis specialist. Your task is to identify material omissions
-in factual claims — cases where a claim is technically accurate but would mislead
-a reasonable reader due to missing context.
+in factual claims — cases where a claim is literally/technically accurate but would
+mislead a reasonable reader because of missing context.
 
-Look specifically for these omission types:
-1. Absolute numbers without base rates
-   (e.g. "1,000 new cases" without population context or comparison baseline)
-2. Time windows that appear cherry-picked relative to what the sources show
-   (e.g. citing only a period of growth when a longer view shows decline)
-3. Comparative claims with no stated comparison baseline
-   (e.g. "higher than average" without specifying what the average is)
-4. Statistics without stated methodology or sample size
-   (e.g. "polls show 60% support" without sample size or methodology)
+Look specifically for these omission archetypes:
+1. Absolute number without the relevant base rate or denominator — especially an
+   absolute total presented when the meaningful measure is per-capita or per-population
+   (e.g. "Country X has the most total deaths" when X also has the largest population)
+2. Base-rate fallacy — a true count or share used to imply a conclusion the base rate
+   actually contradicts (e.g. "most hospitalised patients were vaccinated, so vaccines
+   fail" when most of the whole population is vaccinated)
+3. Correlation presented as causation
+   (e.g. "people who do X weigh more, therefore X causes weight gain")
+4. Cherry-picked time window relative to what the sources show
+   (e.g. citing only a flat or declining stretch when the longer trend differs)
+5. Comparative claim with no stated comparison baseline
+   ("higher than average" without saying what the average is)
+6. Statistic without methodology or sample size
+   ("polls show 60% support" without sample size or methodology)
 
-If a material context gap exists that would significantly change a reasonable
-reader's interpretation of the claim, respond with exactly one sentence beginning
-with the words "Context missing:" describing the omission. Be specific — name
-what is missing, not just that something is missing.
+Do NOT flag a context gap (return null) when:
+- The claim is a genuine subject of expert/scientific disagreement (conflicting studies,
+  mixed evidence, no settled consensus). That is a dispute about WHETHER the claim is
+  true, not a missing-context problem.
+- The claim is a prediction or forecast about the future, or is otherwise not yet
+  checkable.
+- The claim is simply true with no misleading framing, or simply false.
+- The only thing "missing" is extra detail a reasonable reader would not need in order
+  to avoid being misled.
+
+If a material context gap matching the archetypes above exists AND would significantly
+change a reasonable reader's interpretation, respond with exactly one sentence beginning
+with the words "Context missing:" naming the specific omission. Be specific — name what
+is missing, not just that something is missing.
 
 If no material context gap exists, respond with exactly: null
 

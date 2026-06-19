@@ -89,11 +89,32 @@ def _deterministic_verdict(claim_verdict) -> str:
     return head if head in _VERDICTS else "UNVERIFIABLE"
 
 
-def _parse_args() -> tuple[str, bool, str | None, str]:
+async def _run_one(c: dict, provider) -> tuple:
+    """Run one golden claim end-to-end. Returns (got, got_det, v, early, is_quota)."""
+    text = c["claim_text"]
+    url = c.get("source_of_truth_url", "https://example.com")
+    result = await run_pipeline(text, url, provider)
+    if isinstance(result, dict):
+        v = None
+        early = result.get("error")
+        got = got_det = "UNVERIFIABLE"
+    else:
+        v = result.verdicts[0] if result.verdicts else None
+        got = v.verdict.value if v else "UNVERIFIABLE"
+        got_det = _deterministic_verdict(v) if v else "UNVERIFIABLE"
+        early = None
+    is_quota = early == "llm_unavailable" or (
+        v is not None and v.error_flag == "llm_unavailable"
+    )
+    return got, got_det, v, early, is_quota
+
+
+def _parse_args() -> tuple[str, bool, str | None, str, float]:
     label = "local-run"
     record = True
     filt: str | None = None
     golden = GOLDEN
+    pace = 0.0  # seconds to wait between claims (free-tier per-minute token pacing)
     for arg in sys.argv[1:]:
         if arg == "--no-record":
             record = False
@@ -101,13 +122,15 @@ def _parse_args() -> tuple[str, bool, str | None, str]:
             filt = arg.split("=", 1)[1]
         elif arg.startswith("--golden="):
             golden = arg.split("=", 1)[1]
+        elif arg.startswith("--pace="):
+            pace = float(arg.split("=", 1)[1])
         elif not arg.startswith("-"):
             label = arg
-    return label, record, filt, golden
+    return label, record, filt, golden, pace
 
 
 async def main() -> None:
-    label, record, filt, golden = _parse_args()
+    label, record, filt, golden, pace = _parse_args()
     claims = json.load(open(golden))
     if not claims:
         raise SystemExit(f"Golden set is empty — populate {golden} first.")
@@ -165,35 +188,25 @@ async def main() -> None:
             continue
 
         text = c["claim_text"]
-        url = c.get("source_of_truth_url", "https://example.com")
         expected = c["expected_verdict"]
 
-        result = await run_pipeline(text, url, provider)
+        got, got_det, v, early, is_quota_failure = await _run_one(c, provider)
 
-        if isinstance(result, dict):
-            got = "UNVERIFIABLE"
-            got_det = "UNVERIFIABLE"
-            v = None
-            early = result.get("error")
-        else:
-            v = result.verdicts[0] if result.verdicts else None
-            got = v.verdict.value if v else "UNVERIFIABLE"
-            got_det = _deterministic_verdict(v) if v else "UNVERIFIABLE"
-            early = None
-
-        # ── Quota failure detection ────────────────────────────────────────────
-        # llm_unavailable at extraction (early) or verdict stage (error_flag) means
-        # the API key is exhausted.  Don't count or checkpoint these — they need retry
-        # with a fresh key.  Record only claims that actually ran end-to-end.
-        is_quota_failure = early == "llm_unavailable" or (
-            v is not None and v.error_flag == "llm_unavailable"
-        )
+        # ── Wait-and-retry on a (usually per-minute) rate-limit hit ─────────────
+        # Groq free tier enforces ~12k tokens/MINUTE that refills continuously; a burst
+        # of large claims trips it transiently. With --pace set, wait one window and
+        # retry the SAME claim once before declaring it quota-exhausted (the old code
+        # mislabeled these as a depleted daily key and bailed).
+        if is_quota_failure and pace > 0:
+            print(f"[..] {cid}  rate-limited — waiting {pace:.0f}s and retrying once")
+            await asyncio.sleep(pace)
+            got, got_det, v, early, is_quota_failure = await _run_one(c, provider)
 
         if is_quota_failure:
             print(f"[~~] {cid}  expected={expected:<18} QUOTA EXHAUSTED ({c['type']})")
             print(f"      claim: {text}")
             print(
-                "      API key depleted — swap key in .env and re-run with same label to resume."
+                "      API key/quota depleted — swap key in .env and re-run with same label to resume."
             )
             print()
             continue  # Not counted, not checkpointed
@@ -242,6 +255,10 @@ async def main() -> None:
 
         # Checkpoint after every successful claim so a crash loses nothing
         _save_checkpoint(label, rows, correct, correct_det, per_verdict)
+
+        # Pace the next claim to stay under the free-tier per-minute token limit.
+        if pace > 0:
+            await asyncio.sleep(pace)
 
     # ── Summary ───────────────────────────────────────────────────────────────
     processed = len(rows)

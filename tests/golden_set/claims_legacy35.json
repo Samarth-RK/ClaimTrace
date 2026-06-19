@@ -1,0 +1,247 @@
+[
+  {
+    "id": "false-01",
+    "claim_text": "Vaccines cause autism in children.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/MMR_vaccine_and_autism"
+  },
+  {
+    "id": "false-02",
+    "claim_text": "5G mobile phone networks cause or help spread COVID-19.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/5G_misinformation"
+  },
+  {
+    "id": "false-03",
+    "claim_text": "Drinking bleach or chlorine dioxide solution can cure COVID-19.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://www.fda.gov/consumers/consumer-updates/danger-dont-drink-miracle-mineral-solution-or-similar-products"
+  },
+  {
+    "id": "false-04",
+    "claim_text": "Bill Gates used the COVID-19 vaccination programme to implant trackable microchips in people.",
+    "type": "political",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://www.reuters.com/article/uk-factcheck-gates-microchip-vaccine-idUSKBN23K2VM"
+  },
+  {
+    "id": "false-05",
+    "claim_text": "The Great Wall of China is the only man-made structure visible from the Moon with the naked eye.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Great_Wall_of_China"
+  },
+  {
+    "id": "false-06",
+    "claim_text": "Humans only use ten percent of their brains.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Ten_percent_of_the_brain_myth"
+  },
+  {
+    "id": "false-07",
+    "claim_text": "Antibiotics are an effective treatment for viral infections such as the common cold.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Antibiotic_misuse"
+  },
+  {
+    "id": "false-08",
+    "claim_text": "Albert Einstein failed mathematics as a student.",
+    "type": "historical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Albert_Einstein"
+  },
+  {
+    "id": "false-09",
+    "claim_text": "Eating carrots gives a person the ability to see in the dark.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Carrot#Nutrition"
+  },
+  {
+    "id": "verified-01",
+    "claim_text": "Smoking tobacco causes lung cancer.",
+    "type": "medical",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://www.cdc.gov/tobacco/basic_information/health_effects/cancer/index.htm"
+  },
+  {
+    "id": "verified-02",
+    "claim_text": "Humans landed on the Moon during NASA's Apollo 11 mission in 1969.",
+    "type": "historical",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Apollo_11"
+  },
+  {
+    "id": "verified-03",
+    "claim_text": "Atmospheric carbon dioxide concentrations have risen above 400 parts per million.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://climate.nasa.gov/vital-signs/carbon-dioxide/"
+  },
+  {
+    "id": "verified-04",
+    "claim_text": "COVID-19 vaccines reduce the risk of severe illness and hospitalization.",
+    "type": "medical",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://www.who.int/news-room/feature-stories/detail/the-effects-of-virus-variants-on-covid-19-vaccines"
+  },
+  {
+    "id": "verified-05",
+    "claim_text": "Global average surface temperatures have increased since the pre-industrial era.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://climate.nasa.gov/vital-signs/global-temperature/"
+  },
+  {
+    "id": "verified-06",
+    "claim_text": "The Antarctic ozone hole has been recovering after the Montreal Protocol banned ozone-depleting chemicals.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Montreal_Protocol"
+  },
+  {
+    "id": "verified-07",
+    "claim_text": "Wearing a seat belt reduces the risk of death in a car crash.",
+    "type": "other",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://www.cdc.gov/transportationsafety/seatbelts/facts.html"
+  },
+  {
+    "id": "verified-08",
+    "claim_text": "The United States declared its independence from Great Britain in 1776.",
+    "type": "historical",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/United_States_Declaration_of_Independence"
+  },
+  {
+    "id": "disputed-01",
+    "claim_text": "Raising the minimum wage always reduces total employment.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Minimum_wage#Debate_over_consequences"
+  },
+  {
+    "id": "disputed-02",
+    "claim_text": "Moderate alcohol consumption, such as a daily glass of wine, is good for heart health.",
+    "type": "medical",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Alcohol_and_cardiovascular_disease"
+  },
+  {
+    "id": "disputed-03",
+    "claim_text": "A ketogenic, low-carbohydrate diet is more effective for long-term weight loss than other diets.",
+    "type": "medical",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Ketogenic_diet#Weight_loss"
+  },
+  {
+    "id": "disputed-04",
+    "claim_text": "Nuclear power is the safest source of energy.",
+    "type": "scientific",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Nuclear_power_debate"
+  },
+  {
+    "id": "disputed-05",
+    "claim_text": "Moderate coffee consumption lowers the risk of heart disease.",
+    "type": "medical",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Health_effects_of_coffee"
+  },
+  {
+    "id": "disputed-06",
+    "claim_text": "Cutting income tax rates increases total government revenue.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Laffer_curve"
+  },
+  {
+    "id": "disputed-07",
+    "claim_text": "Homework improves academic achievement for primary-school children.",
+    "type": "other",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Homework#Research"
+  },
+  {
+    "id": "misleading-01",
+    "claim_text": "Global warming stopped after 1998.",
+    "type": "scientific",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Global_warming_hiatus"
+  },
+  {
+    "id": "misleading-02",
+    "claim_text": "Solar power cannot reliably supply electricity because solar panels produce nothing at night.",
+    "type": "scientific",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Grid_energy_storage"
+  },
+  {
+    "id": "misleading-03",
+    "claim_text": "A study found that people who regularly drink diet soda gain more weight, proving that diet soda causes weight gain.",
+    "type": "medical",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation"
+  },
+  {
+    "id": "misleading-04",
+    "claim_text": "Immigrants account for a large share of arrests, which shows that immigration drives up the crime rate.",
+    "type": "political",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Immigration_and_crime"
+  },
+  {
+    "id": "misleading-05",
+    "claim_text": "Most COVID-19 patients admitted to some hospitals were vaccinated, which proves the vaccines do not work.",
+    "type": "medical",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Base_rate_fallacy"
+  },
+  {
+    "id": "unverifiable-01",
+    "claim_text": "A secret cabal of global elites secretly controls all of the world's governments.",
+    "type": "political",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/New_World_Order_(conspiracy_theory)"
+  },
+  {
+    "id": "unverifiable-02",
+    "claim_text": "Bitcoin will reach one million dollars in value within the next year.",
+    "type": "economic",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Bitcoin"
+  },
+  {
+    "id": "unverifiable-03",
+    "claim_text": "There is intelligent extraterrestrial life elsewhere in the universe.",
+    "type": "scientific",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Extraterrestrial_life"
+  },
+  {
+    "id": "unverifiable-04",
+    "claim_text": "My neighbour secretly won a regional chess championship in 2019.",
+    "type": "other",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://example.com/no-such-record"
+  },
+  {
+    "id": "unverifiable-05",
+    "claim_text": "The company's chief executive is privately planning to step down next month.",
+    "type": "other",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://example.com/unsourced-rumour"
+  },
+  {
+    "id": "unverifiable-06",
+    "claim_text": "A small, unnamed startup will become the world's most valuable company next year.",
+    "type": "economic",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://example.com/speculation"
+  }
+]

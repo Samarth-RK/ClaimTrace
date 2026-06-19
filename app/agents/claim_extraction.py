@@ -76,12 +76,12 @@ MUST be copied verbatim from the input — it is the anchor proving the claim is
 
 Examples:
 [
-  {"text": "Vaccines cause autism in children.", "type": "medical", "verbatim_span": "Vaccines cause autism in children"},
-  {"text": "The Eiffel Tower stands 330 metres tall.", "type": "other", "verbatim_span": "stands 330 metres tall"},
-  {"text": "Cutting tax rates always increases government revenue.", "type": "economic", "verbatim_span": "Cutting tax rates always increases government revenue"},
-  {"text": "Homework improves academic achievement for primary-school children.", "type": "other", "verbatim_span": "Homework improves academic achievement"},
-  {"text": "US inflation rose about 8% in 2022.", "type": "economic", "verbatim_span": "rose 8% last year"},
-  {"text": "Russia launched a full-scale invasion of Ukraine in February 2022.", "type": "political", "verbatim_span": "full-scale invasion of Ukraine"}
+  {"text": "Drinking eight glasses of water a day is required for good health.", "type": "medical", "verbatim_span": "eight glasses of water a day is required"},
+  {"text": "Mount Kilimanjaro is the tallest mountain in Africa.", "type": "other", "verbatim_span": "tallest mountain in Africa"},
+  {"text": "Standardized testing improves student learning outcomes.", "type": "other", "verbatim_span": "Standardized testing improves student learning outcomes"},
+  {"text": "Regular exercise reduces the risk of type 2 diabetes.", "type": "medical", "verbatim_span": "reduces the risk of type 2 diabetes"},
+  {"text": "Germany's GDP grew about 3% in 2023.", "type": "economic", "verbatim_span": "rose 3% last year"},
+  {"text": "Brazil hosted the FIFA World Cup in 2014.", "type": "historical", "verbatim_span": "hosted the FIFA World Cup in 2014"}
 ]
 
 Claim types: "economic", "scientific", "historical", "political", "medical", "other"
