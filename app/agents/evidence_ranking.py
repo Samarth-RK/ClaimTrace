@@ -36,10 +36,19 @@ Your task: for each source, return:
    1–3 = tangentially related
    0 = not relevant
 
-2. role: classify the source's stance toward the claim
-   SUPPORTING = the source's content affirms the claim is true
-   CONTRADICTING = the source's content refutes the claim
-   NEUTRAL = the source neither supports nor refutes (background info, tangential)
+2. role: classify the source's stance toward the claim's LITERAL FACTUAL CORE — the
+   specific, checkable fact being asserted — NOT toward any conclusion or implication
+   the claim draws from that fact.
+   Many claims combine a factual premise with an inferred conclusion (e.g. "X happened,
+   which proves Y", or a true statistic used to imply causation). Judge the source
+   against the FACTUAL PREMISE (X), never the conclusion (Y).
+   SUPPORTING = the source affirms the literal factual core is true
+   CONTRADICTING = the source shows the literal factual core ITSELF is wrong
+   NEUTRAL = the source neither confirms nor refutes the literal factual core. This
+     INCLUDES a source that ACCEPTS the stated fact as true but disputes, reframes, or
+     adds context to the claim's implied conclusion — such a source provides context,
+     it does NOT refute the stated fact, so it is NEUTRAL, never CONTRADICTING.
+   Use CONTRADICTING ONLY when the source contradicts the stated fact itself.
 
 Return a JSON array only — no markdown, no preamble:
 [{"url": "...", "relevance_score": 0-10, "role": "SUPPORTING|CONTRADICTING|NEUTRAL"}, ...]

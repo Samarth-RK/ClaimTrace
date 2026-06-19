@@ -23,9 +23,24 @@
   (`unverifiable-03` det=VERIFIED→UNVERIFIABLE, `unverifiable-04` det=MISLEADING→UNVERIFIABLE —
   judge correctly routes speculative/future claims). **Zero regression** in VERIFIED 4/4,
   FALSE 4/5, DISPUTED 4/6. Run took 3 key rotations (kCI→jGl→OWJ) across the daily rollover.
-- **Status:** P1+P2 KEPT as the new baseline (64%). Remaining misses are the harder residue:
-  MISLEADING true-premise/false-conclusion (`misleading-03/04` still → FALSE; needs P1b stance
-  label) and UNVERIFIABLE conspiracy/prediction (`unverifiable-01`→DISPUTED, `02`→FALSE; needs P3).
+- **`v3-after-p1b`** (2026-06-20, P1b — ranking stance judges literal core — TESTED, **REVERTED /
+  NOT ADOPTED**): **64.0% (16/25)**, exactly TIES the baseline but **reshuffles** categories and
+  **regresses a working one**. P1b suppresses CONTRADICTING labels globally, which:
+  - ✅ fixed `misleading-04` (its exact target: contradiction 0.81→0.40 → judge MISLEADING) and
+    pushed UNVERIFIABLE **2/4 → 4/4** (`unverifiable-01` DISPUTED→UNVERIF, `02` conspiracy
+    FALSE→UNVERIF — the under-contradicted claims fall through to UNVERIFIABLE);
+  - ❌ but regressed **FALSE 4/5 → 3/5** (`false-05` brain-myth → DISPUTED — a *working* category)
+    and lost both prior MISLEADING wins (`misleading-02`→VERIFIED, `06`→FALSE), so MISLEADING **2/6
+    → 1/6**.
+  - Net flat (64%) **with a regression in FALSE** → fails the keep rule (§6 step 4). **Reverted.**
+    The mechanism is too blunt (global CONTRADICTING suppression). **Forward baseline stays P1+P2
+    on branch `accuracy/misleading-p1-p2-2026-06-19`; build P3 from there, NOT from the P1b branch.**
+  - **Key takeaway:** the UNVERIFIABLE 2/4→4/4 jump is a REAL, valuable signal — but it must be
+    captured *surgically by P3* (route conspiracy/prediction framing to UNVERIFIABLE in the judge),
+    not as a side effect of breaking the FALSE/MISLEADING contradiction signal.
+- **Status:** P1+P2 KEPT as the baseline (64%). P1b TESTED+REVERTED. Remaining misses are the harder
+  residue: MISLEADING true-premise/false-conclusion (`misleading-03/04`) and UNVERIFIABLE
+  conspiracy/prediction (`unverifiable-01`/`02`) — both now assigned to **P3** (surgical, judge-side).
 
 ## 2. Scoreboard (per type)
 | Type | Score | Status | One-liner |
@@ -76,7 +91,8 @@ Status legend: `todo` / `in-progress` / `kept` / `reverted`.
 |----|-----------|-------|----------|--------|-----------------|
 | **P1** | Judge FALSE-vs-MISLEADING boundary (literal-truth check). First cut = judge prompt only (`verdict_synthesizer.py`); role-label change (P1b) held back. | `agents/verdict_synthesizer.py` | up to +6 (MISLEADING) | **kept** (no regression) | **Full `v2-after-p1` = 60% (+8pp), but MISLEADING 0/6 — slice's 2/6 did NOT reproduce.** `misleading-04`/`06` were MISLEADING in the slice, FALSE in the full run (retrieval-noise flip). The +8pp came from `disputed-03`+`unverifiable-04` (non-target → noise). P1 kept because it satisfies the rule (no FALSE/VERIFIED/DISPUTED regression) and its mechanism works when retrieval cooperates — but it is **necessary-not-sufficient** for MISLEADING. Needs **P1b** (stance judges literal claim) + **P2** + noise control. |
 | **P2** | Context-gap precision: added base-rate-fallacy + correlation-vs-causation + per-capita archetypes AND a "do NOT flag" guard (genuine disputes / future predictions / plain true-or-false). Prompt-only; graded `context_risk` deferred to P2b. | `agents/context_analysis.py` | +MISLEADING (`02`,`03`), −false-MISLEADING on `disputed-04`/`unverifiable-01` | **kept** (new baseline) | **Full `v2-after-p1-p2` = 64% (16/25), +4pp vs P1.** ON-TARGET this time: MISLEADING 0/6→2/6 (`02` per-capita via P2; `06` via P1 literal-truth, both `det`-confirmed overrides) + UNVERIFIABLE 1/4→2/4 (judge routes `03`/`04` speculative). Zero regression. `03`/`04` true-premise still→FALSE → needs **P1b**. |
-| **P3** | UNVERIFIABLE routing for unfalsifiable/future/speculative framing. | extraction or judge | ~+3 (UNVERIFIABLE) | todo | — |
+| **P1b** | Ranking stance judges the claim's LITERAL FACTUAL CORE, not its implied conclusion; a source that accepts the fact but rejects the inference → NEUTRAL, not CONTRADICTING. | `agents/evidence_ranking.py` (`_SYSTEM_PROMPT`) | +MISLEADING (`03`,`04`) | **reverted** | **Full `v3-after-p1b` = 64% (16/25) — TIES baseline but reshuffles + regresses FALSE.** Fixed `misleading-04` (contradiction 0.81→0.40) and lifted UNVERIFIABLE 2/4→4/4, BUT regressed FALSE 4/5→3/5 (`false-05`→DISPUTED) and lost MISLEADING `02`+`06` (2/6→1/6). Global CONTRADICTING suppression is too blunt. Fails keep rule (regression in working FALSE). **Reverted; capture the UNVERIFIABLE win via P3 instead.** |
+| **P3** | UNVERIFIABLE routing for unfalsifiable/future/speculative framing — **surgical, judge-side** (do NOT use P1b's blunt ranking change). P1b proved the UNVERIFIABLE gain is real (2/4→4/4); P3 must get it WITHOUT touching FALSE/MISLEADING contradiction signal. | judge prompt (`verdict_synthesizer.py`) | +2 UNVERIFIABLE (`01`,`02`) | todo | — |
 | **P4** | Dedicated counter-claim retrieval for DISPUTED gaps (nuclear/UBI). | `agents/evidence_retrieval.py` | +2 DISPUTED | todo | — |
 | **B1/B2/B3** | Calibration: split confidence into Source Quality + Consensus; credibility-weight agreement; gate reserve-opposing-slot on authority. | `models.py`, `verdict_synthesizer.py`, `ConfidenceMeter.tsx` | trust + tames over-eager DISPUTED | todo | — |
 | **B4** | Display `composite_score` per source (honest entropy; no faked decimals). | `SourceList.tsx` | trust (accuracy-neutral) | todo | — |
@@ -102,7 +118,8 @@ Quota: one full 25-run ≈ 3 free Groq keys/day; ~$0.25/run on paid (then run fu
 | 2026-06-18 | `p1-misleading` (slice) | P1 judge literal-truth check | — | — | — | — | **2/6** (was 0/6) | — | partial win; `04`,`06` fixed |
 | 2026-06-18 | `p1-false` (slice) | P1 (collateral check) | — | **3/5** (was 4/5) | — | — | — | — | `false-03` FALSE→DISPUTED but `det` ALSO flipped → **retrieval noise, not P1** (judge prompt can't change `det`); clear-FALSE held |
 | 2026-06-18 | `v2-after-p1` (full) | P1 judge literal-truth check (4 key rotations) | **60.0% (15/25)** | 4/5 | 4/4 | 5/6 | 0/6 | 2/4 | **keep** — no regression; but MISLEADING still 0/6 and the +2 are non-target (`disputed-03`,`unverifiable-04`) → gain is likely noise, not P1 |
-| 2026-06-19 | `v2-after-p1-p2` | P1+P2 (context-gap precision) — completed via 3 key rotations | **64.0% (16/25)** | 4/5 | 4/4 | 4/6 | **2/6** (was 0/6) | **2/4** (was 1/4) | **KEEP — NEW BASELINE.** On-target, `det`-confirmed MISLEADING fixes (`02` per-capita/P2, `06` literal-truth/P1) + UNVERIFIABLE speculative routing (`03`,`04`). No regression in FALSE/VERIFIED/DISPUTED. |
+| 2026-06-19 | `v2-after-p1-p2` | P1+P2 (context-gap precision) — completed via 3 key rotations | **64.0% (16/25)** | 4/5 | 4/4 | 4/6 | **2/6** (was 0/6) | **2/4** (was 1/4) | **KEEP — BASELINE.** On-target, `det`-confirmed MISLEADING fixes (`02` per-capita/P2, `06` literal-truth/P1) + UNVERIFIABLE speculative routing (`03`,`04`). No regression in FALSE/VERIFIED/DISPUTED. |
+| 2026-06-20 | `v3-after-p1b` | P1b (ranking stance = literal core) — completed via 4 key rotations | **64.0% (16/25)** | **3/5** (↓) | 4/4 | 4/6 | **1/6** (↓) | **4/4** (↑) | **REVERT.** Ties overall but regresses FALSE (`false-05`→DISPUTED) and MISLEADING (`02`,`06` lost), only fixing `misleading-04`; UNVERIFIABLE 2/4→4/4 is real but entangled with the regression. Too blunt → not adopted. Forward baseline stays P1+P2. UNVERIFIABLE win to be captured surgically by P3. |
 
 > **Measurement-noise note (now the #1 meta-issue):** retrieval (Serper + LLM ranking) is
 > nondeterministic, so the SAME code gives different verdicts run-to-run. Hard evidence:
