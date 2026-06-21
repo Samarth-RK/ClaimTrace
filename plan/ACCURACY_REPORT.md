@@ -31,10 +31,19 @@
   and **no DISPUTED claim leaked into UNVERIFIABLE** (the one real risk — guardrails held).
   MISLEADING stayed 2/6 (`04`,`06` ✓ offset `02`,`03`→VERIFIED judge-noise). Run took 6 partial
   key-cycles across 2026-06-20→21 (free-tier recovery is ~1 claim/key per few hours when re-spent).
-- **Status:** P3 KEPT as the new baseline (**76%** — in the "good enough" 70–80% target band).
-  Residual misses: MISLEADING true-premise/false-conclusion (`02`,`03`,`05` — borderline/noisy);
-  FALSE `ivermectin`→DISPUTED (genuinely mixed); DISPUTED `nuclear`→MISLEADING. Accuracy work can
-  now pause; higher-value work shifts to the demo/transparency UX. P1b remains REVERTED.
+- **`v4-bugfix`** (2026-06-21, language-gate fix KEPT): **76.0% (19/25) — exactly flat vs P3.**
+  The fix worked on target (`misleading-01` now reaches the judge → MISLEADING ✓, was a guaranteed
+  miss), but the headline number didn't move: retrieval noise flipped `misleading-04`
+  MISLEADING→FALSE this run (it was ✓ in `v3-after-p3`), cancelling the +1. **This is the
+  empirical ceiling signal:** MISLEADING swings ±1–2 claims run-to-run, so any single-claim fix
+  gets swamped by noise. Kept anyway — it's a correctness fix AND fixes a real demo bug (short
+  highlighted snippets were rejected as non-English). No regression.
+- **Status: 76% is the stable measured baseline and the practical ceiling on free-tier iteration.**
+  Getting reliably past 76% needs either (a) killing retrieval noise (RawSource-level snapshot or
+  paid Groq for repeated runs) or (b) fixing multiple borderline MISLEADING claims at once — both
+  high-effort, low-return. **Accuracy work should STOP here**; higher-value work is the
+  demo/transparency UX. Residual misses: MISLEADING borderline pairs (noisy), FALSE `ivermectin`
+  (genuinely mixed), DISPUTED `nuclear` (no dissent retrieved). P1b remains REVERTED.
 
 ## 2. Scoreboard (per type)
 | Type | Score | Status | One-liner |
@@ -114,7 +123,8 @@ Quota: one full 25-run ≈ 3 free Groq keys/day; ~$0.25/run on paid (then run fu
 | 2026-06-19 | `v2-after-p1-p2` | P1+P2 (context-gap precision) — completed via 3 key rotations | **64.0% (16/25)** | 4/5 | 4/4 | 4/6 | **2/6** (was 0/6) | **2/4** (was 1/4) | **KEEP — BASELINE.** On-target, `det`-confirmed MISLEADING fixes (`02` per-capita/P2, `06` literal-truth/P1) + UNVERIFIABLE speculative routing (`03`,`04`). No regression in FALSE/VERIFIED/DISPUTED. |
 | 2026-06-20 | `v3-after-p1b` (separate experiment branch) | P1b ranking stance=literal core | **64.0% (16/25)** | 3/5↓ | 4/4 | 4/6 | 1/6↓ | 4/4↑ | **REVERT** — ties but regresses FALSE+MISLEADING; too blunt. UNVERIFIABLE win reassigned to P3. |
 | 2026-06-20 | `p3-unverif-slice` (slice) | P3 judge checkability gate | — | — | — | — | — | **4/4** (was 2/4) | **target win** — `01`,`02` fixed, `03`,`04` held; all 4 `det`-confirmed. Full regression run BLOCKED (all keys depleted). Projects ~72% if DISPUTED holds. |
-| 2026-06-21 | `v3-after-p3` (full) | P3 judge checkability gate — completed via 6 partial key-cycles | **76.0% (19/25)** | 4/5 | 4/4 | **5/6**↑ | 2/6 | **4/4**↑ (was 2/4) | **KEEP — NEW BASELINE.** UNVERIFIABLE `01`,`02` fixed (`det`-confirmed); zero regression (DISPUTED +1, no leak into UNVERIFIABLE); MISLEADING held 2/6. +12pp over P1+P2. In the 70–80% "good enough" target band. |
+| 2026-06-21 | `v3-after-p3` (full) | P3 judge checkability gate — completed via 6 partial key-cycles | **76.0% (19/25)** | 4/5 | 4/4 | **5/6**↑ | 2/6 | **4/4**↑ (was 2/4) | **KEEP — BASELINE.** UNVERIFIABLE `01`,`02` fixed (`det`-confirmed); zero regression (DISPUTED +1, no leak into UNVERIFIABLE); MISLEADING held 2/6. +12pp over P1+P2. In the 70–80% "good enough" target band. |
+| 2026-06-21 | `v4-bugfix` (full) | language-gate bug fix (short English no longer mis-rejected) — completed via 3 key-cycles | **76.0% (19/25)** | 4/5 | 4/4 | 5/6 | 2/6 (now `01`,`06`) | 4/4 | **KEEP** (bug fix, not accuracy gain). Fix WORKED on target: `misleading-01` 0→✓. But overall flat — retrieval noise flipped `misleading-04` MISLEADING→FALSE this run (was ✓ in v3), cancelling the +1. **Demonstrates MISLEADING's ±1-2 run-to-run noise swamps single-claim fixes.** Kept for correctness + it fixes a real demo bug (short snippets rejected as non-English). No regression. |
 
 > **Measurement-noise note (now the #1 meta-issue):** retrieval (Serper + LLM ranking) is
 > nondeterministic, so the SAME code gives different verdicts run-to-run. Hard evidence:
