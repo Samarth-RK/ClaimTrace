@@ -8,7 +8,7 @@ from typing import Literal
 
 from app.models import Claim, ClaimType, LLMMessage, LLMProvider, LLMRole
 from app.utils.llm import LLMParseError, call_llm_with_retry
-from app.utils.text import clean_for_llm, is_english
+from app.utils.text import clean_for_llm, is_confidently_non_english
 
 logger = logging.getLogger(__name__)
 
@@ -148,11 +148,14 @@ async def extract_claims(
             return []
 
         # Step 3: language detection gate (§8.1 Deterministic, FR-9)
-        # Run on cleaned text (not raw) and use 0.7 threshold — articles about
-        # non-English topics (Paris, Rome, etc.) often contain foreign proper
-        # nouns that lower langdetect confidence without making the article
-        # non-English.  Skip detection for short texts (< 40 chars).
-        if len(llm_text) >= 40 and not is_english(llm_text, threshold=0.7):
+        # Reject only text that is CONFIDENTLY a specific non-English language.
+        # langdetect is unreliable on short strings — a valid short English
+        # claim ("Electric vehicles produce zero emissions.") mis-detects as
+        # French (0.57), so the old "reject unless English confidence ≥0.7"
+        # gate dropped legitimate claims. "Innocent until proven foreign":
+        # real foreign text (even short) scores ≥0.9; ambiguous short English
+        # stays diffuse and passes through.  See is_confidently_non_english.
+        if is_confidently_non_english(llm_text, threshold=0.9):
             logger.info(
                 "claim_extraction: language gate rejected text → language_not_supported"
             )

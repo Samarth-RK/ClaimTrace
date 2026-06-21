@@ -79,6 +79,22 @@ def is_english(text: str, threshold: float = 0.9) -> bool:
     return lang == "en" and confidence >= threshold
 
 
+def is_confidently_non_english(text: str, threshold: float = 0.9) -> bool:
+    """Return True only when text is CONFIDENTLY a specific non-English language.
+
+    The language gate (§8.1 FR-9) should reject foreign text without wrongly
+    dropping short English claims. langdetect is unreliable on short strings —
+    e.g. "Electric vehicles produce zero emissions." mis-detects as French
+    (0.57). Rejecting on "English confidence is low" therefore loses valid
+    short English claims. Instead we reject only when the TOP detected language
+    is non-English AND its probability clears `threshold` (real foreign text —
+    even short — scores ≥0.9; ambiguous short English stays diffuse and low).
+    Fails open (returns False) on any detection error, matching detect_language.
+    """
+    lang, confidence = detect_language(text)
+    return lang != "en" and confidence >= threshold
+
+
 # ---------------------------------------------------------------------------
 # LLM input cleaning — strip annotations that break claim extraction
 # ---------------------------------------------------------------------------
