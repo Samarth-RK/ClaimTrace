@@ -59,18 +59,36 @@ describe("AC-15 VerdictBadge", () => {
   });
 });
 
-// ── ConfidenceMeter formatting ───────────────────────────────────────────────
+// ── ConfidenceMeter: two-axis breakdown (Phase A) ────────────────────────────
 describe("ConfidenceMeter", () => {
-  it("renders confidence 0.78 as 78% with a meter role", () => {
-    render(<ConfidenceMeter confidence={0.78} />);
+  it("shows headline confidence as a meter plus the two drivers", () => {
+    // VERIFIED fixture: confidence 0.78, no contradicting sources → Strong agreement
+    render(<ConfidenceMeter verdict={FIXTURE_ALL_VERDICTS.verdicts[0]} />);
     const meter = screen.getByRole("meter");
     expect(meter).toHaveAttribute("aria-valuenow", "78");
-    expect(screen.getByText("78%")).toBeInTheDocument();
+    expect(within(meter).getByText("78%")).toBeInTheDocument();
+    expect(screen.getByText("Source quality")).toBeInTheDocument();
+    expect(screen.getByText("Agreement")).toBeInTheDocument();
+    expect(screen.getByText("Strong")).toBeInTheDocument();
   });
 
-  it("clamps out-of-range values", () => {
-    render(<ConfidenceMeter confidence={1.5} />);
+  it("clamps an out-of-range confidence to 100", () => {
+    const v = { ...FIXTURE_ALL_VERDICTS.verdicts[0], confidence: 1.5 };
+    render(<ConfidenceMeter verdict={v} />);
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "100");
+  });
+
+  it("labels agreement Weak when most sources contradict", () => {
+    const v = {
+      ...FIXTURE_ALL_VERDICTS.verdicts[0],
+      sources: [
+        mkSource("a.com", "CONTRADICTING"),
+        mkSource("b.com", "CONTRADICTING"),
+        mkSource("c.com", "SUPPORTING"),
+      ],
+    };
+    render(<ConfidenceMeter verdict={v} />);
+    expect(screen.getByText("Weak")).toBeInTheDocument();
   });
 });
 
@@ -88,33 +106,50 @@ describe("AC-17 SourceList", () => {
   });
 });
 
-// ── AC-16: reasoning panel expands/collapses; shows sources + all chain fields ─
+// ── AC-16: reasoning panel — plain-English narrative + sources, raw trace under
+//          a secondary "Technical details" toggle (Phase A) ────────────────────
 describe("AC-16 ReasoningPanel", () => {
-  it("is collapsed by default and reveals sources + all 7 chain fields when expanded", () => {
+  it("is collapsed by default and reveals the narrative + sources when expanded", () => {
     render(<ReasoningPanel verdict={FIXTURE_ALL_VERDICTS.verdicts[0]} />);
     const toggle = screen.getByRole("button", { name: /view analysis/i });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /technical details/i })).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
 
-    const region = screen.getByRole("region");
-    // Sources list heading appears first (SourceList renders "Sources (N)")
+    const region = screen.getByRole("region", { name: /how we checked/i });
+    // Friendly narrative steps (not a metrics dump)
+    expect(within(region).getByText("How we checked this")).toBeInTheDocument();
+    expect(within(region).getByText("Evidence we found")).toBeInTheDocument();
+    expect(within(region).getByText("What this means")).toBeInTheDocument();
+    // Sources list still present
     expect(within(region).getByText(/^sources \(\d+\)$/i)).toBeInTheDocument();
-    // Then all 7 chain step labels
-    for (const label of ["Extraction", "Retrieval", "Ranking", "Context", "Conflict", "Metrics", "Verdict"]) {
-      expect(within(region).getByText(label)).toBeInTheDocument();
-    }
 
     fireEvent.click(toggle);
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /view analysis/i }))
+      .toHaveAttribute("aria-expanded", "false");
   });
 
-  it("shows the arbiter note when present", () => {
+  it("keeps the raw pipeline trace available under Technical details", () => {
+    render(<ReasoningPanel verdict={FIXTURE_ALL_VERDICTS.verdicts[0]} />);
+    fireEvent.click(screen.getByRole("button", { name: /view analysis/i }));
+
+    const tech = screen.getByRole("button", { name: /technical details/i });
+    expect(tech).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(tech);
+
+    const trace = screen.getByRole("region", { name: /raw pipeline trace/i });
+    for (const label of ["Extraction", "Retrieval", "Ranking", "Context", "Conflict", "Metrics", "Verdict"]) {
+      expect(within(trace).getByText(label)).toBeInTheDocument();
+    }
+  });
+
+  it("shows the arbiter note (in technical details) when present", () => {
     const disputed = FIXTURE_ALL_VERDICTS.verdicts.find((v) => v.verdict === "DISPUTED")!;
     render(<ReasoningPanel verdict={disputed} />);
     fireEvent.click(screen.getByRole("button", { name: /view analysis/i }));
+    fireEvent.click(screen.getByRole("button", { name: /technical details/i }));
     expect(screen.getByText("Arbiter")).toBeInTheDocument();
   });
 });
@@ -169,7 +204,7 @@ describe("Step 1 SourceList grouping & flags", () => {
       />,
     );
     expect(screen.getByText(/unverified source/i)).toBeInTheDocument();
-    expect(screen.getByText("low")).toBeInTheDocument(); // 4.5 → low tier
+    expect(screen.getByText("low trust")).toBeInTheDocument(); // 4.5 → low tier
   });
 });
 

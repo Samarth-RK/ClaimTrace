@@ -492,3 +492,71 @@ body {
   font-weight: 600;
 }
 .ct-detail-block .ct-disclosure-btn:hover { color: var(--ct-text); }
+
+/* ── Phase A: intuitive transparency ─────────────────────────────────────── */
+
+/* Plain-English verdict meaning under the claim */
+.ct-verdict-meaning {
+  font-size: 12px;
+  color: var(--ct-text-muted);
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* Two-axis confidence (ConfidenceMeter) */
+.ct-cm {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 8px 9px;
+  background: var(--ct-surface-2);
+  border-radius: var(--ct-radius-sm);
+}
+.ct-cm-headline { display: flex; align-items: baseline; justify-content: space-between; }
+.ct-cm-h-label { font-size: 11px; font-weight: 600; color: var(--ct-text-muted); }
+.ct-cm-h-pct { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ct-cm-note { font-size: 10.5px; color: var(--ct-text-dim); margin: 0 0 1px; }
+.ct-cm-driver { display: flex; flex-direction: column; gap: 3px; }
+.ct-cm-d-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--ct-text-muted); }
+.ct-cm-d-top span[title] { cursor: help; border-bottom: 1px dotted var(--ct-text-dim); }
+.ct-cm-d-val { font-weight: 600; font-variant-numeric: tabular-nums; border-bottom: none !important; }
+.ct-cm-track { height: 4px; border-radius: 99px; background: var(--ct-bg); overflow: hidden; }
+.ct-cm-fill { height: 100%; border-radius: 99px; }
+.ct-tone-high { color: var(--ct-verified); }
+.ct-tone-mid  { color: var(--ct-disputed); }
+.ct-tone-low  { color: var(--ct-false); }
+.ct-cm-fill.ct-tone-high { background: var(--ct-verified); }
+.ct-cm-fill.ct-tone-mid  { background: var(--ct-disputed); }
+.ct-cm-fill.ct-tone-low  { background: var(--ct-false); }
+.ct-cm-fill.ct-tone-neutral { background: var(--ct-text-muted); }
+
+/* Sources: scale help line + per-source metric breakdown */
+.ct-sources-help { font-size: 10.5px; color: var(--ct-text-dim); margin: 0 0 2px; line-height: 1.4; }
+.ct-source-breakdown { display: flex; gap: var(--ct-space-3); margin-top: 4px; flex-wrap: wrap; }
+.ct-src-metric { display: inline-flex; gap: 4px; font-size: 10px; color: var(--ct-text-dim); }
+.ct-src-metric-label { text-transform: uppercase; letter-spacing: 0.03em; }
+.ct-src-metric-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ct-text-muted); }
+
+/* Narrative "How we checked this" */
+.ct-narrative { display: flex; flex-direction: column; gap: var(--ct-space-3); }
+.ct-narrative-title {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.04em; color: var(--ct-text-muted);
+}
+.ct-narr-step { display: flex; flex-direction: column; gap: 1px; }
+.ct-narr-label { font-size: 11px; font-weight: 600; color: var(--ct-text); }
+.ct-narr-body { font-size: 12px; color: var(--ct-text-muted); line-height: 1.45; }
+
+/* Technical details (raw pipeline trace, secondary toggle) */
+.ct-tech { border-top: 1px solid var(--ct-border); padding-top: var(--ct-space-2); }
+.ct-tech-btn {
+  width: 100%; text-align: left; background: none; border: none;
+  color: var(--ct-text-dim); cursor: pointer; padding: 4px 0;
+  font-size: 10.5px; font-weight: 600; display: flex;
+  align-items: center; justify-content: space-between;
+}
+.ct-tech-btn:hover { color: var(--ct-text-muted); }
+.ct-tech-btn:focus-visible { outline: 2px solid var(--ct-verified); outline-offset: -2px; }
+.ct-tech-btn[aria-expanded="true"] .ct-chevron { transform: rotate(90deg); }
+.ct-tech-body { display: flex; flex-direction: column; gap: var(--ct-space-2); padding-top: var(--ct-space-2); }

@@ -1,10 +1,13 @@
-// §FR-30, FR-31, FR-34, AC-18, AC-23 — v8 card layout: status pill, claim num, conf bar, detail block
+// §FR-30, FR-31, FR-34, AC-18, AC-23 — Claim card: status pill, plain-English
+// meaning, two-axis confidence, evidence tally, and the analysis disclosure.
 
 import type { ClaimVerdict } from "../types";
 import { StatusPill } from "./StatusPill";
 import { ReasoningPanel } from "./ReasoningPanel";
+import { ConfidenceMeter } from "./ConfidenceMeter";
 import { ErrorCard } from "./ErrorCard";
 import { tallyRoles } from "../lib/sourceDisplay";
+import { verdictSummary } from "../lib/verdictSummary";
 
 export function ClaimCard({
   verdict,
@@ -17,13 +20,13 @@ export function ClaimCard({
     return <ErrorCard verdict={verdict} />;
   }
 
-  const pct = Math.round(Math.max(0, Math.min(1, verdict.confidence)) * 100);
   const avgCred =
     verdict.sources.length > 0
       ? verdict.sources.reduce((s, src) => s + src.composite_score, 0) /
         verdict.sources.length
       : null;
   const tally = verdict.sources.length > 0 ? tallyRoles(verdict.sources) : null;
+  const meaning = verdictSummary(verdict.verdict, verdict.context_gap, verdict.error_flag);
 
   return (
     <article className="ct-card" aria-label={`Claim ${index ?? ""}: ${verdict.verdict}`}>
@@ -37,32 +40,16 @@ export function ClaimCard({
           )}
         </div>
         <p className="ct-claim-text">{verdict.claim_text}</p>
-        {verdict.context_gap && (
-          <p className="ct-context-note">{verdict.context_gap}</p>
-        )}
-        {verdict.verdict !== "UNVERIFIABLE" && (
-          <div
-            className="ct-conf-row"
-            role="meter"
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`Confidence ${pct}%`}
-          >
-            <div className="ct-conf-track">
-              <div className="ct-conf-fill" style={{ width: `${pct}%` }} />
-            </div>
-            <span className="ct-conf-pct">{pct}%</span>
-          </div>
-        )}
+        <p className="ct-verdict-meaning">{meaning}</p>
+        {verdict.verdict !== "UNVERIFIABLE" && <ConfidenceMeter verdict={verdict} />}
       </div>
       <div className="ct-detail-block">
         {verdict.sources.length > 0 && (
           <div className="ct-detail-kv">
-            <span className="ct-dk">Sources</span>
+            <span className="ct-dk">Sources checked</span>
             <span className="ct-dv">
-              {verdict.sources.length} checked
-              {avgCred !== null ? ` · avg ${avgCred.toFixed(1)}` : ""}
+              {verdict.sources.length}
+              {avgCred !== null ? ` · avg reliability ${avgCred.toFixed(1)}/10` : ""}
             </span>
           </div>
         )}

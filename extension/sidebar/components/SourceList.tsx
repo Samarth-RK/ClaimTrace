@@ -1,6 +1,7 @@
-// §FR-31, FR-32, AC-17, AC-23 — Clickable sources with credibility score and role.
-// Step 1 (transparency): sources are grouped by stance (supporting / opposing / neutral)
-// and each shows its credibility tier, an unknown-domain flag, and a recency caveat.
+// §FR-31, FR-32, AC-17, AC-23 — Clickable sources, grouped by stance.
+// Phase A (intuitive): each source leads with its overall 0–10 score (with the
+// scale stated up front), then a plain-English Trust / Relevance / Recency
+// breakdown so the number is never unexplained.
 
 import type { RankedSource } from "../types";
 import { credibilityTier, recencyCaveat } from "../lib/sourceDisplay";
@@ -11,6 +12,15 @@ const ROLE_GROUPS: { role: RankedSource["role"]; label: string }[] = [
   { role: "NEUTRAL", label: "Neutral" },
 ];
 
+function Metric({ label, score, hint }: { label: string; score: number; hint: string }) {
+  return (
+    <span className="ct-src-metric" title={hint}>
+      <span className="ct-src-metric-label">{label}</span>
+      <span className="ct-src-metric-val">{score.toFixed(1)}</span>
+    </span>
+  );
+}
+
 function SourceItem({ s, i }: { s: RankedSource; i: number }) {
   const tier = credibilityTier(s.credibility_score);
   const caveat = recencyCaveat(s);
@@ -18,9 +28,10 @@ function SourceItem({ s, i }: { s: RankedSource; i: number }) {
     <li key={`${s.url}-${i}`} className="ct-source">
       <span
         className="ct-source-cred"
-        aria-label={`Credibility ${s.credibility_score.toFixed(1)} out of 10, ${tier} tier`}
+        title="Overall source score (0–10): trust, relevance and recency combined"
+        aria-label={`Overall source score ${s.composite_score.toFixed(1)} out of 10, ${tier} trust`}
       >
-        {s.credibility_score.toFixed(1)}
+        {s.composite_score.toFixed(1)}
       </span>
       <div className="ct-source-main">
         <a
@@ -36,12 +47,12 @@ function SourceItem({ s, i }: { s: RankedSource; i: number }) {
           <span>{s.domain}</span>
           <span aria-hidden="true">·</span>
           <span className="ct-tier" data-tier={tier}>
-            {tier}
+            {tier} trust
           </span>
           {s.domain_unknown && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="ct-unknown" title="Domain is not in the curated credibility list">
+              <span className="ct-unknown" title="This site isn't in our list of known-credible outlets">
                 unverified source
               </span>
             </>
@@ -49,11 +60,16 @@ function SourceItem({ s, i }: { s: RankedSource; i: number }) {
           {caveat && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="ct-rec" title="Recency caveat (claim-type aware)">
+              <span className="ct-rec" title="How recent this source is, given the claim type">
                 {caveat}
               </span>
             </>
           )}
+        </div>
+        <div className="ct-source-breakdown" aria-hidden="true">
+          <Metric label="Trust" score={s.credibility_score} hint="How trustworthy the outlet is (0–10)" />
+          <Metric label="Relevance" score={s.relevance_score} hint="How directly it addresses the claim (0–10)" />
+          <Metric label="Recency" score={s.recency_score} hint="How up to date it is (0–10)" />
         </div>
       </div>
     </li>
@@ -67,6 +83,9 @@ export function SourceList({ sources }: { sources: RankedSource[] }) {
   return (
     <div className="ct-sources">
       <div className="ct-sources-title">Sources ({sources.length})</div>
+      <p className="ct-sources-help">
+        Each source is scored 0–10 on trust, relevance and recency. The big number is the overall score.
+      </p>
       {ROLE_GROUPS.map(({ role, label }) => {
         const group = sources.filter((s) => s.role === role);
         if (group.length === 0) return null;

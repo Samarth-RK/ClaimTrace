@@ -178,10 +178,13 @@ function Sidebar() {
 
     return (
       <>
-        <div className="ct-trust-bar">
+        <div
+          className="ct-trust-bar"
+          title="Average confidence across all claims, from 0 to 100 — higher means stronger, more-agreeing sources"
+        >
           <div className={`ct-trust-score ${scoreColor}`}>{trustScore}</div>
           <div className="ct-trust-meta">
-            <div className="ct-trust-label">Source confidence score</div>
+            <div className="ct-trust-label">Overall confidence (0–100)</div>
             <div className="ct-trust-track">
               <div className={`ct-trust-fill ${scoreColor}`} style={{ width: `${trustScore}%` }} />
             </div>
