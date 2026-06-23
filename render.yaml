@@ -7,14 +7,29 @@ services:
     healthCheckPath: /health
     plan: free
     envVars:
+      # Pin the Python line to the project's target (avoid 3.13 surprises).
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # --- LLM: Groq free tier (llama-3.3-70b) ---
       - key: LLM_PROVIDER
-        value: gemini
-      - key: GEMINI_API_KEY
+        value: groq
+      - key: GROQ_API_KEY          # set in the Render dashboard (secret)
         sync: false
-      - key: SERPER_API_KEY
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GROQ_RPM_LIMIT
+        value: "30"
+      # Drop the per-claim LLM query-gen call (5 calls/claim instead of 6) to
+      # stretch the Groq free-tier daily token budget. Remove on a paid key.
+      - key: SKIP_LLM_QUERY_GEN
+        value: "true"
+      # --- Search ---
+      - key: SERPER_API_KEY        # set in the Render dashboard (secret)
         sync: false
-      - key: BRAVE_API_KEY
+      - key: BRAVE_API_KEY         # optional; leave blank to disable Brave fallback
         sync: false
+      # --- Security: pin the allowed extension origin (secret) ---
+      # e.g. chrome-extension://ndfeinokifnchahnndbcajdkofleobmh
       - key: ALLOWED_EXTENSION_ORIGIN
         sync: false
       - key: LOG_LEVEL
