@@ -320,7 +320,11 @@ async def test_it_08_full_pipeline_verdicts_populated(mock_provider):
 
 # IT-09: claim 2 of 3 times out → UNVERIFIABLE(timeout); claims 1 and 3 have no error_flag
 @pytest.mark.asyncio
-async def test_it_09_single_claim_timeout_isolated(mock_provider):
+async def test_it_09_single_claim_timeout_isolated(mock_provider, monkeypatch):
+    # Pin the per-claim hard cap to the §13.2 default so this test is hermetic and
+    # does NOT depend on a local .env override (e.g. PER_CLAIM_HARD_TIMEOUT_S=120,
+    # which load_dotenv() pulls into the env and would mask the simulated timeout).
+    monkeypatch.setenv("PER_CLAIM_HARD_TIMEOUT_S", "8")
     text = "Claim one. Claim two. Claim three."
     call_count = {"n": 0}
 
