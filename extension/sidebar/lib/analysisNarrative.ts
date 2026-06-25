@@ -56,6 +56,36 @@ export function confidenceDrivers(verdict: ClaimVerdict): ConfidenceDrivers {
   };
 }
 
+/**
+ * Is this UNVERIFIABLE because the claim isn't checkable (a prediction / unfalsifiable
+ * assertion the LLM judge declined to rate), rather than because evidence was thin?
+ *
+ * Mirrors the backend (verdict_synthesizer.py): the "insufficient evidence" fast-path
+ * fires ONLY when n < 2 OR avg_credibility < 4.0. So a UNVERIFIABLE verdict that still
+ * has >= 2 reasonable sources came from the LLM checkability gate, not from a lack of
+ * evidence — and we must explain it differently (otherwise we say "no evidence" while
+ * showing supporting sources).
+ */
+export function isNotCheckable(verdict: ClaimVerdict): boolean {
+  return (
+    verdict.verdict === "UNVERIFIABLE" &&
+    verdict.sources.length >= 2 &&
+    avgComposite(verdict) >= 4.0
+  );
+}
+
+/** Plain-English meaning of the verdict, with the not-checkable case handled honestly. */
+export function claimMeaning(verdict: ClaimVerdict): string {
+  if (isNotCheckable(verdict)) {
+    return (
+      "We can't fact-check this one yet — for example a prediction about the future or a " +
+      "claim that can't be proven — so we're not rating it true or false, even though " +
+      "related reporting exists."
+    );
+  }
+  return verdictSummary(verdict.verdict, verdict.context_gap, verdict.error_flag);
+}
+
 export interface AnalysisStep {
   label: string;
   body: string;
@@ -128,10 +158,10 @@ export function analysisSteps(verdict: ClaimVerdict): AnalysisStep[] {
     body: verdict.context_gap ?? "No important context was found to be missing.",
   });
 
-  // 5 — what the verdict means
+  // 5 — what the verdict means (not-checkable UNVERIFIABLE explained honestly)
   steps.push({
     label: "What this means",
-    body: verdictSummary(verdict.verdict, verdict.context_gap, verdict.error_flag),
+    body: claimMeaning(verdict),
   });
 
   return steps;

@@ -10,6 +10,7 @@ import { SourceList } from "../SourceList";
 import { ReasoningPanel } from "../ReasoningPanel";
 import { ClaimCard } from "../ClaimCard";
 import { RequestError } from "../RequestError";
+import { InterConflictBanner } from "../InterConflictBanner";
 import { FIXTURE_ALL_VERDICTS } from "../../fixtures";
 import type { RankedSource, Verdict } from "../../types";
 
@@ -249,5 +250,54 @@ describe("AC-19 RequestError language gate", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+});
+
+// ── V2-1: UNVERIFIABLE wording distinguishes "not checkable" from "no evidence" ─
+describe("V2-1 UNVERIFIABLE reason wording", () => {
+  const base = FIXTURE_ALL_VERDICTS.verdicts.find((v) => v.verdict === "UNVERIFIABLE")!;
+
+  it("says 'can't fact-check yet' when UNVERIFIABLE still has credible sources", () => {
+    const verdict = {
+      ...base,
+      sources: [mkSource("a.com", "SUPPORTING"), mkSource("b.com", "SUPPORTING")],
+    };
+    render(<ClaimCard verdict={verdict} />);
+    expect(screen.getByText(/can't fact-check this one yet/i)).toBeInTheDocument();
+    expect(screen.queryByText(/not enough credible evidence/i)).not.toBeInTheDocument();
+  });
+
+  it("says 'not enough credible evidence' when UNVERIFIABLE has too few sources", () => {
+    const verdict = { ...base, sources: [mkSource("a.com", "SUPPORTING")] };
+    render(<ClaimCard verdict={verdict} />);
+    expect(screen.getByText(/not enough credible evidence/i)).toBeInTheDocument();
+    expect(screen.queryByText(/can't fact-check this one yet/i)).not.toBeInTheDocument();
+  });
+});
+
+// ── V2-2: inter-claim conflict banner spells out which sources and why ──────────
+describe("V2-2 InterConflictBanner detail", () => {
+  it("renders nothing when there are no conflicts", () => {
+    const { container } = render(<InterConflictBanner conflicts={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows the conflict description and the two source hosts", () => {
+    render(
+      <InterConflictBanner
+        conflicts={[
+          {
+            claim_a_id: "c1",
+            claim_b_id: "c2",
+            source_a_url: "https://www.reuters.com/a",
+            source_b_url: "https://apnews.com/b",
+            conflict_description: "One source says the blockade is lifted; the other says patrols continue.",
+            severity: 0.7,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/blockade is lifted/i)).toBeInTheDocument();
+    expect(screen.getByText(/reuters\.com vs apnews\.com/i)).toBeInTheDocument();
   });
 });

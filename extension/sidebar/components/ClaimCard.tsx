@@ -7,7 +7,7 @@ import { ReasoningPanel } from "./ReasoningPanel";
 import { ConfidenceMeter } from "./ConfidenceMeter";
 import { ErrorCard } from "./ErrorCard";
 import { tallyRoles } from "../lib/sourceDisplay";
-import { verdictSummary } from "../lib/verdictSummary";
+import { claimMeaning } from "../lib/analysisNarrative";
 
 export function ClaimCard({
   verdict,
@@ -26,7 +26,7 @@ export function ClaimCard({
         verdict.sources.length
       : null;
   const tally = verdict.sources.length > 0 ? tallyRoles(verdict.sources) : null;
-  const meaning = verdictSummary(verdict.verdict, verdict.context_gap, verdict.error_flag);
+  const meaning = claimMeaning(verdict);
 
   return (
     <article className="ct-card" aria-label={`Claim ${index ?? ""}: ${verdict.verdict}`}>
