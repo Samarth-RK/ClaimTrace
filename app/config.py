@@ -19,6 +19,8 @@ def startup_validation() -> dict:
         "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
         "ANTHROPIC_API_KEY": os.getenv("ANTHROPIC_API_KEY", ""),
         "ANTHROPIC_MODEL": os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-20250514"),
+        "GROQ_API_KEY": os.getenv("GROQ_API_KEY", ""),
+        "GROQ_MODEL": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
         "SERPER_API_KEY": os.getenv("SERPER_API_KEY", ""),
         "BRAVE_API_KEY": os.getenv("BRAVE_API_KEY", ""),
         "ALLOWED_EXTENSION_ORIGIN": os.getenv("ALLOWED_EXTENSION_ORIGIN", ""),
@@ -54,9 +56,16 @@ def startup_validation() -> dict:
                 "ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic. "
                 "See §22.1 of the spec for upgrade instructions."
             )
+    elif llm_provider == "groq":
+        if not config["GROQ_API_KEY"]:
+            raise ValueError(
+                "GROQ_API_KEY is required when LLM_PROVIDER=groq. "
+                "Get a free key at console.groq.com."
+            )
     else:
         raise ValueError(
-            f"Unknown LLM_PROVIDER '{llm_provider}'. Valid values: gemini, anthropic."
+            f"Unknown LLM_PROVIDER '{llm_provider}'. "
+            "Valid values: gemini, anthropic, groq."
         )
 
     return config
