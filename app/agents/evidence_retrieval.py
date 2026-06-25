@@ -24,6 +24,12 @@ from app.utils.serper import (
     parse_serper_results,
     search_serper,
 )
+from app.utils.tavily import (
+    TavilyRateLimitError,
+    TavilyServerError,
+    parse_tavily_results,
+    search_tavily,
+)
 from app.utils.text import strip_html
 
 # ── Keyword-window extraction helpers ────────────────────────────────────────
@@ -144,6 +150,18 @@ async def _run_brave_query(query: str, api_key: str) -> list[dict]:
         return []
 
 
+async def _run_tavily_query(query: str, api_key: str) -> list[dict]:
+    """Run a single Tavily query; return [] on any error."""
+    try:
+        return await search_tavily(query, api_key)
+    except (TavilyRateLimitError, TavilyServerError) as exc:
+        logger.warning("evidence_retrieval: tavily query failed: %s", exc)
+        return []
+    except Exception as exc:
+        logger.warning("evidence_retrieval: tavily query unexpected error: %s", exc)
+        return []
+
+
 async def retrieve_evidence(
     claim: Claim,
     provider: LLMProvider,
@@ -225,22 +243,37 @@ async def _retrieve_evidence_inner(
     )
     serper_failed = not raw_serper
 
-    # Step 3: Brave fallback when ALL Serper queries failed (FR-14, NFR-8)
-    raw_brave: list[dict] = []
-    used_brave = False
-    if serper_failed and brave_api_key:
+    # Step 3: Fallback search when ALL Serper queries failed (FR-14, NFR-8).
+    # Prefer Tavily when TAVILY_API_KEY is set (no-card free tier); otherwise fall
+    # back to Brave when BRAVE_API_KEY is set. Both reuse the fallback soft budget.
+    raw_fallback: list[dict] = []
+    fallback_kind: str | None = None
+    tavily_api_key = os.getenv("TAVILY_API_KEY", "").strip()
+    if serper_failed and tavily_api_key:
         await asyncio.sleep(0.5)  # 500ms delay per spec
-        raw_brave = await _gather_within(
+        raw_fallback = await _gather_within(
+            [_run_tavily_query(q, tavily_api_key) for q in queries],
+            timeouts.brave_soft(),
+            "Tavily",
+        )
+        if raw_fallback:
+            fallback_kind = "tavily"
+    elif serper_failed and brave_api_key:
+        await asyncio.sleep(0.5)  # 500ms delay per spec
+        raw_fallback = await _gather_within(
             [_run_brave_query(q, brave_api_key) for q in queries],
             timeouts.brave_soft(),
             "Brave",
         )
-        used_brave = bool(raw_brave)
+        if raw_fallback:
+            fallback_kind = "brave"
 
     # Step 4: Parse results to RawSource objects
     retrieved_at = datetime.now(timezone.utc)
-    if used_brave:
-        sources = parse_brave_results(raw_brave, retrieved_at)
+    if fallback_kind == "tavily":
+        sources = parse_tavily_results(raw_fallback, retrieved_at)
+    elif fallback_kind == "brave":
+        sources = parse_brave_results(raw_fallback, retrieved_at)
     else:
         sources = parse_serper_results(raw_serper, retrieved_at)
 

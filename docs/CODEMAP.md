@@ -45,6 +45,7 @@ _Last updated: 2026-06-25 — shipped v1.0.0 + post-ship work: accuracy roadmap 
 | `timeouts.py`     | §13.2    | ✅     | Env-configurable pipeline timeout budgets (v1.1.0 D-2). 11 `*_TIMEOUT_S` env vars, spec §13.2 values as defaults; agents call `timeouts.<fn>()` instead of hardcoding `asyncio.timeout(n)`. |
 | `serper.py`       | §8.2     | ✅     | Serper API client + `parse_serper_results()` + tracking-param stripping. tz-aware `published_at`.                                                                                           |
 | `brave.py`        | §8.2     | ✅     | Brave fallback client + `parse_brave_results()`. Optional (disabled when key blank).                                                                                                        |
+| `tavily.py`       | §8.2     | ✅     | Tavily fallback client + `parse_tavily_results()` (maps Tavily `content`→snippet). **Preferred** fallback when `TAVILY_API_KEY` is set (no-card free tier); else Brave. Fires only when Serper returns nothing. |
 | `text.py`         | FR-4     | ✅     | HTML strip, normalise, SHA-256 hashing, `is_english()` language detection.                                                                                                                  |
 
 ### `app/utils/providers/` — ONLY place vendor SDKs may be imported (import-linter enforced)

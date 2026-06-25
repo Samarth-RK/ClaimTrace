@@ -124,7 +124,8 @@ async def test_era_03_empty_snippets_removed(mock_provider):
 
 # UT-ERA-04: Serper returns 429 → brave_search called (AC-8)
 @pytest.mark.asyncio
-async def test_era_04_serper_429_triggers_brave(mock_provider):
+async def test_era_04_serper_429_triggers_brave(mock_provider, monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)  # isolate the Brave path
     brave_data = [
         {
             "url": f"https://bbc.com/article/{i}",
@@ -158,7 +159,8 @@ async def test_era_04_serper_429_triggers_brave(mock_provider):
 
 # UT-ERA-05: Serper 429 + Brave 500 → empty list; no exception raised
 @pytest.mark.asyncio
-async def test_era_05_both_apis_fail_returns_empty(mock_provider):
+async def test_era_05_both_apis_fail_returns_empty(mock_provider, monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)  # isolate the Brave path
     with (
         patch(
             "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
@@ -278,3 +280,70 @@ async def test_era_09_gather_within_keeps_partial_on_timeout():
     )
     titles = sorted(d["title"] for d in result)
     assert titles == ["a", "b"]  # the 2 completed queries are kept; slow dropped
+
+
+# UT-ERA-10: Serper fails + TAVILY_API_KEY set → Tavily used, Brave NOT used
+@pytest.mark.asyncio
+async def test_era_10_serper_fail_prefers_tavily(mock_provider, monkeypatch):
+    monkeypatch.setenv("TAVILY_API_KEY", "fake-tavily-key")
+    tavily_data = [
+        {
+            "url": f"https://bbc.com/article/{i}",
+            "title": f"BBC {i}",
+            "content": "Valid Tavily content snippet with enough characters here.",
+        }
+        for i in range(5)
+    ]
+    with (
+        patch(
+            "app.agents.evidence_retrieval.call_llm_with_retry", new_callable=AsyncMock
+        ) as mock_llm,
+        patch(
+            "app.agents.evidence_retrieval.search_serper", new_callable=AsyncMock
+        ) as mock_serper,
+        patch(
+            "app.agents.evidence_retrieval.search_tavily", new_callable=AsyncMock
+        ) as mock_tavily,
+        patch(
+            "app.agents.evidence_retrieval.search_brave", new_callable=AsyncMock
+        ) as mock_brave,
+    ):
+        mock_llm.return_value = make_llm_response(QUERY_RESPONSE)
+        mock_serper.side_effect = SerperRateLimitError("429")
+        mock_tavily.return_value = tavily_data
+        result = await retrieve_evidence(
+            make_claim(),
+            mock_provider,
+            "fake-serper-key",
+            brave_api_key="fake-brave-key",
+        )
+    assert mock_tavily.called  # Tavily fallback fired
+    assert not mock_brave.called  # ...and is preferred over Brave
+    assert len(result) > 0
+
+
+# Tavily parser: maps `content`→snippet + `published_date`, drops short/non-http
+def test_tavily_parse_results_maps_and_filters():
+    from datetime import datetime, timezone
+
+    from app.utils.tavily import parse_tavily_results
+
+    raw = [
+        {
+            "url": "https://reuters.com/x?utm_source=z",
+            "title": "Headline",
+            "content": "A sufficiently long content passage for the snippet field.",
+            "published_date": "2024-03-01",
+        },
+        {"url": "https://x.com/y", "title": "short", "content": "too short"},  # dropped
+        {
+            "url": "ftp://bad/z",
+            "title": "bad scheme",
+            "content": "long enough content here for the snippet field but bad scheme.",
+        },  # dropped — non-http(s)
+    ]
+    out = parse_tavily_results(raw, datetime.now(timezone.utc))
+    assert len(out) == 1
+    assert out[0].domain == "reuters.com"
+    assert out[0].published_at is not None and out[0].published_at.tzinfo is not None
+    assert "utm_source" not in str(out[0].url)  # tracking params stripped

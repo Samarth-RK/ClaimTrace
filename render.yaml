@@ -26,7 +26,11 @@ services:
       # --- Search ---
       - key: SERPER_API_KEY        # set in the Render dashboard (secret)
         sync: false
-      - key: BRAVE_API_KEY         # optional; leave blank to disable Brave fallback
+      # Optional fallback search (used ONLY when Serper returns nothing). Set ONE:
+      # Tavily (no-card free tier, preferred) or Brave. Leave both blank to disable.
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: BRAVE_API_KEY
         sync: false
       # --- Security: pin the allowed extension origin (secret) ---
       # e.g. chrome-extension://ndfeinokifnchahnndbcajdkofleobmh
