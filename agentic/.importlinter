@@ -1,0 +1,72 @@
+[importlinter]
+root_package = claimtrace_agent
+include_external_packages = True
+
+[importlinter:contract:vendor-sdks]
+name = Vendor LLM SDKs only inside their provider modules
+type = forbidden
+source_modules =
+    claimtrace_agent
+forbidden_modules =
+    anthropic
+    openai
+ignore_imports =
+    claimtrace_agent.providers.anthropic_provider -> anthropic
+    claimtrace_agent.providers.openai_compat_provider -> openai
+
+[importlinter:contract:layers]
+name = Layered architecture
+type = layers
+layers =
+    claimtrace_agent.service | claimtrace_agent.eval
+    claimtrace_agent.orchestrator
+    claimtrace_agent.agents
+    claimtrace_agent.prompts | claimtrace_agent.tools
+    claimtrace_agent.search | claimtrace_agent.evidence
+    claimtrace_agent.deterministic
+    claimtrace_agent.runtime
+    claimtrace_agent.providers
+    claimtrace_agent.tracing | claimtrace_agent.pricing
+    claimtrace_agent.logging_setup
+    claimtrace_agent.config
+    claimtrace_agent.errors
+    claimtrace_agent.models
+
+[importlinter:contract:models-pure]
+name = models import nothing else from the package
+type = forbidden
+source_modules =
+    claimtrace_agent.models
+forbidden_modules =
+    claimtrace_agent.config
+    claimtrace_agent.runtime
+    claimtrace_agent.providers
+    claimtrace_agent.deterministic
+    claimtrace_agent.search
+    claimtrace_agent.service
+
+[importlinter:contract:deterministic-pure]
+name = deterministic has no I/O
+type = forbidden
+source_modules =
+    claimtrace_agent.deterministic
+forbidden_modules =
+    httpx
+    socket
+    claimtrace_agent.providers
+    claimtrace_agent.runtime
+    claimtrace_agent.search
+
+[importlinter:contract:agents-no-search-impl]
+name = agents use tools, never search backends directly
+type = forbidden
+source_modules =
+    claimtrace_agent.agents
+    claimtrace_agent.prompts
+# `*.serper` etc. (one-segment wildcard) resolves to claimtrace_agent.search.serper once WP2
+# adds it, and to nothing before that, so the contract is valid on the skeleton (DESIGN §0, WP1).
+forbidden_modules =
+    claimtrace_agent.*.serper
+    claimtrace_agent.*.tavily
+    claimtrace_agent.*.brave
+    httpx

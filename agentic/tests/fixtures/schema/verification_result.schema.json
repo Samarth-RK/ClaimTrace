@@ -1,0 +1,1188 @@
+{
+  "$defs": {
+    "AgentName": {
+      "enum": [
+        "claim_extractor",
+        "researcher",
+        "evidence_analyst",
+        "conflict_auditor",
+        "cross_claim_auditor",
+        "verdict_judge"
+      ],
+      "title": "AgentName",
+      "type": "string"
+    },
+    "AgentRunSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentName"
+        },
+        "claim_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Claim Id"
+        },
+        "duration_ms": {
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "failure_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Reason"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "round": {
+          "default": 1,
+          "title": "Round",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "forced",
+            "defaulted",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tool_calls": {
+          "title": "Tool Calls",
+          "type": "integer"
+        },
+        "turns": {
+          "title": "Turns",
+          "type": "integer"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "agent",
+        "claim_id",
+        "status",
+        "turns",
+        "tool_calls",
+        "usage",
+        "duration_ms",
+        "model"
+      ],
+      "title": "AgentRunSummary",
+      "type": "object"
+    },
+    "Checkability": {
+      "enum": [
+        "checkable",
+        "future_prediction",
+        "unfalsifiable",
+        "private_or_unknowable"
+      ],
+      "title": "Checkability",
+      "type": "string"
+    },
+    "ClaimType": {
+      "enum": [
+        "economic",
+        "scientific",
+        "historical",
+        "political",
+        "medical",
+        "other"
+      ],
+      "title": "ClaimType",
+      "type": "string"
+    },
+    "ClaimVerdict": {
+      "additionalProperties": false,
+      "properties": {
+        "advisory_verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "checkability": {
+          "$ref": "#/$defs/Checkability"
+        },
+        "claim_id": {
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "claim_text": {
+          "title": "Claim Text",
+          "type": "string"
+        },
+        "claim_type": {
+          "$ref": "#/$defs/ClaimType"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "confidence_source": {
+          "enum": [
+            "calibrated_llm",
+            "deterministic",
+            "none"
+          ],
+          "title": "Confidence Source",
+          "type": "string"
+        },
+        "consistency_warnings": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Consistency Warnings",
+          "type": "array"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "context_gap": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Gap"
+        },
+        "degradations": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Degradations",
+          "type": "array"
+        },
+        "error_flag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorFlag"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "floor_applied": {
+          "default": false,
+          "title": "Floor Applied",
+          "type": "boolean"
+        },
+        "intra_conflict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IntraConflictResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "judge_reasoning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Judge Reasoning"
+        },
+        "metrics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "missing_context": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing Context"
+        },
+        "queries": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/QueryRecord"
+          },
+          "title": "Queries",
+          "type": "array"
+        },
+        "reasoning_chain": {
+          "$ref": "#/$defs/ReasoningChain"
+        },
+        "research_rounds": {
+          "default": 1,
+          "title": "Research Rounds",
+          "type": "integer"
+        },
+        "rule_agrees": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule Agrees"
+        },
+        "sources": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScoredSource"
+          },
+          "maxItems": 5,
+          "title": "Sources",
+          "type": "array"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "verdict_basis": {
+          "$ref": "#/$defs/VerdictBasis"
+        },
+        "verdict_rule": {
+          "title": "Verdict Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_id",
+        "claim_text",
+        "verdict",
+        "confidence",
+        "verdict_rule",
+        "reasoning_chain",
+        "claim_type",
+        "verdict_basis",
+        "checkability",
+        "confidence_source"
+      ],
+      "title": "ClaimVerdict",
+      "type": "object"
+    },
+    "ConflictKind": {
+      "enum": [
+        "factual",
+        "methodological",
+        "temporal",
+        "scope"
+      ],
+      "title": "ConflictKind",
+      "type": "string"
+    },
+    "ConflictLeaning": {
+      "enum": [
+        "supports",
+        "refutes",
+        "genuinely_split",
+        "unclear"
+      ],
+      "title": "ConflictLeaning",
+      "type": "string"
+    },
+    "ConflictPair": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_a_id": {
+          "title": "Claim A Id",
+          "type": "string"
+        },
+        "claim_b_id": {
+          "title": "Claim B Id",
+          "type": "string"
+        },
+        "conflict_description": {
+          "maxLength": 500,
+          "title": "Conflict Description",
+          "type": "string"
+        },
+        "severity": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Severity",
+          "type": "number"
+        },
+        "source_a_id": {
+          "title": "Source A Id",
+          "type": "string"
+        },
+        "source_a_url": {
+          "title": "Source A Url",
+          "type": "string"
+        },
+        "source_b_id": {
+          "title": "Source B Id",
+          "type": "string"
+        },
+        "source_b_url": {
+          "title": "Source B Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_a_id",
+        "claim_b_id",
+        "source_a_id",
+        "source_b_id",
+        "source_a_url",
+        "source_b_url",
+        "conflict_description",
+        "severity"
+      ],
+      "title": "ConflictPair",
+      "type": "object"
+    },
+    "ContextArchetype": {
+      "enum": [
+        "missing_denominator",
+        "base_rate_fallacy",
+        "correlation_as_causation",
+        "cherry_picked_timeframe",
+        "missing_comparison_baseline",
+        "missing_methodology",
+        "absolute_overstatement",
+        "unsupported_implication"
+      ],
+      "title": "ContextArchetype",
+      "type": "string"
+    },
+    "ContextAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "archetype": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextArchetype"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "grounded": {
+          "default": false,
+          "title": "Grounded",
+          "type": "boolean"
+        },
+        "grounding_source_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Grounding Source Ids",
+          "type": "array"
+        },
+        "missing_context": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing Context"
+        },
+        "present": {
+          "title": "Present",
+          "type": "boolean"
+        },
+        "severity": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Severity",
+          "type": "number"
+        }
+      },
+      "required": [
+        "present"
+      ],
+      "title": "ContextAssessment",
+      "type": "object"
+    },
+    "ErrorFlag": {
+      "enum": [
+        "timeout",
+        "source_error",
+        "llm_unavailable",
+        "llm_parse_error",
+        "llm_validation_error",
+        "llm_refusal",
+        "budget_exhausted",
+        "internal_error"
+      ],
+      "title": "ErrorFlag",
+      "type": "string"
+    },
+    "EvidenceMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "agreement_factor": {
+          "title": "Agreement Factor",
+          "type": "number"
+        },
+        "any_domain_unknown": {
+          "title": "Any Domain Unknown",
+          "type": "boolean"
+        },
+        "avg_credibility": {
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Avg Credibility",
+          "type": "number"
+        },
+        "claim_id": {
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "context_risk": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Context Risk",
+          "type": "number"
+        },
+        "contradict_count": {
+          "title": "Contradict Count",
+          "type": "integer"
+        },
+        "contradiction_score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Contradiction Score",
+          "type": "number"
+        },
+        "core_contradiction_score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Core Contradiction Score",
+          "type": "number"
+        },
+        "core_support_score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Core Support Score",
+          "type": "number"
+        },
+        "intra_conflict_severity": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Intra Conflict Severity",
+          "type": "number"
+        },
+        "max_cross_conflict_severity": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Max Cross Conflict Severity",
+          "type": "number"
+        },
+        "neutral_count": {
+          "title": "Neutral Count",
+          "type": "integer"
+        },
+        "source_count": {
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Source Count",
+          "type": "integer"
+        },
+        "support_count": {
+          "title": "Support Count",
+          "type": "integer"
+        },
+        "support_score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Support Score",
+          "type": "number"
+        },
+        "true_premise_signal": {
+          "title": "True Premise Signal",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "claim_id",
+        "source_count",
+        "support_count",
+        "contradict_count",
+        "neutral_count",
+        "support_score",
+        "contradiction_score",
+        "core_support_score",
+        "core_contradiction_score",
+        "context_risk",
+        "intra_conflict_severity",
+        "max_cross_conflict_severity",
+        "avg_credibility",
+        "agreement_factor",
+        "confidence",
+        "any_domain_unknown",
+        "true_premise_signal"
+      ],
+      "title": "EvidenceMetrics",
+      "type": "object"
+    },
+    "IntraConflictResult": {
+      "additionalProperties": false,
+      "properties": {
+        "adjudication_note": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adjudication Note"
+        },
+        "adjudication_source_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Adjudication Source Ids",
+          "type": "array"
+        },
+        "audited": {
+          "title": "Audited",
+          "type": "boolean"
+        },
+        "claim_id": {
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "conflict_pairs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SourcePair"
+          },
+          "title": "Conflict Pairs",
+          "type": "array"
+        },
+        "intra_conflict": {
+          "default": false,
+          "title": "Intra Conflict",
+          "type": "boolean"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConflictKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "leaning": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConflictLeaning"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "severity": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Severity",
+          "type": "number"
+        }
+      },
+      "required": [
+        "claim_id",
+        "audited"
+      ],
+      "title": "IntraConflictResult",
+      "type": "object"
+    },
+    "QueryRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SearchBackendName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "issued_by": {
+          "enum": [
+            "seed",
+            "researcher",
+            "conflict_auditor"
+          ],
+          "title": "Issued By",
+          "type": "string"
+        },
+        "new_source_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "New Source Ids",
+          "type": "array"
+        },
+        "purpose": {
+          "$ref": "#/$defs/SearchPurpose"
+        },
+        "query": {
+          "maxLength": 300,
+          "title": "Query",
+          "type": "string"
+        },
+        "result_count": {
+          "minimum": 0,
+          "title": "Result Count",
+          "type": "integer"
+        },
+        "round": {
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Round",
+          "type": "integer"
+        },
+        "snapshot_hit": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshot Hit"
+        }
+      },
+      "required": [
+        "query",
+        "purpose",
+        "backend",
+        "result_count",
+        "issued_by",
+        "round"
+      ],
+      "title": "QueryRecord",
+      "type": "object"
+    },
+    "ReasoningChain": {
+      "additionalProperties": false,
+      "properties": {
+        "arbiter_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Arbiter Note"
+        },
+        "step_conflict": {
+          "title": "Step Conflict",
+          "type": "string"
+        },
+        "step_context": {
+          "title": "Step Context",
+          "type": "string"
+        },
+        "step_extraction": {
+          "title": "Step Extraction",
+          "type": "string"
+        },
+        "step_metrics": {
+          "title": "Step Metrics",
+          "type": "string"
+        },
+        "step_ranking": {
+          "title": "Step Ranking",
+          "type": "string"
+        },
+        "step_retrieval": {
+          "title": "Step Retrieval",
+          "type": "string"
+        },
+        "step_verdict": {
+          "title": "Step Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_extraction",
+        "step_retrieval",
+        "step_ranking",
+        "step_context",
+        "step_conflict",
+        "step_metrics",
+        "step_verdict"
+      ],
+      "title": "ReasoningChain",
+      "type": "object"
+    },
+    "ScoredSource": {
+      "additionalProperties": false,
+      "properties": {
+        "composite_score": {
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Composite Score",
+          "type": "number"
+        },
+        "core_stance": {
+          "$ref": "#/$defs/Stance"
+        },
+        "credibility_score": {
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Credibility Score",
+          "type": "number"
+        },
+        "credibility_tier": {
+          "title": "Credibility Tier",
+          "type": "string"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "domain_unknown": {
+          "title": "Domain Unknown",
+          "type": "boolean"
+        },
+        "evidence_quote": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Evidence Quote",
+          "type": "string"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Published At"
+        },
+        "recency_estimated": {
+          "title": "Recency Estimated",
+          "type": "boolean"
+        },
+        "recency_score": {
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Recency Score",
+          "type": "number"
+        },
+        "relevance_score": {
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Relevance Score",
+          "type": "number"
+        },
+        "retrieved_at": {
+          "format": "date-time",
+          "title": "Retrieved At",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Stance"
+        },
+        "snippet": {
+          "title": "Snippet",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "stance_rationale": {
+          "default": "",
+          "maxLength": 240,
+          "title": "Stance Rationale",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 500,
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "url",
+        "title",
+        "snippet",
+        "domain",
+        "published_at",
+        "retrieved_at",
+        "credibility_score",
+        "relevance_score",
+        "recency_score",
+        "composite_score",
+        "role",
+        "core_stance",
+        "recency_estimated",
+        "summary",
+        "domain_unknown",
+        "credibility_tier"
+      ],
+      "title": "ScoredSource",
+      "type": "object"
+    },
+    "SearchBackendName": {
+      "enum": [
+        "serper",
+        "tavily",
+        "brave",
+        "snapshot"
+      ],
+      "title": "SearchBackendName",
+      "type": "string"
+    },
+    "SearchPurpose": {
+      "enum": [
+        "direct",
+        "official",
+        "counter",
+        "context",
+        "followup",
+        "adjudication"
+      ],
+      "title": "SearchPurpose",
+      "type": "string"
+    },
+    "SourcePair": {
+      "additionalProperties": false,
+      "properties": {
+        "conflict_description": {
+          "maxLength": 500,
+          "title": "Conflict Description",
+          "type": "string"
+        },
+        "source_a_id": {
+          "title": "Source A Id",
+          "type": "string"
+        },
+        "source_a_url": {
+          "title": "Source A Url",
+          "type": "string"
+        },
+        "source_b_id": {
+          "title": "Source B Id",
+          "type": "string"
+        },
+        "source_b_url": {
+          "title": "Source B Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_a_id",
+        "source_b_id",
+        "source_a_url",
+        "source_b_url",
+        "conflict_description"
+      ],
+      "title": "SourcePair",
+      "type": "object"
+    },
+    "Stance": {
+      "enum": [
+        "SUPPORTING",
+        "CONTRADICTING",
+        "NEUTRAL"
+      ],
+      "title": "Stance",
+      "type": "string"
+    },
+    "TraceSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_runs": {
+          "items": {
+            "$ref": "#/$defs/AgentRunSummary"
+          },
+          "title": "Agent Runs",
+          "type": "array"
+        },
+        "degradations": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Degradations",
+          "type": "array"
+        },
+        "estimated_cost_usd": {
+          "title": "Estimated Cost Usd",
+          "type": "number"
+        },
+        "event_count": {
+          "title": "Event Count",
+          "type": "integer"
+        },
+        "llm_calls": {
+          "title": "Llm Calls",
+          "type": "integer"
+        },
+        "models": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Models",
+          "type": "object"
+        },
+        "tool_calls": {
+          "title": "Tool Calls",
+          "type": "integer"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "llm_calls",
+        "tool_calls",
+        "usage",
+        "estimated_cost_usd",
+        "agent_runs",
+        "event_count",
+        "models"
+      ],
+      "title": "TraceSummary",
+      "type": "object"
+    },
+    "Usage": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read_tokens": {
+          "default": 0,
+          "title": "Cache Read Tokens",
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "default": 0,
+          "title": "Cache Write Tokens",
+          "type": "integer"
+        },
+        "input_tokens": {
+          "default": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        }
+      },
+      "title": "Usage",
+      "type": "object"
+    },
+    "Verdict": {
+      "enum": [
+        "VERIFIED",
+        "FALSE",
+        "DISPUTED",
+        "MISLEADING_CONTEXT",
+        "UNVERIFIABLE"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "VerdictBasis": {
+      "enum": [
+        "not_checkable",
+        "insufficient_evidence",
+        "evidence_supports",
+        "evidence_refutes",
+        "evidence_split",
+        "true_but_incomplete",
+        "system_error"
+      ],
+      "title": "VerdictBasis",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "cache_hit": {
+      "default": false,
+      "title": "Cache Hit",
+      "type": "boolean"
+    },
+    "claims_processed": {
+      "maximum": 6,
+      "minimum": 1,
+      "title": "Claims Processed",
+      "type": "integer"
+    },
+    "inter_claim_conflicts": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ConflictPair"
+      },
+      "title": "Inter Claim Conflicts",
+      "type": "array"
+    },
+    "pipeline_duration_ms": {
+      "minimum": 0,
+      "title": "Pipeline Duration Ms",
+      "type": "integer"
+    },
+    "prompt_version": {
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "agentic-1",
+      "default": "agentic-1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_url": {
+      "title": "Source Url",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "trace": {
+      "$ref": "#/$defs/TraceSummary"
+    },
+    "verdicts": {
+      "items": {
+        "$ref": "#/$defs/ClaimVerdict"
+      },
+      "maxItems": 6,
+      "minItems": 1,
+      "title": "Verdicts",
+      "type": "array"
+    }
+  },
+  "required": [
+    "request_id",
+    "source_url",
+    "claims_processed",
+    "verdicts",
+    "pipeline_duration_ms",
+    "timestamp",
+    "prompt_version",
+    "trace"
+  ],
+  "title": "VerificationResult",
+  "type": "object"
+}

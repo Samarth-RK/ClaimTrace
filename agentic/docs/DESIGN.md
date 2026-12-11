@@ -16,6 +16,11 @@
 | Version | Date | Change | Rationale |
 |---|---|---|---|
 | 2.0-draft | 2026-12-11 | Initial spec | — |
+| 2.0-draft+wp1.1 | 2026-12-11 | **WP1:** `settings_fingerprint(settings: Settings, *, prompt_version: str) -> str` (was `settings_fingerprint()`); callers pass `prompts.versions.PROMPT_VERSION` (§14.6). | `config` sits below `prompts` in §19 layers, so it cannot import PROMPT_VERSION. |
+| 2.0-draft+wp1.2 | 2026-12-11 | **WP1:** §19 layers: `config \| logging_setup \| errors` becomes three ordered layers `logging_setup` > `config` > `errors`. `agents-no-search-impl` names the backends as `claimtrace_agent.*.serper/tavily/brave` (one-segment wildcard). | `configure_logging(settings)` imports `Settings` and `config` raises `ConfigError`, which independent siblings forbid. import-linter rejects non-existent modules; the wildcard matches nothing until WP2 adds the backends, then enforces exactly those modules. |
+| 2.0-draft+wp1.3 | 2026-12-11 | **WP1:** forced-tool-choice and server-fallback model lists are configuration: new `ANTHROPIC_NO_FORCED_TOOL_CHOICE_MODELS` (csv of model-id prefixes) and `ANTHROPIC_SERVER_FALLBACK_MODELS` (csv of ids), defaults = the §5.4 lists. `OpenAICompatProvider` also does the §5.4 400-`tool_choice` flip + one auto retry. | Model quirks must not be hardcoded (D-11, R4). |
+| 2.0-draft+wp1.4 | 2026-12-11 | **WP1:** §6.5 runtime refinements: (a) if a pinned (`mode=tool`) final turn returns `forced_choice_downgraded=True` without an accepted terminal call, that forced attempt is refunded once, so the next forced turn runs `auto` + FINAL_INSTRUCTION; (b) the `tool_calls >= max_tool_calls` forcing condition applies only when the spec has non-terminal tools (the extractor has `max_tool_calls=0`); (c) on forced turns, a terminal tool other than `final_tool` gets an error result; (d) forcing caused by `max_nudges` maps to `VALIDATION_EXHAUSTED`; (e) `AnthropicProvider` merges consecutive `UserMessage`s into one wire user message (tool_results first). | Graceful degradation when the API rejects a pinned choice at call time; without (b) the extractor would be forced on turn 1. |
+| 2.0-draft+wp1.5 | 2026-12-11 | **WP1 additive API (no contract removed):** `AgentContext.round: int = 1` (copied into `AgentStartedData.round`); `models.common.StrictModel` base; `Settings.provider_kind/model_for/anthropic_effort/agent_tier_map/search_backend_list`; `config.PROVIDER_KINDS/search_keys_present/raise_for_problems`; `ProviderLimiter` (RPM bucket + semaphore shared per (kind, model) by the registry, L-26); provider ctors accept `limiter=`, `sleep=`; `ProviderRegistry.check()/set_provider()`; `ScriptedProvider.add_steps()/remaining`; `TraceEmitter(..., now=)`, `.add_sink()`, `.sink_errors`, `.request_id`; `RequestBudget(..., clock=)`, `.emit_warnings(trace)`; `runtime.loop.failure_flag`; `pricing.UNPRICED_MODELS/is_priced`. | Seams for WP3/WP4 and deterministic tests. |
 
 Rule: any behaviour change lands as (1) a row here, (2) the section edit, (3) the code, in that
 order. Prompt changes bump `PROMPT_VERSION` (§8.0).
@@ -2404,7 +2409,7 @@ FastAPI's `RequestValidationError`, a body over 8 KB, and an unparseable JSON bo
 
 ### 14.6 Result cache (`service/cache.py`)
 - Key: `sha256(normalize_for_match(highlighted_text) + "|" + normalize_host(source_url) + "|" + settings_fingerprint())`.
-  `settings_fingerprint()` (in `config.py`) is a sha256 over: provider kinds and models per tier,
+  `settings_fingerprint(settings, prompt_version=PROMPT_VERSION)` (in `config.py`; amendment wp1.1) is a sha256 over: provider kinds and models per tier,
   agent→tier map, `PROMPT_VERSION`, `SEED_QUERIES`, `MAX_SOURCES_ASSESSED`,
   `CONTENT_WINDOW_CHARS`, `JUDGE_WINDOW_CHARS`, and the max re-research count (L-38).
 - Storage: an in-memory LRU of `CACHE_MAX_ENTRIES (512)` entries. Each entry is
@@ -2469,6 +2474,8 @@ providers and backends).
 | ANTHROPIC_EFFORT_SMART | `low\|medium\|high\|xhigh` | `medium` | |
 | ANTHROPIC_PROMPT_CACHING | bool | `true` | |
 | ANTHROPIC_SERVER_FALLBACK | `off\|default` | `default` | only used for models in §5.4 |
+| ANTHROPIC_SERVER_FALLBACK_MODELS | csv | the §5.4 fallback list | amendment wp1.3 |
+| ANTHROPIC_NO_FORCED_TOOL_CHOICE_MODELS | csv (id prefixes) | the §5.4 capability list | amendment wp1.3 |
 | OPENAI_COMPAT_API_KEY | secret | — | `GROQ_API_KEY` accepted as an alias |
 | OPENAI_COMPAT_BASE_URL | str | `https://api.groq.com/openai/v1` | |
 | OPENAI_COMPAT_FORCED_TOOL_CHOICE | bool | `true` | |
@@ -2944,7 +2951,9 @@ layers =
     claimtrace_agent.runtime
     claimtrace_agent.providers
     claimtrace_agent.tracing | claimtrace_agent.pricing
-    claimtrace_agent.config | claimtrace_agent.logging_setup | claimtrace_agent.errors
+    claimtrace_agent.logging_setup
+    claimtrace_agent.config
+    claimtrace_agent.errors
     claimtrace_agent.models
 
 [importlinter:contract:models-pure]
@@ -2979,9 +2988,9 @@ source_modules =
     claimtrace_agent.agents
     claimtrace_agent.prompts
 forbidden_modules =
-    claimtrace_agent.search.serper
-    claimtrace_agent.search.tavily
-    claimtrace_agent.search.brave
+    claimtrace_agent.*.serper
+    claimtrace_agent.*.tavily
+    claimtrace_agent.*.brave
     httpx
 ```
 
