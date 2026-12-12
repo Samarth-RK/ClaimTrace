@@ -24,15 +24,19 @@ from claimtrace_agent.runtime.tool import Tool, ToolContext, ToolOutput
 QUALIFIED_ID_PATTERN = r"^c[1-6]:S[1-9][0-9]{0,2}$"
 
 
-class CrossPairArgs(BaseModel):  # DESIGN §8.5
-    source_a: str = Field(pattern=QUALIFIED_ID_PATTERN)
-    source_b: str = Field(pattern=QUALIFIED_ID_PATTERN)
-    conflict_description: str = Field(max_length=500)
-    severity: float = Field(ge=0, le=1)
+class CrossPairArgs(BaseModel):  # DESIGN §8.5 (descriptions: AUDIT-AGT-F-16)
+    source_a: str = Field(pattern=QUALIFIED_ID_PATTERN, description="Qualified ID claim:source, e.g. c1:S2.")
+    source_b: str = Field(
+        pattern=QUALIFIED_ID_PATTERN, description="A source of a different claim, e.g. c2:S4."
+    )
+    conflict_description: str = Field(max_length=500, description="The contradictory facts or figures.")
+    severity: float = Field(ge=0, le=1, description="How directly the two sources contradict each other.")
 
 
 class SubmitCrossConflictsArgs(BaseModel):  # DESIGN §8.5
-    pairs: list[CrossPairArgs] = Field(max_length=10)
+    pairs: list[CrossPairArgs] = Field(
+        max_length=10, description="Conflicting cross-claim pairs; empty if none."
+    )
 
 
 def _canonical(url: str) -> str:

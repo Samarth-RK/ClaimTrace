@@ -68,6 +68,10 @@ async def test_ut_ca_03_no_conflict_coerced_and_failure_default(settings_factory
     result, _ = await run_ca(settings_factory, [down])
     assert result.status == "defaulted"
     assert result.output == default_conflict(make_claim())
+    # AUDIT-COR-L-4 — assert the DESIGN §18 values, not the code against itself
+    assert result.output.audited is True
+    assert result.output.intra_conflict is False and result.output.severity == 0.0
+    assert result.output.conflict_pairs == []
 
 
 ITEMS = [

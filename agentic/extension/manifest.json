@@ -21,7 +21,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["sidebar/index.html", "assets/*"],
+      "resources": ["sidebar/index.html"],
       "matches": ["<all_urls>"]
     }
   ]

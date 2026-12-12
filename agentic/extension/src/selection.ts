@@ -30,12 +30,12 @@ export function checkSelection(raw: string): SelectionCheck {
   return { ok: true, text };
 }
 
-// DESIGN §7.5 — source_url must be an absolute http(s) URL; strip the fragment.
+// DESIGN §7.5 (+ AUDIT-SEC-L-4) — absolute http(s) URL; only origin + path are sent: query
+// strings (tokens, session ids, search terms) and fragments never leave the page.
 export function pageUrl(href: string): string {
   try {
     const u = new URL(href);
-    u.hash = "";
-    return u.toString();
+    return `${u.origin}${u.pathname}`;
   } catch {
     return href;
   }

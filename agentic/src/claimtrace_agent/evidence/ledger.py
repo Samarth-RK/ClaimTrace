@@ -30,6 +30,9 @@ class ResearchScratch:  # DESIGN §11.2 — ToolContext.scratch for researcher /
     # Additive (amendment WP2-1): non-fatal degradations seen by seed searches and tools
     # (search_fallback_used, search_partial, snapshot_miss), deduplicated, in first-seen order.
     degradations: list[Degradation] = field(default_factory=list)
+    # §0 AUDIT-AGT-F-15 — web_search results by normalised (query, purpose): a repeat is answered
+    # from here without consuming the search budget or a backend call
+    search_cache: dict[tuple[str, str], str] = field(default_factory=dict)
 
     # DESIGN §11.2 / amendment WP2-1
     def add_degradation(self, flag: Degradation) -> None:
@@ -121,6 +124,17 @@ class EvidenceLedger:  # DESIGN §11.2
     def has_purpose(self, purpose: SearchPurpose, *, max_round: int | None = None) -> bool:
         return any(
             q.purpose == purpose and (max_round is None or q.round <= max_round) for q in self._queries
+        )
+
+    # §0 AUDIT-AGT-F-15 — the mandatory counter / context check: an agent-issued query with this
+    # purpose (whatever it returned), or a seed query with this purpose that returned results.
+    # A failed or empty seed query no longer pre-satisfies it.
+    def has_effective_purpose(self, purpose: SearchPurpose, *, max_round: int | None = None) -> bool:
+        return any(
+            q.purpose == purpose
+            and (max_round is None or q.round <= max_round)
+            and (q.issued_by != "seed" or q.result_count > 0)
+            for q in self._queries
         )
 
     # DESIGN §11.2 — ids first registered by a query of this round.

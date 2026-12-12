@@ -52,12 +52,12 @@ def is_source_error(ledger: EvidenceLedger) -> bool:
 def _requirement_problems(args: SubmitEvidenceArgs, scratch: ResearchScratch) -> list[str]:
     ledger, claim, round_ = scratch.ledger, scratch.claim, scratch.round
     problems: list[str] = []
-    if not ledger.has_purpose(SearchPurpose.COUNTER, max_round=round_):
+    if not ledger.has_effective_purpose(SearchPurpose.COUNTER, max_round=round_):  # AUDIT-AGT-F-15
         problems.append(
             "missing counter-evidence search: run web_search with purpose=counter looking for "
             "evidence that could prove the claim wrong or show expert disagreement."
         )
-    if (claim.context_cues or claim.implied_conclusion) and not ledger.has_purpose(
+    if (claim.context_cues or claim.implied_conclusion) and not ledger.has_effective_purpose(
         SearchPurpose.CONTEXT, max_round=round_
     ):
         why = (

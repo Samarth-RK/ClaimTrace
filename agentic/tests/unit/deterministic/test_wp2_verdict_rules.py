@@ -217,6 +217,8 @@ def test_ut_vr_07_rule_string_and_conditions() -> None:
         "gate.avg_credibility<4.0",
         "disputed.intra>=0.5",
         "disputed.cross>=0.6",
+        "misleading.true_premise_signal",  # AUDIT-AGT-F-02
+        "misleading.core_contradiction<0.2",  # AUDIT-AGT-F-02
         "misleading.context_risk>=0.6",
         "misleading.contradiction<0.6",
         "false.contradiction>=0.6",
@@ -247,3 +249,18 @@ def test_ut_vr_08_basis_for_verdict() -> None:
     assert basis_for_verdict(V.DISPUTED) == VerdictBasis.EVIDENCE_SPLIT
     assert basis_for_verdict(V.MISLEADING_CONTEXT) == VerdictBasis.TRUE_BUT_INCOMPLETE
     assert basis_for_verdict(V.UNVERIFIABLE) == VerdictBasis.INSUFFICIENT_EVIDENCE
+
+
+@pytest.mark.parametrize(
+    ("overrides", "bad"),
+    [
+        ({"avg_credibility": 3.999}, "avg_credibility(4.00) < 4.0"),
+        ({"context_risk": 1.0, "contradiction_score": 0.5999}, "contradiction_score(0.60) < 0.6"),
+    ],
+)
+def test_audit_cor_l2_rule_text_never_contradicts_its_boolean(overrides: dict[str, Any], bad: str) -> None:
+    # AUDIT-COR-L-2 — a value within rounding of its threshold is printed with enough digits
+    adv = advisory_verdict(metrics(**overrides))
+    assert bad not in adv.rule
+    for key, ok in adv.conditions.items():
+        assert isinstance(ok, bool), key

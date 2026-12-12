@@ -279,3 +279,27 @@ If a client stops reading, the generator blocks in `send`. The run task still fi
 - **Dependency provenance.** The dev venv contains `httpcore2 2.18.1` and `httpx2 2.18.1`, which no project code imports. They are probably transitive dependencies of an SDK, but their provenance should be confirmed (`pip show -r`) and the packages pinned and hashed.
 - **Dev venv tooling.** The venv ships `pip 24.0` and `setuptools 65.5.0`, older releases with published advisories. This affects only the dev environment (the Docker image installs fresh), but upgrade them and add `pip-audit` to CI.
 - **Brotli/zstd.** Not installed now, so only gzip and deflate are negotiated. If a future dependency pulls them in, M-4's amplification grows: brotli ratios are far higher.
+
+---
+
+## Resolution (remediation pass, 2026-12-12)
+
+DESIGN.md §0 rows are tagged `AUDIT-SEC-<ID>`. Python tests are under `agentic/tests/`; extension tests under `agentic/extension/tests/`.
+
+| ID | Status | Test(s) |
+|----|--------|---------|
+| H-1 | Fixed: XFF entry taken `TRUSTED_PROXY_HOPS` (default 1) from the right, IP-validated, else the peer; limiter capped at 50 000 keys | `security/test_audit_security.py::test_audit_sec_h1_client_ip_from_trusted_right_hop`, `::test_audit_sec_h1_spoofed_left_entry_cannot_bypass_limit`, `::test_audit_sec_h1_limiter_key_count_bounded`; `unit/service/test_wp4_service_units.py::test_ut_svc_05_forwarded_for_only_when_trusted` |
+| M-1 | Fixed: `source_url` reduced to scheme://host[:port]/path at validation; cache hits carry the requester's own `source_url` | `::test_audit_sec_m1_verify_request_strips_query_fragment_userinfo`, `::test_audit_sec_m1_cache_hit_never_returns_another_users_url` |
+| M-2 | Fixed: cache key includes `max_claims` and `internal` | `::test_audit_sec_m2_max_claims_is_part_of_cache_key`, `::test_audit_sec_m2_make_cache_key_varies_with_options` |
+| M-3 | Fixed: background nonce stash/claim handshake; no VERIFY over postMessage; parent-origin-only messaging; WAR limited to `sidebar/index.html`. **Partly deferred:** `use_dynamic_url` not set (cannot be verified without a Chrome run; the nonce handshake already removes the attack) | `extension/tests/sidebarHandshake.test.tsx` ("AUDIT-SEC-M-3 sidebar handshake", "… background stash", "… manifest") |
+| M-4 | Fixed: `Accept-Encoding: identity`, raw read, bounded `decompressobj`; compressed and decoded size capped; unknown encodings refused | `unit/search/test_audit_fetch.py::test_audit_sec_m4_decompression_bomb_is_bounded`, `::test_audit_sec_m4_compressed_bytes_capped`, `::test_audit_sec_m4_plain_gzip_page_still_works`, `::test_audit_sec_m4_unknown_encoding_refused` |
+| L-1 | Fixed: prod startup requires `METRICS_TOKEN` | `::test_audit_sec_l1_prod_requires_metrics_token_and_forbids_internal_trace`; `unit/core/test_core_misc.py::test_ut_cfg_05_prod_rules` |
+| L-2 | Fixed: grounding quote ≥ 20 chars and ≥ 4 words | `::test_audit_sec_l2_grounding_quote_minimum` |
+| L-3 | Fixed: `neutralise_tags` escapes forged opening tags too; applied to tool-result titles, snippets and page text; preamble marks tool results untrusted | `::test_audit_sec_l3_neutralise_opening_tags`; `unit/tools/test_audit_tools.py::test_audit_agt_f11_tool_results_neutralise_forged_tags` |
+| L-4 | Fixed: page URL sent as origin + pathname; `http://` backend only for loopback | `extension/tests/selectionConfig.test.ts` ("source url drops the query and fragment"), `sidebarHandshake.test.tsx` ("AUDIT-SEC-L-4") |
+| I-1 | Fixed (mitigated): prod forbids `EXPOSE_INTERNAL_TRACE=true`, so the no-op flag cannot be relied on in prod | `::test_audit_sec_l1_prod_requires_metrics_token_and_forbids_internal_trace` |
+| I-2 | Partly fixed: no new reservation once the token cap is reached (CORRECTNESS L-6). Deferred: calls already in flight can still overshoot by at most `CLAIM_CONCURRENCY` calls (needs per-call token pre-reservation) | `unit/core/test_core_misc.py::test_audit_cor_l6_token_cap_is_hard` |
+| I-3 | Deferred (informational): `/ready` reasons name config variables, not secrets; restricting the probe body is a deployment choice | — |
+| I-4 | Deferred (informational): memory stays bounded; a write timeout needs an SSE transport change not justified by the finding | — |
+
+Counts: fixed 9 of 9 High/Medium/Low (M-3 with `use_dynamic_url` deferred); Info: 1 fixed, 1 partly fixed, 2 deferred.

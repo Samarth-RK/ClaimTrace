@@ -8,7 +8,8 @@ import type { StreamOptions } from "./api";
 import { initialTraceState, traceReducer } from "./traceReducer";
 import type { TraceViewState } from "./traceReducer";
 import type { TraceEvent, VerificationResult, VerifyRequest } from "./types";
-import type { ContentToSidebarMessage, SidebarToContentMessage } from "../messages";
+import type { ClaimReply, ContentToSidebarMessage, SidebarToContentMessage } from "../messages";
+import { readNonce } from "../backgroundRouter";
 import {
   VERDICT_LABEL,
   allClaimsFailedMessage,
@@ -51,9 +52,39 @@ export function announcement(result: VerificationResult): string {
   return `Verification complete. ${parts.join(". ")}.`;
 }
 
-function postToParent(msg: SidebarToContentMessage): void {
-  // The content script validates event.source/origin; these messages carry no data.
-  if (window.parent && window.parent !== window) window.parent.postMessage(msg, "*");
+/** AUDIT-SEC-M-3 — claims the stashed verify request from the background by nonce. */
+export type ClaimRequestFn = (nonce: string) => Promise<ClaimReply>;
+
+const defaultClaimRequest: ClaimRequestFn = async (nonce) => {
+  try {
+    const reply = (await chrome.runtime.sendMessage({ type: "CT_CLAIM_REQUEST", nonce })) as ClaimReply | undefined;
+    return reply ?? null;
+  } catch {
+    return null; // not running inside the extension (tests / dev page)
+  }
+};
+
+// One claim per (claim function, nonce): React StrictMode re-runs effects in development, and a
+// stashed request can be claimed only once.
+const claimCache = new WeakMap<ClaimRequestFn, Map<string, Promise<ClaimReply>>>();
+
+function claimOnce(fn: ClaimRequestFn, nonce: string): Promise<ClaimReply> {
+  let perFn = claimCache.get(fn);
+  if (!perFn) {
+    perFn = new Map();
+    claimCache.set(fn, perFn);
+  }
+  let pending = perFn.get(nonce);
+  if (!pending) {
+    pending = fn(nonce);
+    perFn.set(nonce, pending);
+  }
+  return pending;
+}
+
+function postToParent(msg: SidebarToContentMessage, targetOrigin: string | null): void {
+  // AUDIT-SEC-M-3 — only to the page origin the background vouched for; never "*".
+  if (targetOrigin && window.parent && window.parent !== window) window.parent.postMessage(msg, targetOrigin);
 }
 
 function openOptions(): void {
@@ -68,9 +99,14 @@ export interface AppProps {
   verify?: VerifyFn;
   /** Start immediately with this request (tests / dev harness) instead of waiting for the content script. */
   initialRequest?: VerifyRequest;
+  /** AUDIT-SEC-M-3 — how to claim the request (default: chrome.runtime → background stash). */
+  claimRequest?: ClaimRequestFn;
+  /** AUDIT-SEC-M-3 — the request nonce (default: from location.hash, `#req=<nonce>`). */
+  nonce?: string | null;
 }
 
-export function App({ verify = verifyStream, initialRequest }: AppProps) {
+export function App({ verify = verifyStream, initialRequest, claimRequest = defaultClaimRequest, nonce }: AppProps) {
+  const parentOrigin = useRef<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ status: "idle" });
   const [trace, dispatch] = useReducer(traceStore, undefined, initialTraceState);
   const [live, setLive] = useState("");
@@ -109,38 +145,46 @@ export function App({ verify = verifyStream, initialRequest }: AppProps) {
 
   const close = useCallback(() => {
     abortRef.current?.abort();
-    postToParent({ type: "CLOSE_SIDEBAR" });
+    postToParent({ type: "CLOSE_SIDEBAR" }, parentOrigin.current);
   }, []);
+
+  useEffect(() => {
+    // AUDIT-SEC-M-3 — the request comes only from the background stash, keyed by our nonce.
+    const token = nonce === undefined ? readNonce(window.location.hash) : nonce;
+    if (!token) return;
+    let cancelled = false;
+    void claimOnce(claimRequest, token).then((reply) => {
+      if (cancelled || !reply) return;
+      parentOrigin.current = reply.parentOrigin;
+      run({ highlighted_text: reply.request.highlighted_text, source_url: reply.request.source_url });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [nonce, claimRequest, run]);
 
   useEffect(() => {
     headingRef.current?.focus(); // DESIGN §17.3 — keyboard focus moves to the sidebar
     const onMessage = (event: MessageEvent): void => {
-      // Only our embedder (the content script's window) may drive the sidebar.
+      // Only our embedder, from the page origin the background vouched for, and only scrolling:
+      // the sidebar never accepts a verify request through postMessage (AUDIT-SEC-M-3).
       if (event.source !== window.parent || window.parent === window) return;
+      if (!parentOrigin.current || event.origin !== parentOrigin.current) return;
       const msg = event.data as ContentToSidebarMessage | null;
       if (!msg || typeof msg !== "object") return;
-      if (msg.type === "SCROLL_SIDEBAR" && typeof msg.deltaY === "number") {
-        window.scrollBy(0, msg.deltaY);
-      } else if (
-        msg.type === "VERIFY_REQUEST" &&
-        typeof msg.payload?.highlighted_text === "string" &&
-        typeof msg.payload?.source_url === "string"
-      ) {
-        run({ highlighted_text: msg.payload.highlighted_text, source_url: msg.payload.source_url });
-      }
+      if (msg.type === "SCROLL_SIDEBAR" && typeof msg.deltaY === "number") window.scrollBy(0, msg.deltaY);
     };
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") close();
     };
     window.addEventListener("message", onMessage);
     window.addEventListener("keydown", onKey);
-    postToParent({ type: "SIDEBAR_READY" });
     return () => {
       window.removeEventListener("message", onMessage);
       window.removeEventListener("keydown", onKey);
       abortRef.current?.abort();
     };
-  }, [run, close]);
+  }, [close]);
 
   useEffect(() => {
     if (initialRequest) run(initialRequest);

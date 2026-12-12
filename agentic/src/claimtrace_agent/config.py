@@ -57,7 +57,9 @@ class Settings(BaseSettings):  # DESIGN §15 / §15.1
     llm_provider_fast: str = "anthropic"
     llm_provider_smart: str = "anthropic"
     llm_model_fast: str = "claude-haiku-5-5"
-    llm_model_smart: str = "claude-opus-5-5"
+    # §0 AUDIT-AGT-F-08 — Sonnet 5.5 is the default smart model; Opus 5.5 is opt-in
+    # (LLM_MODEL_SMART=claude-opus-5-5). Cost estimate: DESIGN §5.6.
+    llm_model_smart: str = "claude-sonnet-5-5"
     agent_tier_claim_extractor: ModelTier = ModelTier.SMART
     agent_tier_researcher: ModelTier = ModelTier.FAST
     agent_tier_evidence_analyst: ModelTier = ModelTier.SMART
@@ -110,19 +112,26 @@ class Settings(BaseSettings):  # DESIGN §15 / §15.1
     # ---- Agents / orchestration ----
     extractor_timeout_s: float = 20.0
     research_timeout_s: float = 40.0
-    analyst_timeout_s: float = 30.0
-    conflict_timeout_s: float = 30.0
-    cross_claim_timeout_s: float = 25.0
-    judge_timeout_s: float = 30.0
-    claim_hard_timeout_s: float = 100.0
-    request_timeout_s: float = 120.0
+    # §0 AUDIT-AGT-F-06 — room for adaptive thinking; per-stage sums fit CLAIM_HARD_TIMEOUT_S
+    # (T3: research+analysis+conflict ≤ 150; T5: re-research+analysis+judge ≤ 150)
+    analyst_timeout_s: float = 60.0
+    conflict_timeout_s: float = 40.0
+    cross_claim_timeout_s: float = 30.0
+    judge_timeout_s: float = 45.0
+    claim_hard_timeout_s: float = 150.0
+    request_timeout_s: float = 180.0
     researcher_max_turns: int = 6
     researcher_max_searches: int = 4
     researcher_max_fetches: int = 4
     claim_concurrency: int = 3
     max_reresearch_per_claim: int = 1
-    reresearch_min_seconds_left: float = 35.0
-    max_llm_calls_per_request: int = 60
+    reresearch_min_seconds_left: float = 60.0
+    judge_min_seconds_left: float = Field(default=5.0, ge=0)  # §0 AUDIT-COR-H-1 (F23)
+    # §0 AUDIT-AGT-F-07 — the call budget scales with the claim count:
+    # min(MAX_LLM_CALLS_PER_REQUEST, LLM_CALLS_BASE + LLM_CALLS_PER_CLAIM x claims)
+    max_llm_calls_per_request: int = 72
+    llm_calls_base: int = Field(default=12, ge=1)
+    llm_calls_per_claim: int = Field(default=10, ge=1)
     max_tokens_per_request: int = 600_000
     budget_warn_fraction: float = 0.85
 
@@ -130,6 +139,7 @@ class Settings(BaseSettings):  # DESIGN §15 / §15.1
     allowed_extension_origin: str = ORIGIN_PLACEHOLDER
     rate_limit_per_hour: int = 20
     trust_proxy_headers: bool = False
+    trusted_proxy_hops: int = Field(default=1, ge=0, le=5)  # §0 AUDIT-SEC-H-1
     ip_hash_salt: SecretStr | None = None
     max_concurrent_runs: int = 4
     run_queue_timeout_s: float = 10.0
@@ -320,6 +330,20 @@ def startup_validation(settings: Settings) -> list[str]:
             )
             if problem:
                 problems.append(problem)
+    # §0 AUDIT-AGT-F-19 — a model id that belongs to the other provider kind
+    for tier, kind_var, model_var in (
+        (ModelTier.FAST, "LLM_PROVIDER_FAST", "LLM_MODEL_FAST"),
+        (ModelTier.SMART, "LLM_PROVIDER_SMART", "LLM_MODEL_SMART"),
+    ):
+        kind, model = settings.provider_kind(tier), settings.model_for(tier)
+        is_claude = model.startswith("claude-")
+        if kind == "openai_compat" and is_claude:
+            problems.append(
+                f"{model_var}={model} is an Anthropic model but {kind_var}=openai_compat; "
+                "set the model id of your OpenAI-compatible endpoint (e.g. a Groq model)"
+            )
+        elif kind == "anthropic" and not is_claude:
+            problems.append(f"{model_var}={model} is not a claude-* model but {kind_var}=anthropic")
     if "scripted" in used_kinds:
         path = settings.scripted_fixture_path
         if path is None:
@@ -356,6 +380,11 @@ def startup_validation(settings: Settings) -> list[str]:
             problems.append("ALLOWED_EXTENSION_ORIGIN is the placeholder (required in prod)")
         if settings.ip_hash_salt is None:
             problems.append("IP_HASH_SALT is required in prod")
+        # §0 AUDIT-SEC-L-1 / I-1
+        if settings.metrics_token is None or is_placeholder(settings.metrics_token):
+            problems.append("METRICS_TOKEN is required in prod (/metrics would otherwise be public)")
+        if settings.expose_internal_trace:
+            problems.append("EXPOSE_INTERNAL_TRACE must be false in prod")
 
     for name, value in settings.timeouts().items():
         if value <= 0:

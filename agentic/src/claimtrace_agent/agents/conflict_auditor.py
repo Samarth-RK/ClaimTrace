@@ -26,20 +26,30 @@ URL_RE = re.compile(r"https?://[^\s\"'<>)\]]+")
 REMOVED = "[source removed]"
 
 
-class ConflictPairArgs(BaseModel):  # DESIGN §8.4
-    source_a_id: str
-    source_b_id: str
-    conflict_description: str = Field(max_length=500)
+class ConflictPairArgs(BaseModel):  # DESIGN §8.4 (descriptions: AUDIT-AGT-F-16)
+    source_a_id: str = Field(description="An eligible source ID.")
+    source_b_id: str = Field(description="A different eligible source ID.")
+    conflict_description: str = Field(max_length=500, description="What the two sources disagree on.")
 
 
 class SubmitConflictAuditArgs(BaseModel):  # DESIGN §8.4
-    intra_conflict: bool
-    severity: float = Field(ge=0, le=1)
-    kind: ConflictKind | None
-    conflict_pairs: list[ConflictPairArgs] = Field(max_length=5)
-    leaning: ConflictLeaning
-    adjudication_note: str = Field(max_length=600)
-    adjudication_source_ids: list[str] = Field(max_length=4)
+    intra_conflict: bool = Field(
+        description="False when the sources do not disagree about the same fact or conclusion."
+    )
+    severity: float = Field(
+        ge=0, le=1, description="0.5 minor, 0.7 meaningful, 0.8+ authoritative; 0 if no conflict."
+    )
+    kind: ConflictKind | None = Field(
+        description="factual, methodological, temporal or scope; null if no conflict."
+    )
+    conflict_pairs: list[ConflictPairArgs] = Field(
+        max_length=5, description="The conflicting pairs; empty if none."
+    )
+    leaning: ConflictLeaning = Field(
+        description="Which side the strongest evidence favours after adjudication."
+    )
+    adjudication_note: str = Field(max_length=600, description="Reasoning, naming sources by ID. No URLs.")
+    adjudication_source_ids: list[str] = Field(max_length=4, description="IDs the adjudication relied on.")
 
 
 # DESIGN §8.4 / §16.1 — URLs in model text that are not known source URLs → "[source removed]"

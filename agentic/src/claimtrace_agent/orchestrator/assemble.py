@@ -9,7 +9,7 @@ floor is the only veto, judge failure → UNVERIFIABLE + error flag + determinis
 from collections.abc import Mapping, Sequence
 
 from claimtrace_agent.deterministic.verdict_rules import apply_verified_floor, calibrated_confidence
-from claimtrace_agent.models.common import ErrorFlag, SearchPurpose, Verdict, VerdictBasis
+from claimtrace_agent.models.common import Degradation, ErrorFlag, SearchPurpose, Verdict, VerdictBasis
 from claimtrace_agent.models.domain import (
     ClaimVerdict,
     ConflictPair,
@@ -164,6 +164,41 @@ def build_claim_verdict(
     )
 
 
+_DEGRADATION_VALUES = frozenset(d.value for d in Degradation)
+
+
+# §0 AUDIT-COR-M-2 — an agent cancelled from outside (per-claim stage deadline, cross-claim
+# wait_for) never returns an AgentResult, but run_agent still emits agent_finished with
+# failure_reason "cancelled". Those runs are summarised from the events so TraceSummary is complete.
+def cancelled_runs(events: Sequence[TraceEvent]) -> list[AgentRunSummary]:
+    started: dict[tuple[str | None, str | None], list[TraceEvent]] = {}
+    out: list[AgentRunSummary] = []
+    for e in events:
+        key = (e.agent.value if e.agent else None, e.claim_id)
+        if e.type == TraceEventType.AGENT_STARTED:
+            started.setdefault(key, []).append(e)
+        elif e.type == TraceEventType.AGENT_FINISHED:
+            begin = started.get(key, [])
+            first = begin.pop(0) if begin else None
+            if e.agent is None or e.data.get("failure_reason") != "cancelled":
+                continue
+            out.append(
+                AgentRunSummary(
+                    agent=e.agent,
+                    claim_id=e.claim_id,
+                    round=int(first.data.get("round", 1)) if first else 1,
+                    status="defaulted",
+                    turns=int(e.data.get("turns", 0)),
+                    tool_calls=int(e.data.get("tool_calls", 0)),
+                    usage=Usage.model_validate(e.data.get("usage", {})),
+                    duration_ms=int(e.data.get("duration_ms", 0)),
+                    model=str(first.data.get("model", "")) if first else "",
+                    failure_reason="cancelled",
+                )
+            )
+    return out
+
+
 # DESIGN §4.1 — totals are derived from the events so they always equal the sum of the events
 def build_trace_summary(
     events: Sequence[TraceEvent], agent_runs: Sequence[AgentRunSummary], models: Mapping[str, str]
@@ -182,8 +217,9 @@ def build_trace_summary(
         elif e.type == TraceEventType.TOOL_RESULT and not e.data.get("skipped", False):
             tool_calls += 1
         elif e.type == TraceEventType.DEGRADATION:
+            # §0 AUDIT-COR-L-5 — only Degradation values; ErrorFlags live on the verdicts
             flag = str(e.data.get("flag", ""))
-            if flag and flag not in degradations:
+            if flag in _DEGRADATION_VALUES and flag not in degradations:
                 degradations.append(flag)
     return TraceSummary(
         llm_calls=llm_calls,

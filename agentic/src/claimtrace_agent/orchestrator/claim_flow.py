@@ -157,15 +157,28 @@ def _stage(
 
 
 # DESIGN §10.3 — re-research policy (auto or judge-requested; at most one round 2 per claim)
-def reresearch_allowed(env: AgentEnv, state: ClaimState) -> bool:
+def reresearch_allowed(
+    env: AgentEnv, state: ClaimState, time_left: Callable[[], float] | None = None
+) -> bool:
     budget = env.budget
+    left = budget.seconds_left() if time_left is None else min(budget.seconds_left(), time_left())
     return (
         env.settings.max_reresearch_per_claim >= 1
         and state.rounds < 2
         and not state.frozen
-        and budget.seconds_left() >= env.settings.reresearch_min_seconds_left
+        and left >= env.settings.reresearch_min_seconds_left
         and not budget.near_exhaustion
     )
+
+
+# §0 AUDIT-COR-H-1 / F23 — never start a judge call that cannot finish before the claim's stage
+# deadline or the request deadline (its tokens would be paid for and the answer discarded).
+def _no_time_for_judge(env: AgentEnv, state: ClaimState, time_left: Callable[[], float] | None) -> bool:
+    left = env.budget.seconds_left() if time_left is None else min(env.budget.seconds_left(), time_left())
+    if left > 0 and left >= env.settings.judge_min_seconds_left:
+        return False
+    set_error(env, state, ErrorFlag.TIMEOUT, "not enough time left for judgement")
+    return True
 
 
 # ---- T3.a research -------------------------------------------------------------------------------
@@ -188,9 +201,16 @@ async def research(env: AgentEnv, state: ClaimState, *, round: int, request: Res
         max_searches=settings.researcher_max_searches,
         max_fetches=settings.researcher_max_fetches,
     )
-    if round == 1 and settings.seed_queries:
-        await run_seed_searches(state.claim, scratch, cast(SearchService, env.search), settings, renv.trace)
-    result = await run_researcher(renv, state.claim, scratch, round=round, request=request)
+    try:
+        if round == 1 and settings.seed_queries:
+            await run_seed_searches(
+                state.claim, scratch, cast(SearchService, env.search), settings, renv.trace
+            )
+        result = await run_researcher(renv, state.claim, scratch, round=round, request=request)
+    except BaseException:
+        # §0 AUDIT-COR-M-2 — every stage_started gets a stage_finished, even when cancelled
+        _stage(env, state, stage, "failed")
+        raise
     _record_run(env, state, AgentName.RESEARCHER, result, round)
     _record_warnings(env, state, result.consistency_warnings)
     bundle = result.output
@@ -418,22 +438,26 @@ def _finish_judgement(env: AgentEnv, state: ClaimState, result: AgentResult[Judg
 
 # DESIGN §10.2 T5 + §10.3 — fast path, judge, optional judge-requested round 2, judge again
 async def judge_claim(
-    env: AgentEnv, state: ClaimState, cross: list[ConflictPair], now: Callable[[], datetime]
+    env: AgentEnv,
+    state: ClaimState,
+    cross: list[ConflictPair],
+    now: Callable[[], datetime],
+    *,
+    time_left: Callable[[], float] | None = None,
 ) -> None:
     if state.error_flag is not None:
-        return
-    if env.budget.seconds_left() <= 0:  # F23 — request deadline passed before judgement
-        set_error(env, state, ErrorFlag.TIMEOUT, "request deadline passed before judgement")
         return
     compute_state_metrics(state, cross)
     assert state.metrics is not None  # noqa: S101
     if should_fast_path(state.metrics):
         state.fast_path = True
         return
-    result = await _call_judge(env, state, cross, allow_research=reresearch_allowed(env, state))
+    if _no_time_for_judge(env, state, time_left):  # F23
+        return
+    result = await _call_judge(env, state, cross, allow_research=reresearch_allowed(env, state, time_left))
     if isinstance(result.output, ResearchRequest):
         request = result.output
-        if reresearch_allowed(env, state):
+        if reresearch_allowed(env, state, time_left):
             _emit_research_requested(env, state, request, granted=True, round_=2)
             state.prior_request = request
             await research(env, state, round=2, request=request)
@@ -445,9 +469,13 @@ async def judge_claim(
             if should_fast_path(state.metrics):
                 state.fast_path = True
                 return
+            if _no_time_for_judge(env, state, time_left):
+                return
             result = await _call_judge(env, state, cross, allow_research=False)
         else:  # F25 — denied at grant time
             _emit_research_requested(env, state, request, granted=False, round_=2)
             add_degradation(env, state, Degradation.RE_RESEARCH_SKIPPED)
+            if _no_time_for_judge(env, state, time_left):
+                return
             result = await _call_judge(env, state, cross, allow_research=False, note=RESEARCH_DENIED_NOTE)
     _finish_judgement(env, state, result)

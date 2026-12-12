@@ -24,12 +24,14 @@ from typing import Any, Literal
 
 import httpx
 
+from claimtrace_agent.agents.judge import SubmitVerdictArgs
 from claimtrace_agent.config import Settings, is_placeholder, startup_validation
 from claimtrace_agent.logging_setup import scrub_text
 from claimtrace_agent.models.common import AgentName, ModelTier
 from claimtrace_agent.models.domain import VerificationResult
 from claimtrace_agent.models.llm import ChatRequest, RequestMeta, ToolChoice, ToolSpec, UserMessage
 from claimtrace_agent.providers.base import ChatProvider
+from claimtrace_agent.runtime.schema import to_tool_schema
 from claimtrace_agent.search.base import SearchBackend
 
 Status = Literal["PASS", "FAIL", "SKIP"]
@@ -54,6 +56,15 @@ PING_TOOL = ToolSpec(
         "required": ["ok"],
         "additionalProperties": False,
     },
+)
+
+# AUDIT-AGT-F-01 — one real agent schema, sent exactly as agents send it (strict, rewritten by
+# to_tool_schema), so a provider that rejects the schema fails the smoke run, not the first verify.
+AGENT_TOOL = ToolSpec(
+    name="submit_verdict",
+    description="Schema check only; call ping instead.",
+    input_schema=to_tool_schema(SubmitVerdictArgs),
+    strict=True,
 )
 
 
@@ -148,7 +159,7 @@ async def check_llm(settings: Settings, factory: ProviderFactory) -> list[Check]
             tier=tier,
             system="You are a connectivity check. Call the ping tool once with ok=true.",
             messages=[UserMessage(content="ping")],
-            tools=[PING_TOOL],
+            tools=[PING_TOOL, AGENT_TOOL],
             tool_choice=ToolChoice(mode="auto"),
             max_output_tokens=256,
             temperature=0.0,

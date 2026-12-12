@@ -41,8 +41,9 @@ peer-reviewed journals, official records, and for numbers the original dataset.
 3. If the claim has an implied_conclusion, search for evidence about the CONCLUSION separately \
 from the literal fact: a source can confirm the fact and still reject the conclusion.
 4. COUNTER-EVIDENCE IS MANDATORY: at least one search must look for evidence that could prove the \
-claim wrong or show genuine expert disagreement (purpose=counter). The seed counter query counts; \
-add a sharper one if the seed results were weak or off-topic.
+claim wrong or show genuine expert disagreement (purpose=counter). The seed counter query counts \
+only if it returned results; run your own sharper one if the seed results were empty, weak or \
+off-topic. Repeating an identical search returns the same results and is wasted.
 5. CONTEXT SEARCH IS MANDATORY WHEN context_cues ARE LISTED (or an implied_conclusion is set): run \
 at least one purpose=context search for what a number or comparison leaves out. Match the cue: \
 number/percentage -> the denominator, per-capita rate or base rate; comparative/superlative/ \

@@ -231,7 +231,8 @@ async def test_ut_rt_06_turn_cap_forces_pinned_terminal(agent_context_factory: C
     final_req = provider.requests[1]
     assert final_req.tool_choice.mode == "tool"
     assert final_req.tool_choice.tool_name == "submit_answer"
-    assert [t.name for t in final_req.tools] == ["submit_answer"]
+    # AUDIT-AGT-F-14 — the tool list stays constant (cache prefix); the choice pins the terminal
+    assert [t.name for t in final_req.tools] == ["echo", "submit_answer"]
     assert [t.name for t in provider.requests[0].tools] == ["echo", "submit_answer"]
     assert result.status == AgentRunStatus.FORCED
 
@@ -254,7 +255,7 @@ async def test_ut_rt_07_unforced_capability_uses_instruction_and_lenient(
     result = await run_agent(make_spec(max_turns=1), task="go", ctx=ctx, on_failure=default_output)
     req = provider.requests[0]
     assert req.tool_choice.mode == "auto"
-    assert [t.name for t in req.tools] == ["submit_answer"]
+    assert [t.name for t in req.tools] == ["echo", "submit_answer"]  # AUDIT-AGT-F-14
     assert req.messages[-1] == UserMessage(content=FINAL_INSTRUCTION.format(tool="submit_answer"))
     assert result.status == AgentRunStatus.FORCED and result.output == 9
     finished = [e for e in ctx.trace.events if e.type == TraceEventType.AGENT_FINISHED][-1]
@@ -597,3 +598,38 @@ async def test_ut_rt_19_tool_output_truncated(agent_context_factory: CtxFactory)
     assert isinstance(msg, UserMessage)
     assert len(msg.tool_results[0].content) == 8000
     assert msg.tool_results[0].content.endswith("…[truncated]")
+
+
+async def test_audit_agt_f10_max_tokens_is_handled(agent_context_factory: CtxFactory) -> None:
+    # AUDIT-AGT-F-10 — a reply cut off at the output limit is neither executed nor nudged: the
+    # truncated call is answered with an error, the model is told to be concise, and the cap rises once
+    from claimtrace_agent.models.llm import Usage
+    from claimtrace_agent.runtime.loop import MAX_TOKENS_NOTE
+
+    cut = ChatResponse(
+        tool_calls=[ToolCall(id="cut1", name="submit_answer", arguments={})],
+        stop_reason=StopReason.MAX_TOKENS,
+        usage=Usage(input_tokens=10, output_tokens=512),
+        provider="scripted",
+        model="scripted-1",
+    )
+    cut_text = ChatResponse(
+        text="Assessing S1, S2,", stop_reason=StopReason.MAX_TOKENS, provider="scripted", model="scripted-1"
+    )
+    provider = ScriptedProvider(
+        [ScriptStep(response=cut), ScriptStep(response=cut_text), ScriptStep(response=submit(5))]
+    )
+    ctx = agent_context_factory(provider)
+    result = await run_agent(make_spec(max_nudges=1), task="go", ctx=ctx, on_failure=default_output)
+    assert result.status == AgentRunStatus.COMPLETED and result.output == 5
+    second, third = provider.requests[1], provider.requests[2]
+    assert provider.requests[0].max_output_tokens == 512
+    assert second.max_output_tokens == 768 and third.max_output_tokens == 768  # raised once (1.5x)
+    last = second.messages[-1]
+    assert isinstance(last, UserMessage)
+    assert [r.tool_call_id for r in last.tool_results] == ["cut1"] and last.tool_results[0].is_error
+    assert last.content == MAX_TOKENS_NOTE
+    assert third.messages[-1] == UserMessage(content=MAX_TOKENS_NOTE)
+    # not validated as a submission, so no validation_error event and no forced turn
+    assert not [e for e in ctx.trace.events if e.type == TraceEventType.VALIDATION_ERROR]
+    assert all(r.tool_choice.mode == "auto" for r in provider.requests)

@@ -493,3 +493,25 @@ The quality caveats are M-3, M-4 and L-4: a test that carries an ID is not neces
 | E2E-02 | `tests/integration/e2e_offline/test_wp7_e2e_offline.py::test_e2e_02_stream_events_and_order` | 2 |
 | E2E-03 | `tests/integration/e2e_offline/test_wp7_e2e_offline.py::test_e2e_03_eval_cli_on_demo_set_in_replay` | 1 |
 | E2E-04 | `tests/integration/e2e_offline/test_wp7_e2e_offline.py::test_e2e_04_lint_imports` | 1 |
+
+---
+
+## Resolution (remediation pass, 2026-12-12)
+
+DESIGN.md §0 rows are tagged `AUDIT-COR-<ID>`. Orchestrator tests are in `tests/integration/orchestrator/test_audit_orchestrator.py` (all on the yielding scripted provider, and all assert the trace is balanced).
+
+| ID | Status | Test(s) |
+|----|--------|---------|
+| H-1 | Fixed: per-stage deadline (T3, T5) computed after the semaphore is acquired, capped at the request deadline; judge not called with < `JUDGE_MIN_SECONDS_LEFT` | `::test_audit_cor_h1_slow_sibling_does_not_starve_fast_claims_judge`, `::test_audit_cor_h1_queued_claims_clock_starts_at_the_semaphore` |
+| M-1 | Fixed: fetch snapshots store claim-independent page text; window recomputed per claim on replay; legacy entries still replay | `tests/unit/search/test_audit_fetch.py::test_audit_cor_m1_fetch_snapshot_is_claim_correct`, `::test_audit_cor_m1_legacy_window_entries_replay` |
+| M-2 | Fixed: cancelled/timed-out agents emit `agent_finished` (defaulted), failed `tool_result`s for open calls and an `llm_call` for the in-flight call; cancelled research stage emits `stage_finished failed`; cancelled runs in `TraceSummary.agent_runs`; sidebar shows unfinished agents as failed | `::test_audit_cor_m2_timed_out_agent_is_accounted`; `e2e_offline/test_wp7_e2e_offline.py::test_e2e_02_stream_events_and_order`; `extension/tests/traceReducer.test.ts` (audit_cor_m2_…) |
+| M-3 | Fixed: orchestrator tests for F14, F15, F19, F20, F22 (flag, confidence source, judge defaulted), F23, F25 | `::test_audit_cor_m3_f14_conflict_audit_defaulted`, `::…_f15_cross_claim_failed_on_every_verdict`, `::…_f19_judge_forced`, `::…_f20_judge_refusal_end_to_end`, `::…_f22_budget_exhausted_flag`, `::…_f23_no_judge_call_without_time_to_finish`, `::…_f25_reresearch_denied_at_grant` |
+| M-4 | Fixed: scripted providers always `await asyncio.sleep(delay)` | `tests/unit/core/test_audit_scripted.py::test_audit_cor_m4_zero_delay_step_still_yields` |
+| L-1 | Fixed (spec aligned to code: fractional days, DESIGN §12.2) | existing `tests/unit/deterministic/test_wp2_recency.py::test_ut_rec_01_economic_political_boundaries` (unchanged) |
+| L-2 | Fixed: values that round onto the threshold print unrounded | `tests/unit/deterministic/test_wp2_verdict_rules.py::test_audit_cor_l2_rule_text_never_contradicts_its_boolean` |
+| L-3 | Fixed: cross-claim timeout emits the `cross_claim_failed` degradation event | `::test_audit_cor_l3_cross_claim_timeout_is_traced` |
+| L-4 | Fixed: UT-CA-03 asserts the §18 values; CT-13 compares enum value sets and nullability; IT-ORC-10 superseded by the stronger F22 test | `tests/unit/agents/test_wp3_auditors.py::test_ut_ca_03_no_conflict_coerced_and_failure_default`, `tests/contract/test_wp4_contract_models.py::test_ct_13_types_ts_matches_models`, `::test_audit_cor_m3_f22_budget_exhausted_flag` |
+| L-5 | Fixed: `TraceSummary.degradations` holds `Degradation` values only | `::test_audit_cor_l3_cross_claim_timeout_is_traced` (asserts the list contents) |
+| L-6 | Fixed: `try_reserve_llm_call` refuses once the token cap is reached | `tests/unit/core/test_core_misc.py::test_audit_cor_l6_token_cap_is_hard` |
+
+Counts: 11 of 11 fixed (1 High, 4 Medium, 6 Low); none deferred.

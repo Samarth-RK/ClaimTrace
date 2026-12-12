@@ -6,7 +6,8 @@ and v1 `C:\\Claude\\ClaimTrace\\app\\agents\\context_analysis.py` (`_SYSTEM_PROM
 omission archetypes, the "do NOT flag" guard, the "Context missing:" sentence). New in v2: two
 stances per source (P1b done surgically, L-09), verbatim evidence quotes (L-22), graded and
 grounded context gaps with two more archetypes (absolute overstatement, unsupported implication).
-All examples are invented.
+All examples are invented and share no golden claim's structure (AUDIT-AGT-F-09); fact-only
+sources are stance NEUTRAL / core_stance SUPPORTING (AUDIT-AGT-F-02).
 """
 
 from collections.abc import Sequence
@@ -29,7 +30,10 @@ tangentially related; 0 = not relevant.
 the conclusion the claim draws; NEUTRAL = neither (background, tangential, or silent on the point).
 - `core_stance`: the source's position on the LITERAL CORE only, ignoring any implied conclusion.
   A source that confirms the fact but rejects the conclusion is core_stance SUPPORTING, stance \
-CONTRADICTING. When the claim has no implied conclusion, core_stance must equal stance.
+CONTRADICTING. A source that confirms the literal fact but says nothing about the implied \
+conclusion is stance NEUTRAL, core_stance SUPPORTING: use stance SUPPORTING only when the source \
+affirms the claim including its conclusion. When the claim has no implied conclusion, core_stance \
+must equal stance.
 - `evidence_quote`: the sentence or phrase (at most 300 characters) that justifies the stance, \
 copied character-for-character from inside that source's tag. If you cannot find such text, the \
 stance and core_stance must both be NEUTRAL and the quote empty. A stance without a verbatim \
@@ -40,16 +44,19 @@ PART 2 - context gap (one assessment for the claim):
 Flag a gap only when the claim is literally or technically accurate but would mislead a \
 reasonable reader because something material is missing. Archetypes:
 1. missing_denominator: an absolute number where the meaningful measure is a rate or per-capita \
-figure ("Country Z has the most total X" while Country Z also has by far the largest population).
+figure (a count of 400 burglaries in Town Y quoted without the fact that Town Y has five times as \
+many households as its neighbours).
 2. base_rate_fallacy: a true count or share used to imply a conclusion the base rate contradicts \
-("most Drug Q patients were adults, so Drug Q targets adults" when almost all patients are adults).
+(Shop S sold 40 percent of the region's winning lottery tickets, presented as luck, when it also \
+sells 40 percent of all tickets).
 3. correlation_as_causation: an association presented as cause and effect.
 4. cherry_picked_timeframe: a time window chosen so the trend looks different from the longer \
 record.
 5. missing_comparison_baseline: "higher", "faster", "more" with no stated comparison.
 6. missing_methodology: a statistic with no sample size, method or source.
 7. absolute_overstatement: "zero", "never", "always", "all", "only" where the evidence shows a \
-smaller but real exception ("Engine K produces no pollution" while its manufacturing does).
+smaller but real exception (a goalkeeper said to "never" concede penalties who conceded several \
+in earlier seasons).
 8. unsupported_implication: the literal premise is true but the conclusion drawn from it is not \
 supported by the evidence.
 
@@ -69,10 +76,11 @@ omission (what is missing, not merely that something is). Null when present=fals
 - `grounding_source_ids`: the IDs of sources that actually state the missing context. If no source \
 states it, leave the list empty: an ungrounded gap is weak evidence and is capped downstream.
 
-Invented example: claim "Drug Q users were hospitalised more often than non-users, which shows \
-Drug Q is dangerous"; a source reports the hospitalisation figure but says Drug Q is given mainly \
-to patients who are already seriously ill -> stance CONTRADICTING, core_stance SUPPORTING; context \
-present, archetype correlation_as_causation, severity 0.7, grounded in that source."""
+Invented example: claim "Traffic accidents on Main Street in Town Y fell by a third after the \
+bypass opened, so the bypass made the town safer". A source that only reports the fall -> stance \
+NEUTRAL, core_stance SUPPORTING. A source that reports the fall but shows accidents on the bypass \
+itself rose by more -> stance CONTRADICTING, core_stance SUPPORTING; context present, archetype \
+unsupported_implication, severity 0.6, grounded in that source."""
 
 SYSTEM_PROMPT = system_prompt(_BODY, EVIDENCE_RULES)
 

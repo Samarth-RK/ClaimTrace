@@ -47,13 +47,16 @@ def with_grounding(context: ContextAssessment, eligible_ids: set[str]) -> Contex
 
 
 # DESIGN §12.4 / D-3 — ≥2 top sources with credibility > 6.0 including ≥1 SUPPORTING and
-# ≥1 CONTRADICTING role. v1: intra_claim_conflict eligibility.
+# ≥1 CONTRADICTING stance on the LITERAL CORE. §0 AUDIT-AGT-F-02: keyed on core_stance, so sources
+# that confirm the fact and reject only the implied conclusion (the MISLEADING_CONTEXT pattern)
+# do not open the conflict audit. Without an implied conclusion core_stance == role (analyst rule
+# 3), so plain claims keep v1's role-based gate exactly.
 def intra_conflict_gate(top: Sequence[ScoredSource]) -> bool:
     eligible = [s for s in top if s.credibility_score > INTRA_GATE_MIN_CREDIBILITY]
     if len(eligible) < 2:
         return False
-    roles = {s.role for s in eligible}
-    return Stance.SUPPORTING in roles and Stance.CONTRADICTING in roles
+    cores = {s.core_stance for s in eligible}
+    return Stance.SUPPORTING in cores and Stance.CONTRADICTING in cores
 
 
 # DESIGN §12.4 — v1 `severity x mean_cred_pair / 10`, clamped and rounded to 2 dp.

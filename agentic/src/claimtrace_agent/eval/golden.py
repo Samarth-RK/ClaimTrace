@@ -165,6 +165,55 @@ def url_fingerprint(url: str) -> str | None:
     return f"{host}{parts.path.rstrip('/')}".lower()
 
 
+# §0 AUDIT-AGT-F-09 — entity-masked template-twin guard. Capitalised words and numbers are the
+# swappable entities ("Country Z", "COVID-19", "1998"); what remains, minus stop words, is the
+# template. A prompt segment whose template words overlap a golden claim's at Jaccard ≥ 0.5 is a
+# structural twin even when no 8-word shingle is shared.
+TEMPLATE_JACCARD = 0.5
+_TEMPLATE_MIN_WORDS = 3
+_WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9'-]*")
+_SEGMENT_RE = re.compile(r"[.!?;:\n\"\u201c\u201d()]|->")
+_STOP_WORDS = frozenset(
+    "a an the and or but of in on to for by with at from into as is are was were be been being has "
+    "have had do does did it its this that these those than then more most less any other which who "
+    "what when where while so such very can could will would should may might must also there their "
+    "they them he she his her we our you your i not".split()
+)
+
+
+def template_words(text: str) -> set[str]:
+    words: set[str] = set()
+    for raw in _WORD_RE.findall(text):
+        if any(ch.isdigit() for ch in raw) or raw[0].isupper():
+            continue  # an entity or a number: masked
+        word = raw.lower()
+        if word in _STOP_WORDS:
+            continue
+        if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+            word = word[:-1]
+        words.add(word)
+    return words
+
+
+def _template_twins(claim: GoldenClaim, prompt_texts: dict[str, str]) -> list[str]:
+    target = template_words(claim.claim_text)
+    if len(target) < _TEMPLATE_MIN_WORDS:
+        return []
+    found: list[str] = []
+    for name, text in prompt_texts.items():
+        for segment in _SEGMENT_RE.split(text):
+            words = template_words(segment)
+            if len(words) < _TEMPLATE_MIN_WORDS:
+                continue
+            score = len(words & target) / len(words | target)
+            if score >= TEMPLATE_JACCARD:
+                found.append(
+                    f"{claim.id}: template twin in {name} (entity-masked Jaccard {score:.2f}): "
+                    f"{segment.strip()[:80]!r}"
+                )
+    return found
+
+
 # DESIGN §13.7 — returns human-readable findings; empty list = clean
 def find_contamination(claims: Sequence[GoldenClaim], prompt_texts: dict[str, str]) -> list[str]:
     findings: list[str] = []
@@ -181,6 +230,7 @@ def find_contamination(claims: Sequence[GoldenClaim], prompt_texts: dict[str, st
                 for name, haystack in lowered.items():
                     if fingerprint in haystack:
                         findings.append(f"{claim.id}: source URL {fingerprint!r} appears in {name}")
+        findings.extend(_template_twins(claim, prompt_texts))  # AUDIT-AGT-F-09
     return sorted(set(findings))
 
 

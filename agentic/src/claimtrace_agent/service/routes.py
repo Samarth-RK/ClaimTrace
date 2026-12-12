@@ -116,7 +116,10 @@ async def _prepare(request: Request, ctx: ServiceContext, endpoint: str) -> Prep
             ctx, endpoint, RequestErrorCode.VALIDATION_ERROR, rid, summarize_validation_error(exc)
         )
 
-    ip_h = ip_hash(client_ip(request, trust_proxy_headers=settings.trust_proxy_headers), ctx.ip_salt)
+    ip = client_ip(
+        request, trust_proxy_headers=settings.trust_proxy_headers, trusted_hops=settings.trusted_proxy_hops
+    )
+    ip_h = ip_hash(ip, ctx.ip_salt)
     text_sha, text_len = hash_text(body.highlighted_text)
     # DESIGN §16.3 — never the text, the URL path or the raw IP
     logger.info(
@@ -137,7 +140,14 @@ async def _prepare(request: Request, ctx: ServiceContext, endpoint: str) -> Prep
     include_internal = bool(
         settings.expose_internal_trace and body.options is not None and body.options.include_internal_trace
     )
-    key = make_cache_key(body.highlighted_text, body.source_url, ctx.fingerprint)
+    max_claims = body.options.max_claims if body.options is not None else 6
+    key = make_cache_key(
+        body.highlighted_text,
+        body.source_url,
+        ctx.fingerprint,
+        max_claims=max_claims,
+        include_internal=include_internal,
+    )
     return Prepared(rid, body, key, started, include_internal)
 
 
@@ -177,10 +187,14 @@ async def _plan(ctx: ServiceContext, prep: Prepared) -> Plan | RequestErrorCode:
     return Plan("lead")
 
 
-def _as_hit(value: Outcome, request_id: str) -> Outcome:
-    # DESIGN §14.2 — cached result: cache_hit=true, the new request's id, the original trace summary
+def _as_hit(value: Outcome, request_id: str, source_url: str) -> Outcome:
+    # DESIGN §14.2 — cached result: cache_hit=true, the new request's id, the original trace summary.
+    # §0 AUDIT-SEC-M-1: the requester's own source_url replaces the leader's (no per-user data
+    # crosses requests; the key only shares the host).
     if isinstance(value, VerificationResult):
-        return value.model_copy(update={"cache_hit": True, "request_id": request_id})
+        return value.model_copy(
+            update={"cache_hit": True, "request_id": request_id, "source_url": source_url}
+        )
     return value
 
 
@@ -222,7 +236,7 @@ async def _execute(ctx: ServiceContext, prep: Prepared, plan: Plan, trace: Trace
     if plan.kind == "hit":
         assert plan.entry is not None  # noqa: S101
         trace.emit(TraceEventType.CACHE_HIT, data=CacheHitData(age_s=plan.entry.age_s(ctx.cache.now())))
-        return _as_hit(plan.entry.value, prep.request_id)
+        return _as_hit(plan.entry.value, prep.request_id, prep.body.source_url)
     assert plan.future is not None  # noqa: S101
     try:
         value = await asyncio.shield(plan.future)
@@ -238,7 +252,7 @@ async def _execute(ctx: ServiceContext, prep: Prepared, plan: Plan, trace: Trace
         ctx.cache.begin(prep.key)
         return await _lead(ctx, prep, trace)
     trace.emit(TraceEventType.CACHE_HIT, data=CacheHitData(age_s=0))
-    return _as_hit(value, prep.request_id)
+    return _as_hit(value, prep.request_id, prep.body.source_url)
 
 
 def _status_of(outcome: Outcome | None) -> int:

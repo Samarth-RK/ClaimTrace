@@ -11,6 +11,7 @@ certificate verification still use the hostname.
 
 import asyncio
 import socket
+import zlib
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextvars import ContextVar
 from typing import Literal
@@ -179,38 +180,60 @@ class PageFetcher:  # DESIGN §11.4
     # DESIGN §11.4 — (OK, window) or (FAILED|BLOCKED|NOT_USEFUL|SNAPSHOT_MISS, None). Never raises
     # (CancelledError excepted).
     async def fetch_window(self, url: str, claim_text: str) -> tuple[FetchStatus, str | None]:
+        # §0 AUDIT-COR-M-1: snapshots store the claim-independent stripped page text (key stays
+        # URL-only); the claim-specific window and usefulness are recomputed on replay, so two
+        # claims sharing a URL never see each other's window. Legacy {window} entries replay as-is.
         key = self.snapshot.fetch_key(url) if self.snapshot is not None else None
         if self.snapshot is not None and key is not None and self.mode in ("replay", "replay_or_live"):
             stored = self.snapshot.get(key)
             if stored is not None:
-                return _from_snapshot(stored)
+                return self._from_snapshot(stored, claim_text)
             if self.mode == "replay":
                 return FetchStatus.SNAPSHOT_MISS, None
-        status, window = await self._live(url, claim_text)
+        status, text = await self._live_text(url)
         if self.snapshot is not None and key is not None and self.mode in ("record", "replay_or_live"):
             try:
-                self.snapshot.put(key, {"url": url, "status": status.value, "window": window})
+                self.snapshot.put(key, {"url": url, "status": status.value, "text": text})
             except OSError:
                 pass
-        return status, window
+        if status != FetchStatus.OK or text is None:
+            return status, None
+        return self._window_for(text, claim_text)
 
-    async def _live(self, url: str, claim_text: str) -> tuple[FetchStatus, str | None]:
+    def _window_for(self, text: str, claim_text: str) -> tuple[FetchStatus, str | None]:
+        # DESIGN §11.4 — claim-specific window + usefulness check
+        window = extract_relevant_window(text, claim_text, self._settings.content_window_chars)
+        if not content_is_useful(window, claim_keywords(claim_text)):
+            return FetchStatus.NOT_USEFUL, None
+        return FetchStatus.OK, window
+
+    def _from_snapshot(self, stored: dict[str, object], claim_text: str) -> tuple[FetchStatus, str | None]:
+        # DESIGN §13.3 — {url, status, text} (AUDIT-COR-M-1) or legacy {url, status, window};
+        # malformed entries replay as FAILED.
+        try:
+            status = FetchStatus(str(stored.get("status")))
+        except ValueError:
+            return FetchStatus.FAILED, None
+        text = stored.get("text")
+        if isinstance(text, str):
+            return self._window_for(text, claim_text) if status == FetchStatus.OK else (status, None)
+        window = stored.get("window")
+        return status, (window if isinstance(window, str) else None)
+
+    async def _live_text(self, url: str) -> tuple[FetchStatus, str | None]:
+        # DESIGN §11.4 — (OK, stripped page text) or (FAILED|BLOCKED, None)
         try:
             async with asyncio.timeout(self._settings.fetch_timeout_s):
                 body = await self._get_body(url)
         except FetchBlocked:
             return FetchStatus.BLOCKED, None
-        except (TimeoutError, _Failed, httpx.HTTPError, OSError, UnicodeError, ValueError):
+        except (TimeoutError, _Failed, httpx.HTTPError, OSError, UnicodeError, ValueError, zlib.error):
             return FetchStatus.FAILED, None
         except asyncio.CancelledError:
             raise
         except Exception:
             return FetchStatus.FAILED, None
-        text = strip_html(body[:HTML_SLICE_CHARS])
-        window = extract_relevant_window(text, claim_text, self._settings.content_window_chars)
-        if not content_is_useful(window, claim_keywords(claim_text)):
-            return FetchStatus.NOT_USEFUL, None
-        return FetchStatus.OK, window
+        return FetchStatus.OK, strip_html(body[:HTML_SLICE_CHARS])
 
     async def _check(self, url: str) -> str:
         # DESIGN §11.4 / §12.8 — literal-IP hosts checked directly, others resolved first.
@@ -246,7 +269,11 @@ class PageFetcher:  # DESIGN §11.4
         async with self._http.stream(
             "GET",
             current,
-            headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1"},
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1",
+                "Accept-Encoding": "identity",
+            },
             follow_redirects=False,
         ) as resp:
             if resp.status_code in _REDIRECT_CODES:
@@ -259,16 +286,21 @@ class PageFetcher:  # DESIGN §11.4
             ctype = resp.headers.get("content-type", "").lower().strip()
             if not ctype.startswith(ALLOWED_CONTENT_TYPES):
                 raise FetchBlocked("content-type not allowed")
+            # §0 AUDIT-SEC-M-4: we ask for identity, but a server may still compress. Inflate
+            # incrementally with max_length so decoded bytes never exceed the cap, and cap the
+            # raw (compressed) bytes read as well. Encodings we cannot bound are refused.
+            decoder = _decoder_for(resp.headers.get("content-encoding", ""))
             chunks: list[bytes] = []
             size = 0
+            raw_size = 0
             cap = self._settings.fetch_max_bytes
-            async for chunk in resp.aiter_bytes():
+            async for raw in resp.aiter_raw():
+                raw_size += len(raw)
                 room = cap - size
-                if room <= 0:
-                    break
-                chunks.append(chunk[:room])
-                size += min(len(chunk), room)
-                if size >= cap:
+                data = raw[:room] if decoder is None else decoder.decompress(raw, room)
+                chunks.append(data)
+                size += len(data)
+                if size >= cap or raw_size >= cap:
                     break
             encoding = resp.charset_encoding or "utf-8"
             try:
@@ -277,14 +309,16 @@ class PageFetcher:  # DESIGN §11.4
                 return b"".join(chunks).decode("utf-8", errors="replace")
 
 
-def _from_snapshot(stored: dict[str, object]) -> tuple[FetchStatus, str | None]:
-    # DESIGN §13.3 — {url, status, window}; malformed entries replay as FAILED.
-    try:
-        status = FetchStatus(str(stored.get("status")))
-    except ValueError:
-        return FetchStatus.FAILED, None
-    window = stored.get("window")
-    return status, (window if isinstance(window, str) else None)
+# §0 AUDIT-SEC-M-4 — bounded decoders for the encodings httpx would otherwise inflate whole
+def _decoder_for(content_encoding: str) -> "zlib._Decompress | None":
+    enc = content_encoding.strip().lower()
+    if enc in ("", "identity"):
+        return None
+    if enc in ("gzip", "x-gzip"):
+        return zlib.decompressobj(16 + zlib.MAX_WBITS)
+    if enc == "deflate":
+        return zlib.decompressobj()
+    raise _Failed("unsupported content-encoding")
 
 
 # DESIGN §4.1 — PageFetcher from settings; snapshot store shared layout with SearchService.

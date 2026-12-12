@@ -62,6 +62,12 @@ MALFORMED_NUDGE = (
     "Your last tool call could not be parsed. Call the tool again with valid JSON arguments "
     "that match its schema."
 )
+# §0 AUDIT-AGT-F-10 — a reply cut off at max_output_tokens
+MAX_TOKENS_NOTE = (
+    "Your reply was cut off at the output limit and was not processed. Resubmit more concisely "
+    "(shorter rationales and notes)."
+)
+MAX_TOKENS_BOOST = 1.5
 
 VALIDATION_MESSAGE_MAX = 1500
 
@@ -125,6 +131,7 @@ class _RunState:
     last_reject: Literal["parse", "validation"] | None = None
     lenient: bool = False
     downgrade_refunded: bool = False
+    max_tokens_boosted: bool = False
     per_tool: Counter[str] = field(default_factory=Counter)
 
 
@@ -179,6 +186,9 @@ class _Runner:
         self.tools: dict[str, Tool[Any]] = {t.name: t for t in spec.tools}
         self.has_non_terminal = any(not t.terminal for t in spec.tools)
         self.state = _RunState(messages=[UserMessage(content=task)])
+        # §0 AUDIT-COR-M-2 — open tool calls and the in-flight LLM call, closed on cancellation
+        self.open_calls: dict[str, ToolCall] = {}
+        self.in_flight: tuple[float, bool] | None = None
         if spec.final_tool not in self.tools or not self.tools[spec.final_tool].terminal:
             raise ValueError(f"AgentSpec.final_tool {spec.final_tool!r} must name a terminal tool")
 
@@ -266,6 +276,7 @@ class _Runner:
         return await self._run_handler(tool, args, final)
 
     def _emit_call(self, call: ToolCall) -> None:
+        self.open_calls[call.id] = call
         preview = _args_preview(call.name, call.arguments)
         tool = self.tools.get(call.name)
         if tool is not None and tool.trace_preview is not None:
@@ -284,6 +295,7 @@ class _Runner:
     def _emit_result(
         self, call: ToolCall, out: ToolOutput, latency_ms: int, *, skipped: bool = False
     ) -> None:
+        self.open_calls.pop(call.id, None)
         self.trace.emit(
             TraceEventType.TOOL_RESULT,
             turn=self.state.turn,
@@ -378,6 +390,28 @@ class _Runner:
         self.state.lenient = True
         return _Accepted(call=call, output=out)
 
+    # §0 AUDIT-COR-M-2 — called when the run is cancelled or timed out from outside: the reserved,
+    # in-flight LLM call is traced (usage unknown → zero, stop_reason other) so trace llm_calls
+    # equal budget reservations, and every open tool call gets a failed tool_result.
+    def close_open(self, why: str) -> None:
+        if self.in_flight is not None:
+            t0, forced = self.in_flight
+            self.in_flight = None
+            self.trace.emit(
+                TraceEventType.LLM_CALL,
+                turn=self.state.turn,
+                data=LLMCallData(
+                    model=self.ctx.provider.model,
+                    stop_reason=StopReason.OTHER,
+                    usage=Usage(),
+                    latency_ms=int((time.monotonic() - t0) * 1000),
+                    tool_call_names=[],
+                    forced=forced,
+                ),
+            )
+        for call in list(self.open_calls.values()):
+            self._emit_result(call, ToolOutput(content=why, is_error=True, summary=why), 0)
+
     # ---- the loop (DESIGN §6.5) ----
 
     async def run(self) -> tuple[_Accepted, bool]:
@@ -394,16 +428,18 @@ class _Runner:
                 raise _Fail(AgentFailureReason.BUDGET_EXHAUSTED, "request LLM-call budget exhausted")
             ctx.budget.emit_warnings(self.trace)
 
+            # §0 AUDIT-AGT-F-14 — the tool list is the same on every turn (tools render first in the
+            # cache prefix); a forced turn pins the terminal through tool_choice/FINAL_INSTRUCTION,
+            # and any other call on it is answered "Only `final_tool` may be called now".
+            tools = list(spec.tools)
             if final:
                 s.forced_attempts += 1
-                tools = [self.tools[spec.final_tool]]
                 if ctx.provider.capabilities.forced_tool_choice:
                     choice = ToolChoice(mode="tool", tool_name=spec.final_tool)
                 else:
                     choice = ToolChoice(mode="auto")
                     s.messages.append(UserMessage(content=FINAL_INSTRUCTION.format(tool=spec.final_tool)))
             else:
-                tools = list(spec.tools)
                 choice = ToolChoice(mode="auto")
 
             request = ChatRequest(
@@ -412,7 +448,11 @@ class _Runner:
                 messages=list(s.messages),
                 tools=[t.spec() for t in tools],
                 tool_choice=choice,
-                max_output_tokens=spec.max_output_tokens,
+                max_output_tokens=(
+                    int(spec.max_output_tokens * MAX_TOKENS_BOOST)
+                    if s.max_tokens_boosted
+                    else spec.max_output_tokens
+                ),
                 temperature=spec.temperature,
                 parallel_tool_calls=True,
                 cache_prefix=True,
@@ -420,9 +460,11 @@ class _Runner:
                     request_id=ctx.request_id, agent=spec.name, claim_id=ctx.claim_id, turn=s.turn
                 ),
             )
+            self.in_flight = (time.monotonic(), final)
             try:
                 resp: ChatResponse = await ctx.provider.complete(request)
             except ProviderError as exc:
+                self.in_flight = None
                 if exc.kind == ProviderErrorKind.MALFORMED_TOOL_CALL:
                     s.last_reject = "parse"
                     if s.nudges < spec.max_nudges:
@@ -440,6 +482,7 @@ class _Runner:
                     exc.kind,
                 ) from exc
 
+            self.in_flight = None
             s.usage = s.usage + resp.usage
             ctx.budget.record_usage(resp.usage)
             ctx.budget.emit_warnings(self.trace)
@@ -463,6 +506,26 @@ class _Runner:
             )
             if resp.stop_reason == StopReason.REFUSAL:
                 raise _Fail(AgentFailureReason.REFUSAL, "model refused")
+            if resp.stop_reason == StopReason.MAX_TOKENS:
+                # §0 AUDIT-AGT-F-10 — truncated output: never executed or validated as complete,
+                # not counted as a nudge; every call id is answered; the cap rises once (1.5x)
+                s.max_tokens_boosted = True
+                cut = ToolOutput(
+                    content="cut off at the output limit; not executed", is_error=True, summary="cut off"
+                )
+                for call in resp.tool_calls:
+                    self._emit_call(call)
+                    self._emit_result(call, cut, 0)
+                s.messages.append(
+                    UserMessage(
+                        content=MAX_TOKENS_NOTE,
+                        tool_results=[
+                            ToolResult(tool_call_id=c.id, name=c.name, content=cut.content, is_error=True)
+                            for c in resp.tool_calls
+                        ],
+                    )
+                )
+                continue
 
             # DESIGN R4 / D-11 — the provider downgraded a pinned choice at call time: the next
             # forced attempt (now with FINAL_INSTRUCTION) does not count against the cap.
@@ -558,7 +621,10 @@ async def run_agent(
     )
 
     def finish(
-        status: AgentRunStatus, terminal_tool: str | None, failure: AgentFailure | None
+        status: AgentRunStatus,
+        terminal_tool: str | None,
+        failure: AgentFailure | None,
+        reason: str | None = None,
     ) -> tuple[int, AgentFinishedData]:
         duration_ms = int((time.monotonic() - start) * 1000)
         data = AgentFinishedData(
@@ -567,7 +633,7 @@ async def run_agent(
             tool_calls=runner.state.tool_calls,
             usage=runner.state.usage,
             duration_ms=duration_ms,
-            failure_reason=failure.reason.value if failure else None,
+            failure_reason=failure.reason.value if failure else reason,
             terminal_tool=terminal_tool,
             lenient_text_submit=runner.state.lenient,
         )
@@ -595,8 +661,13 @@ async def run_agent(
     except _Fail as exc:
         fail = exc
     except TimeoutError:
+        runner.close_open("timed out")
         fail = _Fail(AgentFailureReason.TIMEOUT, "agent timed out")
     except asyncio.CancelledError:
+        # §0 AUDIT-COR-M-2 — cancelled from outside (claim stage deadline, cross-claim wait_for):
+        # still pair agent_started with agent_finished before propagating
+        runner.close_open("cancelled")
+        finish(AgentRunStatus.DEFAULTED, None, None, "cancelled")
         raise
     except Exception as exc:
         logger.warning(

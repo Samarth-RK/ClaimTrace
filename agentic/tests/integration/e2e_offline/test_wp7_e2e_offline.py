@@ -234,6 +234,14 @@ async def test_e2e_02_stream_events_and_order(demo_settings: Callable[..., Setti
     assert all(e.visibility == "public" for e in events)
     assert {e.request_id for e in events} == {resp.headers["x-request-id"]}
     types = [e.type for e in events]
+    # AUDIT-COR-M-2 — every start has an end
+    from collections import Counter
+
+    started = Counter((e.agent, e.claim_id) for e in events if e.type == TraceEventType.AGENT_STARTED)
+    finished = Counter((e.agent, e.claim_id) for e in events if e.type == TraceEventType.AGENT_FINISHED)
+    assert started == finished
+    calls = {e.data["call_id"] for e in events if e.type == TraceEventType.TOOL_CALL}
+    assert calls <= {e.data["call_id"] for e in events if e.type == TraceEventType.TOOL_RESULT}
     assert types[0] == TraceEventType.RUN_STARTED and types[-1] == TraceEventType.RUN_FINISHED
     first_research_call = next(
         i for i, e in enumerate(events) if e.type == TraceEventType.TOOL_CALL and e.claim_id is not None

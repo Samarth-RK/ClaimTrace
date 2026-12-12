@@ -62,14 +62,98 @@ def _resolve(node: Any, defs: dict[str, Any]) -> Any:
     return out
 
 
+def _num(value: Any) -> str:
+    return f"{value:g}" if isinstance(value, float) else str(value)
+
+
+# §0 AUDIT-AGT-F-01 — keywords Anthropic strict tool use does not support. They are removed from
+# the schema and restated in the node's description; pydantic validation (DESIGN §6.2) stays the
+# authoritative check and returns actionable `loc: msg` errors.
+_MOVED_KEYS = frozenset(
+    {
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "multipleOf",
+        "minLength",
+        "maxLength",
+        "pattern",
+        "maxItems",
+        "uniqueItems",
+        "minProperties",
+        "maxProperties",
+    }
+)
+
+
+def _constraint_text(node: dict[str, Any]) -> list[str]:
+    parts: list[str] = []
+    lo, hi = node.get("minimum"), node.get("maximum")
+    if lo is not None and hi is not None:
+        parts.append(f"between {_num(lo)} and {_num(hi)}")
+    elif lo is not None:
+        parts.append(f"at least {_num(lo)}")
+    elif hi is not None:
+        parts.append(f"at most {_num(hi)}")
+    if node.get("exclusiveMinimum") is not None:
+        parts.append(f"greater than {_num(node['exclusiveMinimum'])}")
+    if node.get("exclusiveMaximum") is not None:
+        parts.append(f"less than {_num(node['exclusiveMaximum'])}")
+    if node.get("multipleOf") is not None:
+        parts.append(f"a multiple of {_num(node['multipleOf'])}")
+    if node.get("minLength") is not None:
+        parts.append(f"at least {node['minLength']} characters")
+    if node.get("maxLength") is not None:
+        parts.append(f"at most {node['maxLength']} characters")
+    if node.get("pattern") is not None:
+        parts.append(f"matching the regular expression {node['pattern']}")
+    min_items = node.get("minItems")
+    if isinstance(min_items, int) and min_items > 1:
+        parts.append(f"at least {min_items} items")
+    if node.get("maxItems") is not None:
+        parts.append(f"at most {node['maxItems']} items")
+    if node.get("uniqueItems"):
+        parts.append("no duplicate items")
+    return parts
+
+
+def _strict_compatible(node: Any) -> Any:
+    # §0 AUDIT-AGT-F-01 — walk schema nodes only (property names are not keywords)
+    if isinstance(node, list):
+        return [_strict_compatible(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key == "properties" and isinstance(value, dict):
+            out[key] = {name: _strict_compatible(sub) for name, sub in value.items()}
+        elif key in ("items", "anyOf", "allOf"):
+            out[key] = _strict_compatible(value)
+        else:
+            out[key] = value
+    parts = _constraint_text(out)
+    for key in _MOVED_KEYS:
+        out.pop(key, None)
+    min_items = out.get("minItems")
+    if isinstance(min_items, int) and min_items > 1:
+        out["minItems"] = 1  # strict mode accepts only 0 or 1; pydantic enforces the real minimum
+    if parts:
+        desc = str(out.get("description", "")).strip()
+        note = "Constraints: " + "; ".join(parts) + "."
+        out["description"] = f"{desc} {note}" if desc else note
+    return out
+
+
 # DESIGN §6.2
 def to_tool_schema(model: type[BaseModel]) -> dict[str, Any]:
     """pydantic model_json_schema() → inline all $defs (no $ref), set additionalProperties=false
     on every object, list every property in `required` (Optional fields become ["T","null"]
-    unions), drop `title`, keep `description`, enum, minimum/maximum, minItems/maxItems,
-    maxLength. Deterministic output (sorted keys) so prompts are cacheable."""
+    unions), drop `title`, keep `description` and enum. Length, range, pattern and item-count
+    constraints that strict tool use does not support are restated in the description
+    (AUDIT-AGT-F-01). Deterministic output (sorted keys) so prompts are cacheable."""
     raw = model.model_json_schema()
     defs: dict[str, Any] = raw.get("$defs", {})
-    resolved = _resolve(raw, defs)
+    resolved = _strict_compatible(_resolve(raw, defs))
     result: dict[str, Any] = json.loads(json.dumps(resolved, sort_keys=True))
     return result

@@ -6,6 +6,8 @@ export const FALLBACK_API_BASE = "http://localhost:8000";
 
 export const API_BASE_STORAGE_KEY = "apiBase";
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 // DESIGN §17.1 — build-time default (VITE_API_BASE), validated.
 export const API_BASE: string =
   normalizeApiBase((import.meta.env.VITE_API_BASE as string | undefined) ?? "") ??
@@ -23,6 +25,8 @@ export function normalizeApiBase(raw: string): string | null {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (url.username || url.password || url.search || url.hash) return null;
+  // AUDIT-SEC-L-4 — cleartext http only for a local backend
+  if (url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname)) return null;
   return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
 }
 

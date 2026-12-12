@@ -560,14 +560,15 @@ export function traceReducer(state: TraceViewState, event: TraceEvent): TraceVie
   return next;
 }
 
-// DESIGN §17.2 — at end of run no spinner may keep spinning.
+// DESIGN §17.2 — at end of run no spinner may keep spinning. AUDIT-COR-M-2: an agent with no
+// agent_finished by then timed out or was cancelled, so it is shown as failed, never as done.
 function closeRunningAgents(state: TraceViewState): TraceViewState {
   const lanes: Record<string, Lane> = {};
   for (const [id, lane] of Object.entries(state.lanes)) {
     lanes[id] = lane.agents.some((a) => a.status === "running")
       ? {
           ...lane,
-          agents: lane.agents.map((a) => (a.status === "running" ? { ...a, status: "done" } : a)),
+          agents: lane.agents.map((a) => (a.status === "running" ? { ...a, status: "failed", failureReason: a.failureReason ?? "unfinished" } : a)),
         }
       : lane;
   }

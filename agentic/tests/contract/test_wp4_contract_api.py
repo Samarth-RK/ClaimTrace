@@ -359,7 +359,7 @@ async def test_ct_14_different_fingerprint_misses(
     make_app: AppFactory, client_for: ClientFactory, svc: ModuleType
 ) -> None:
     app1 = make_app()
-    app2 = make_app(llm_model_smart="claude-sonnet-5-5")
+    app2 = make_app(llm_model_smart="claude-opus-5-5")
     assert app1.state.ctx.fingerprint != app2.state.ctx.fingerprint
     app2.state.ctx.cache = app1.state.ctx.cache  # shared storage: only the fingerprint differs
     async with client_for(app1) as c1:

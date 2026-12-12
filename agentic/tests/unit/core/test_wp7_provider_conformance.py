@@ -168,7 +168,7 @@ def assert_anthropic_request_shape(call: dict[str, Any], model: str) -> None:
     for tool in call["tools"]:
         assert set(tool) <= {"name", "description", "input_schema", "strict", "cache_control"}
         assert tool["input_schema"]["type"] == "object"
-    assert call["tools"][-1]["cache_control"] == {"type": "ephemeral"}
+    assert all("cache_control" not in t for t in call["tools"])  # AUDIT-AGT-F-05
     assert call["messages"][0]["role"] == "user"
     for msg in call["messages"]:
         assert msg["role"] in ("user", "assistant") and isinstance(msg["content"], list)
@@ -224,8 +224,9 @@ async def test_wp7_conf_anthropic_tool_loop_haiku(
     # 429 → retried with the same body after ~retry-after seconds
     assert rate_limited == forced
     assert len(sleeps.waits) == 1 and 1.0 <= sleeps.waits[0] <= 3.0
-    # final turn: only the submit tool, forced by name; a 400 on tool_choice → one retry with auto
-    assert [t["name"] for t in forced["tools"]] == ["submit"]
+    # final turn: same tool list (AUDIT-AGT-F-14), submit forced by name; a 400 on tool_choice →
+    # one retry with auto
+    assert [t["name"] for t in forced["tools"]] == ["lookup", "submit"]
     assert forced["tool_choice"] == {"type": "tool", "name": "submit"}
     assert downgraded["tool_choice"] == {"type": "auto"}
     assert provider.capabilities.forced_tool_choice is False

@@ -11,16 +11,31 @@ export interface ContentPong {
   type: "CT_PONG";
 }
 
-/** sidebar/options → background (chrome.runtime.sendMessage). */
-export type RuntimeRequest = { type: "CT_OPEN_OPTIONS" };
+export interface VerifyPayload {
+  highlighted_text: string;
+  source_url: string;
+}
 
-/** content → sidebar iframe (window.postMessage, targetOrigin = extension origin). */
-export type ContentToSidebarMessage =
-  | { type: "VERIFY_REQUEST"; payload: { highlighted_text: string; source_url: string } }
-  | { type: "SCROLL_SIDEBAR"; deltaY: number };
+/**
+ * sidebar/options/content → background (chrome.runtime.sendMessage).
+ * AUDIT-SEC-M-3: the verify request never travels through the page's window. The content script
+ * stashes it in the background under a random nonce (CT_STASH_REQUEST) and puts the nonce in the
+ * sidebar URL fragment; the sidebar claims it once (CT_CLAIM_REQUEST). Web pages cannot send
+ * runtime messages, so a page that frames sidebar/index.html cannot inject a request.
+ */
+export type RuntimeRequest =
+  | { type: "CT_OPEN_OPTIONS" }
+  | { type: "CT_STASH_REQUEST"; nonce: string; payload: VerifyPayload }
+  | { type: "CT_CLAIM_REQUEST"; nonce: string };
 
-/** sidebar iframe → content (window.parent.postMessage). */
-export type SidebarToContentMessage = { type: "SIDEBAR_READY" } | { type: "CLOSE_SIDEBAR" };
+/** background reply to CT_CLAIM_REQUEST (null when unknown, expired, already claimed or refused). */
+export type ClaimReply = { request: VerifyPayload; parentOrigin: string } | null;
+
+/** content → sidebar iframe (window.postMessage, targetOrigin = extension origin). Carries no request. */
+export type ContentToSidebarMessage = { type: "SCROLL_SIDEBAR"; deltaY: number };
+
+/** sidebar iframe → content (window.parent.postMessage, targetOrigin = the page origin). */
+export type SidebarToContentMessage = { type: "CLOSE_SIDEBAR" };
 
 export const MIN_SELECTION = 20;
 export const MAX_SELECTION = 2000;

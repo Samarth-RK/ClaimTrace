@@ -107,6 +107,28 @@ def find_normalized(haystack: str, needle: str) -> bool:
     return n in normalize_for_match(haystack)
 
 
+_OPENING_TAG = re.compile(r"<(?=\s*(?:source|claim|user_text)\b)", re.IGNORECASE)
+
+
+# DESIGN §8.0 (+ §0 AUDIT-SEC-L-3) — untrusted text can neither close its delimiter ("</" →
+# "<\/") nor forge an opening <source …>/<claim>/<user_text> tag ("<" → U+2039).
+def neutralise_tags(text: str) -> str:
+    return _OPENING_TAG.sub("\u2039", text.replace("</", "<\\/"))
+
+
+GROUNDING_QUOTE_MIN_CHARS = 20  # §0 AUDIT-SEC-L-2
+GROUNDING_QUOTE_MIN_WORDS = 4
+
+
+# §0 AUDIT-SEC-L-2 — a stance-grounding quote must be verbatim AND substantive
+# (>= 20 normalised chars or >= 4 words), so "the" / "and" can no longer ground a stance.
+def is_grounding_quote(haystack: str, needle: str) -> bool:
+    n = normalize_for_match(needle)
+    if len(n) < GROUNDING_QUOTE_MIN_CHARS and len(n.split()) < GROUNDING_QUOTE_MIN_WORDS:
+        return False
+    return find_normalized(haystack, needle)
+
+
 # ---------------------------------------------------------------------------
 # HTML → text
 # ---------------------------------------------------------------------------

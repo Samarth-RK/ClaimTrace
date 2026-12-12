@@ -38,9 +38,14 @@ class RequestBudget:  # DESIGN §6.4
     def seconds_left(self) -> float:
         return self.deadline_monotonic - self._clock()
 
-    # DESIGN §6.4 — False when calls exhausted or deadline passed
+    # DESIGN §6.4 — False when calls or tokens are exhausted or the deadline passed
     def try_reserve_llm_call(self) -> bool:
-        if self.llm_calls >= self.max_llm_calls or self.seconds_left() <= 0:
+        # §0 AUDIT-COR-L-6 — the token ceiling is hard too: no reservation once it is reached
+        if (
+            self.llm_calls >= self.max_llm_calls
+            or self.tokens >= self.max_total_tokens
+            or self.seconds_left() <= 0
+        ):
             return False
         self.llm_calls += 1
         return True

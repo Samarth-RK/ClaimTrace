@@ -25,7 +25,6 @@ declare global {
 
   let host: HTMLDivElement | null = null;
   let iframe: HTMLIFrameElement | null = null;
-  let pending: { highlighted_text: string; source_url: string } | null = null;
   let previousFocus: Element | null = null;
 
   function toast(text: string): void {
@@ -66,7 +65,14 @@ declare global {
     previousFocus = null;
   }
 
-  function mount(): void {
+  // AUDIT-SEC-M-3 — 128-bit random nonce naming the stashed request.
+  function newNonce(): string {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function mount(nonce: string): void {
     unmount();
     previousFocus = document.activeElement;
     host = document.createElement("div");
@@ -82,7 +88,7 @@ declare global {
       boxShadow: "-8px 0 24px rgba(0,0,0,0.25)",
     } satisfies Partial<CSSStyleDeclaration>);
     iframe = document.createElement("iframe");
-    iframe.src = chrome.runtime.getURL("sidebar/index.html");
+    iframe.src = `${chrome.runtime.getURL("sidebar/index.html")}#req=${nonce}`;
     iframe.title = "ClaimTrace verification sidebar";
     iframe.setAttribute("aria-label", "ClaimTrace verification sidebar");
     Object.assign(iframe.style, {
@@ -96,7 +102,8 @@ declare global {
     } satisfies Partial<CSSStyleDeclaration>);
     iframe.addEventListener("load", () => iframe?.focus());
     iframe.addEventListener("mouseenter", () => iframe?.focus({ preventScroll: true }));
-    host.appendChild(iframe);
+    // Closed shadow root: page scripts cannot walk to the iframe (or read its nonce URL).
+    host.attachShadow({ mode: "closed" }).appendChild(iframe);
     document.documentElement.appendChild(host);
   }
 
@@ -106,19 +113,24 @@ declare global {
       toast(check.message);
       return;
     }
-    pending = { highlighted_text: check.text, source_url: pageUrl(window.location.href) };
-    mount(); // VERIFY_REQUEST is sent on SIDEBAR_READY so the iframe is listening first
+    // AUDIT-SEC-M-3 — the request goes to the background under a nonce; the sidebar claims it.
+    // It never travels through window.postMessage, which the page could forge.
+    const nonce = newNonce();
+    const payload = { highlighted_text: check.text, source_url: pageUrl(window.location.href) };
+    chrome.runtime
+      .sendMessage({ type: "CT_STASH_REQUEST", nonce, payload })
+      .then((ack: { ok?: boolean } | undefined) => {
+        if (ack?.ok) mount(nonce);
+        else toast("ClaimTrace: could not start the verification. Please try again.");
+      })
+      .catch(() => toast("ClaimTrace: could not start the verification. Please try again."));
   }
 
   // sidebar → content: only from our iframe, only from the extension origin.
   window.addEventListener("message", (event: MessageEvent) => {
     if (!iframe || event.source !== iframe.contentWindow || event.origin !== EXTENSION_ORIGIN) return;
     const msg = event.data as SidebarToContentMessage | null;
-    if (msg?.type === "SIDEBAR_READY" && pending) {
-      post({ type: "VERIFY_REQUEST", payload: pending });
-    } else if (msg?.type === "CLOSE_SIDEBAR") {
-      unmount();
-    }
+    if (msg?.type === "CLOSE_SIDEBAR") unmount();
   });
 
   // background → content.

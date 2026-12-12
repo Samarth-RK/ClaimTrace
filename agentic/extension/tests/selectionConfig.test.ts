@@ -14,8 +14,8 @@ describe("selection", () => {
     expect(checkSelection("x".repeat(2000)).ok).toBe(true);
     expect(checkSelection("x".repeat(2001))).toMatchObject({ ok: false, reason: "too_long" });
   });
-  it("source url drops the fragment", () => {
-    expect(pageUrl("https://a.example/x?y=1#frag")).toBe("https://a.example/x?y=1");
+  it("source url drops the query and fragment (AUDIT-SEC-L-4)", () => {
+    expect(pageUrl("https://a.example/x?y=1#frag")).toBe("https://a.example/x");
   });
 });
 

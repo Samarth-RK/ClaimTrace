@@ -131,3 +131,25 @@ def test_ev_02_contamination_guard_against_real_prompts() -> None:
         pytest.skip("prompts not present")
     claims = load_golden(resolve_set_path("claims_v1")) + load_golden(GOLDEN_DIR / "claims_extra.json")
     assert find_contamination(claims, texts) == []
+
+
+def test_audit_agt_f09_entity_masked_template_twin_is_flagged() -> None:
+    # AUDIT-AGT-F-09 — a few-shot example that swaps entities into a golden claim's template has
+    # no shared 8-word shingle, but the entity-masked content-word overlap flags it
+    claim = GoldenClaim(
+        id="m-02",
+        claim_text="The United States has recorded more COVID-19 deaths than any other country.",
+        type=ClaimType.OTHER,
+        expected_verdict=Verdict.MISLEADING_CONTEXT,
+        source_of_truth_url=None,
+        split="dev",
+    )
+    twin = {
+        "prompts/judge.py": '- "Country Z has recorded more flu deaths than any other country" -> MISLEADING'
+    }
+    findings = find_contamination([claim], twin)
+    assert findings and all("template" in f for f in findings)
+    unrelated = {
+        "prompts/judge.py": '- "Bridge K was completed in 1931 and spans 1.2 kilometres" -> VERIFIED'
+    }
+    assert find_contamination([claim], unrelated) == []

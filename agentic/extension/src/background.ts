@@ -3,6 +3,7 @@
 // whose chrome-extension:// origin is the one the server's CORS allow-list names (§14.1).
 import {
   MENU_ID,
+  RequestStash,
   handleActionClick,
   handleContextMenuClick,
   handleRuntimeMessage,
@@ -21,6 +22,7 @@ const deps: BackgroundDeps = {
   sendToTab: (tabId, message) => chrome.tabs.sendMessage(tabId, message),
   openOptionsPage: () => chrome.runtime.openOptionsPage(),
   log: (m) => console.warn(`[ClaimTrace] ${m}`),
+  stash: new RequestStash(),
 };
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -41,7 +43,8 @@ chrome.action.onClicked.addListener((tab) => {
   void handleActionClick(deps, tab);
 });
 
-chrome.runtime.onMessage.addListener((message, sender) => {
-  handleRuntimeMessage(deps, message, sender, chrome.runtime.id);
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // AUDIT-SEC-M-3 — CT_CLAIM_REQUEST answers synchronously through sendResponse
+  handleRuntimeMessage(deps, message, sender, chrome.runtime.id, sendResponse);
   return false;
 });

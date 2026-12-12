@@ -361,3 +361,34 @@ In money terms, the 600k-token cap bounds one request to roughly $2.4 of Opus in
 8. **F-05 / F-14:** add a moving message-cache breakpoint (replacing the redundant tools breakpoint), and keep the tool list constant on forced turns.
 9. **F-08:** move the extractor to the fast tier (or Sonnet 5.5), try analyst `effort=low`, and A/B Haiku against Sonnet 5.5 for the researcher on frozen bundles. Expected run cost drops from about $7 to about $4–5 per 25 claims.
 10. **F-10 / F-11 / F-15:** handle `MAX_TOKENS` explicitly, treat tool-result web text as untrusted (preamble plus opening-tag neutralisation), and dedupe repeated searches without consuming budget.
+
+---
+
+## Resolution (remediation pass, 2026-12-12)
+
+DESIGN.md §0 rows are tagged `AUDIT-AGT-<ID>`. PROMPT_VERSION is now `p2.1.0`. No live calls were made, so accuracy and latency effects are unmeasured.
+
+| ID | Status | Test(s) |
+|----|--------|---------|
+| F-01 | Fixed: unsupported keywords moved into descriptions ("Constraints: …"), `minItems>1`→1; pydantic still validates; `smoke_live` sends the real `submit_verdict` schema | `tests/unit/core/test_core_schema.py::test_ut_sch_01_strict_schema_shape`, `::test_audit_agt_f01_every_tool_schema_is_strict_compatible`, `::test_audit_agt_f01_pydantic_still_enforces_moved_constraints`; `test_wp7_smoke_live.py::test_wp7_smoke_all_pass` |
+| F-02 | Fixed: gate on `core_stance`; auditor ignores fact-vs-inference; judge C3 core-aware; "SAME question" rule; advisory `misleading_tp` row before DISPUTED | `tests/unit/agents/test_audit_misleading.py::test_audit_agt_f02_gate_and_advisory_table`, `::test_audit_agt_f02_c3_disputed_needs_disagreement_on_the_core`, `::test_audit_agt_f04_f13_prompts` |
+| F-03 | Fixed: extractor decomposes overstated/cherry-picked claims (labelling decision in DESIGN §9.2); C5 soft check | `::test_audit_agt_f02_gate_and_advisory_table`, `::test_audit_agt_f12_c5_true_premise_is_not_disputed_or_false`, `::test_audit_agt_f04_f13_prompts` |
+| F-04 | Fixed: topic list removed; "a topic is not a reason to prefer DISPUTED" | `::test_audit_agt_f04_f13_prompts` |
+| F-05 | Fixed: moving history breakpoint from turn 2; tools breakpoint removed | `tests/unit/core/test_core_providers.py::test_ut_prv_01_anthropic_translation_caching_and_tool_results`; `test_wp7_provider_conformance.py` |
+| F-06 | Fixed (defaults raised: analyst 60, conflict 40, cross 30, judge 45, claim 150/stage, request 180). p95 measurement deferred: needs live calls | `tests/unit/core/test_core_misc.py::test_audit_agt_f06_f08_default_tiers_and_timeouts` |
+| F-07 | Fixed: call cap = min(72, 12 + 10 × claims) | `tests/integration/orchestrator/test_audit_orchestrator.py::test_audit_agt_f07_call_budget_scales_with_claim_count` |
+| F-08 | Fixed: default smart model Sonnet 5.5; Opus opt-in; cost estimate in DESIGN §5.6 | `::test_audit_agt_f06_f08_default_tiers_and_timeouts`; `test_core_providers.py` (sonnet default) |
+| F-09 | Fixed: all twin examples rewritten; entity-masked template guard added. Limitation: the guard does not flag the old twins (max Jaccard 0.17), so the rewrite was manual | `tests/unit/eval/test_wp6_golden.py::test_audit_agt_f09_entity_masked_template_twin_is_flagged`; `test_wp3_prompts.py::test_ut_prm_03_no_golden_text_in_prompts` |
+| F-10 | Fixed: MAX_TOKENS → error results, note, cap ×1.5 once, not a nudge | `tests/unit/core/test_core_runtime.py::test_audit_agt_f10_max_tokens_is_handled` |
+| F-11 | Fixed: `neutralise_tags` on tool-result titles/snippets/text (opening tags too); preamble covers tool results. Wrapping fetch text in a `<source>` block not done (optional suggestion; neutralisation already prevents forgery) | `tests/unit/tools/test_audit_tools.py::test_audit_agt_f11_tool_results_neutralise_forged_tags`; `tests/security/test_audit_security.py::test_audit_sec_l3_neutralise_opening_tags` |
+| F-12 | Fixed: C5 and C6 soft checks; C3 core-aware | `::test_audit_agt_f12_c5_true_premise_is_not_disputed_or_false`, `::test_audit_agt_f12_c6_verified_with_grounded_material_gap` |
+| F-13 | Fixed: advisory reworded as "Rule-based check" and placed after the evidence | `::test_audit_agt_f13_advisory_comes_after_the_evidence` |
+| F-14 | Fixed: tool list constant on every turn; pinning via tool_choice / instruction | `tests/unit/core/test_core_runtime.py::test_ut_rt_07_unforced_capability_uses_instruction_and_lenient`; `test_wp7_provider_conformance.py` |
+| F-15 | Fixed: repeated searches deduplicated (no budget, no backend call); mandatory counter/context needs an agent query or a seed query with results | `tests/unit/tools/test_audit_tools.py::test_audit_agt_f15_*` (3 tests) |
+| F-16 | Fixed: every terminal-tool property described | `tests/unit/core/test_core_schema.py::test_audit_agt_f16_terminal_tool_properties_are_described` |
+| F-17 | Fixed: "since", "means that", "X cannot … because Y" signals | `tests/unit/agents/test_audit_misleading.py::test_audit_agt_f17_f18_prompt_consistency` |
+| F-18 | Fixed: severity on anchors; temporal rule reconciled; researcher seed-counter wording | `::test_audit_agt_f17_f18_prompt_consistency` |
+| F-19 | Fixed: `ChatResponse.model` = served model; startup flags provider/model mismatch | `tests/unit/core/test_core_providers.py::test_audit_agt_f19_served_model_is_attributed`, `::test_audit_agt_f19_provider_model_mismatch_is_a_startup_problem` |
+| F-20 | Deferred: partial acceptance of analyst submissions needs a protocol change (accept valid assessments, re-ask only for failing ids); the error already names the failing source ids so the model can fix only those | — |
+
+Counts: 19 of 20 fixed (4 High, 9 Medium, 6 Low); 1 Low deferred (F-20). Live verification of F-01 (one `smoke_live` run), F-05/F-06/F-08 cost and latency, and the MISLEADING accuracy effect of F-02/F-03/F-04 (frozen-bundle eval, §9.5) remain to be done with keys.

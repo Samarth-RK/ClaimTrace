@@ -110,6 +110,7 @@ def settings(settings_factory: Callable[..., Settings], **overrides: Any) -> Set
         "llm_provider_fast": "scripted",
         "llm_provider_smart": "scripted",
         "reresearch_min_seconds_left": 0.0,
+        "judge_min_seconds_left": 0.0,
     }
     base.update(overrides)
     return settings_factory(**base)

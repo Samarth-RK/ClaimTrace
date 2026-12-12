@@ -2,7 +2,7 @@
 
 Ported from the v1 Primary Judge in `C:\\Claude\\ClaimTrace\\app\\agents\\verdict_synthesizer.py`
 (Option 2: the LLM decides, L-08) with its prompt-level rules turned into tool validation:
-hard rules H1-H4 always reject; consistency rules C1-C4 reject on normal turns and become
+hard rules H1-H4 always reject; consistency rules C1-C6 reject on normal turns and become
 `consistency_warnings` on the forced final turn. v1 `_remove_hallucinated_urls` is kept as
 post-processing.
 """
@@ -71,20 +71,32 @@ class JudgeInput:  # DESIGN §8.6 (+ `windows`, `research_note`: WP3 amendment)
     research_note: str | None = None  # e.g. "additional research was not available" (§10.3)
 
 
-class SubmitVerdictArgs(BaseModel):  # DESIGN §8.6
-    verdict: Verdict
+class SubmitVerdictArgs(BaseModel):  # DESIGN §8.6 (descriptions: AUDIT-AGT-F-16)
+    verdict: Verdict = Field(description="One of the five verdicts.")
     verdict_basis: VerdictBasis = Field(description="Must match the verdict; system_error is not allowed.")
-    checkability: Checkability
-    confidence: float = Field(ge=0, le=1)
-    reasoning: str = Field(min_length=20, max_length=900)
+    checkability: Checkability = Field(
+        description="checkable unless the claim cannot be checked in principle."
+    )
+    confidence: float = Field(
+        ge=0, le=1, description="Your probability 0-1 that the verdict is right; do not inflate."
+    )
+    reasoning: str = Field(
+        min_length=20, max_length=900, description="2-4 sentences citing source IDs. No URLs."
+    )
     missing_context: str | None = Field(max_length=300, description="Required for MISLEADING_CONTEXT.")
     key_source_ids: list[str] = Field(max_length=5, description="Top-source IDs the verdict rests on.")
 
 
 class RequestMoreResearchArgs(BaseModel):  # DESIGN §8.6
-    target: Literal["counter", "context", "authoritative", "recency", "other"]
-    missing: str = Field(min_length=10, max_length=300)
-    suggested_queries: list[str] = Field(min_length=1, max_length=3)
+    target: Literal["counter", "context", "authoritative", "recency", "other"] = Field(
+        description="The kind of evidence that is missing."
+    )
+    missing: str = Field(
+        min_length=10, max_length=300, description="The specific gap that blocks the decision."
+    )
+    suggested_queries: list[str] = Field(
+        min_length=1, max_length=3, description="1-3 concrete search queries, at most 12 words each."
+    )
 
 
 # DESIGN §8.6.4 — post-processing (never rejected): strip foreign URLs and [Sx] refs outside the top
@@ -142,21 +154,53 @@ def check_verdict(args: SubmitVerdictArgs, inp: JudgeInput) -> tuple[list[str], 
             s.core_stance == Stance.CONTRADICTING for s in keys
         ):
             soft.append("C2 " + C2_LITERAL_MESSAGE)
-    # C3 — DISPUTED ⇒ both sides among key sources, or the pre-computed conflict severities
+    # C3 — DISPUTED ⇒ both sides among key sources, or the pre-computed conflict severities.
+    # §0 AUDIT-AGT-F-02: with true_premise_signal the sides must disagree on the LITERAL CORE.
     if args.verdict == Verdict.DISPUTED:
-        both = Stance.SUPPORTING in roles and Stance.CONTRADICTING in roles
-        if not (both or m.intra_conflict_severity >= 0.5 or m.max_cross_conflict_severity >= 0.6):
-            soft.append(
-                "C3 DISPUTED needs key sources on both sides (at least one SUPPORTING and one "
-                "CONTRADICTING) unless the conflict severity already shows the split. If only one side "
-                "exists, reconsider: literally true but missing context is MISLEADING_CONTEXT."
-            )
+        severities = m.intra_conflict_severity >= 0.5 or m.max_cross_conflict_severity >= 0.6
+        if m.true_premise_signal:
+            cores = {s.core_stance for s in keys}
+            both = Stance.SUPPORTING in cores and Stance.CONTRADICTING in cores
+            if not (both or severities):
+                soft.append(
+                    "C3 DISPUTED needs key sources that disagree on the literal core (core_stance "
+                    "SUPPORTING and core_stance CONTRADICTING). Here the sources confirm the fact and "
+                    "reject only the conclusion (true_premise_signal=true): " + C2_LITERAL_MESSAGE
+                )
+        else:
+            both = Stance.SUPPORTING in roles and Stance.CONTRADICTING in roles
+            if not (both or severities):
+                soft.append(
+                    "C3 DISPUTED needs key sources on both sides (at least one SUPPORTING and one "
+                    "CONTRADICTING) unless the conflict severity already shows the split. If only one "
+                    "side exists, reconsider: literally true but missing context is MISLEADING_CONTEXT."
+                )
     # C4 — MISLEADING ⇒ literal core not refuted
     if args.verdict == Verdict.MISLEADING_CONTEXT and m.core_contradiction_score >= 0.6:
         soft.append(
             f"C4 MISLEADING_CONTEXT requires the literal core not to be refuted, but "
             f"core_contradiction_score is {m.core_contradiction_score:.2f} (>= 0.6). If the literal "
             "core itself is contradicted, the verdict is FALSE."
+        )
+    # C5 — §0 AUDIT-AGT-F-12: a supported literal core with a refuted implication is the
+    # MISLEADING_CONTEXT pattern, not DISPUTED or FALSE
+    if (
+        args.verdict in (Verdict.DISPUTED, Verdict.FALSE)
+        and m.true_premise_signal
+        and m.core_contradiction_score < 0.2
+    ):
+        soft.append(
+            f"C5 true_premise_signal is true and core_contradiction_score is "
+            f"{m.core_contradiction_score:.2f} (< 0.2): the literal fact is supported and only the "
+            f"implied conclusion is contradicted. That is MISLEADING_CONTEXT with basis "
+            f"true_but_incomplete, not {args.verdict.value}."
+        )
+    # C6 — §0 AUDIT-AGT-F-12: VERIFIED despite a grounded, material context gap
+    if args.verdict == Verdict.VERIFIED and inp.context.grounded and m.context_risk >= 0.6:
+        soft.append(
+            f"C6 VERIFIED, but a context gap grounded in {', '.join(inp.context.grounding_source_ids)} "
+            f"has context_risk {m.context_risk:.2f} (>= 0.6): it changes a reasonable reader's "
+            "conclusion. Use MISLEADING_CONTEXT with that missing_context."
         )
     return hard, soft
 

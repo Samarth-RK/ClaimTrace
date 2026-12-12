@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from claimtrace_agent.config import Settings
+from claimtrace_agent.deterministic.text import neutralise_tags
 from claimtrace_agent.errors import AllBackendsFailed
 from claimtrace_agent.evidence.ledger import EvidenceLedger, ResearchScratch
 from claimtrace_agent.models.common import Degradation, FetchStatus, SearchBackendName, SearchPurpose, Stage
@@ -134,12 +135,12 @@ def _results_content(record: QueryRecord, sources: Sequence[SourceRecord]) -> st
         "results": [
             {
                 "source_id": s.source_id,
-                "title": s.title,
+                "title": neutralise_tags(s.title),
                 "domain": s.domain,
                 "credibility": s.credibility_score,
                 "tier": s.credibility_tier,
                 "published": _published(s),
-                "snippet": s.snippet[:RESULT_SNIPPET_CHARS],
+                "snippet": neutralise_tags(s.snippet[:RESULT_SNIPPET_CHARS]),
             }
             for s in sources
         ],
@@ -161,6 +162,13 @@ def make_web_search_tool(
                 "purpose 'adjudication' is reserved for the conflict auditor; "
                 "use direct, official, counter, context or followup"
             )
+        key = (" ".join(args.query.lower().split()), args.purpose.value)
+        cached = scratch.search_cache.get(key)
+        if cached is not None:  # §0 AUDIT-AGT-F-15 — no budget, no backend call
+            payload = {"note": "already searched; results unchanged", **json.loads(cached)}
+            return ToolOutput(
+                content=json.dumps(payload, ensure_ascii=False), summary="repeat search (cached)"
+            )
         if scratch.searches_used >= scratch.max_searches:
             raise ToolValidationError(
                 f"search limit reached ({scratch.max_searches} searches); "
@@ -179,8 +187,10 @@ def make_web_search_tool(
         if not ok:
             return ToolOutput(content=SEARCH_UNAVAILABLE, is_error=True, summary="search unavailable")
         backend = record.backend.value if record.backend is not None else "none"
+        content = _results_content(record, sources)
+        scratch.search_cache[key] = content
         return ToolOutput(
-            content=_results_content(record, sources),
+            content=content,
             summary=f"{record.result_count} results ({len(record.new_source_ids)} new) via {backend}",
         )
 
@@ -203,7 +213,12 @@ def _fetch_content(src: SourceRecord) -> str:
     # DESIGN §8.2 — {"source_id","domain","status","text"}; failed fetch → the search snippet.
     text = src.page_window if src.fetch_status == FetchStatus.OK and src.page_window else src.snippet
     return json.dumps(
-        {"source_id": src.source_id, "domain": src.domain, "status": src.fetch_status.value, "text": text},
+        {
+            "source_id": src.source_id,
+            "domain": src.domain,
+            "status": src.fetch_status.value,
+            "text": neutralise_tags(text),
+        },
         ensure_ascii=False,
     )
 

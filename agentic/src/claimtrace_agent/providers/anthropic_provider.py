@@ -116,7 +116,8 @@ class AnthropicProvider:  # DESIGN §5.4
             return [{"type": "text", "text": request.system, "cache_control": {"type": "ephemeral"}}]
         return request.system
 
-    # DESIGN §5.4 — tools in AgentSpec order; the last one carries cache_control when caching
+    # DESIGN §5.4 — tools in AgentSpec order. §0 AUDIT-AGT-F-05: no tools breakpoint — render
+    # order is tools → system → messages, so the system breakpoint already covers the tools prefix
     def _tools(self, request: ChatRequest) -> list[dict[str, Any]]:
         tools: list[dict[str, Any]] = [
             {
@@ -127,8 +128,6 @@ class AnthropicProvider:  # DESIGN §5.4
             }
             for t in request.tools
         ]
-        if tools and self._caching(request):
-            tools[-1]["cache_control"] = {"type": "ephemeral"}
         return tools
 
     # DESIGN §5.4 — returns (wire tool_choice, downgraded)
@@ -188,6 +187,13 @@ class AnthropicProvider:  # DESIGN §5.4
                     wire.append({"role": "user", "content": content})
             else:
                 wire.append({"role": "assistant", "content": self._assistant_content(msg)})
+        # §0 AUDIT-AGT-F-05 — moving breakpoint on the last block of the last message from turn 2
+        # on: each later turn reads the whole history written by the previous turn. Turn 1 (one
+        # message) is not marked, so single-turn calls pay no cache-write premium.
+        if self._caching(request) and len(wire) > 1 and wire[-1]["content"]:
+            last = dict(wire[-1]["content"][-1])
+            last["cache_control"] = {"type": "ephemeral"}
+            wire[-1]["content"][-1] = last
         return wire
 
     # DESIGN §5.4 — full request params; returns (params, downgraded)
@@ -326,7 +332,8 @@ class AnthropicProvider:  # DESIGN §5.4
             stop_reason=stop,
             usage=usage,
             provider=self.name,
-            model=self.model,
+            # §0 AUDIT-AGT-F-19 — the model that served the reply (server-side fallback included)
+            model=str(_get(message, "model", "") or self.model),
             latency_ms=latency_ms,
             provider_state=ProviderState(
                 provider=self.name, model=self.model, blocks=[_dump_block(b) for b in content]

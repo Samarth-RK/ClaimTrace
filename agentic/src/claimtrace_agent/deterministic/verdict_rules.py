@@ -29,7 +29,11 @@ def _clause(name: str, value: float, op: str, threshold: float, fmt: str = ".2f"
         ">=": value >= threshold,
         "<": value < threshold,
     }[op]
-    return f"{name}({value:{fmt}}) {op} {threshold}", holds
+    shown = f"{value:{fmt}}"
+    # §0 AUDIT-COR-L-2 — never print a value that rounds onto the wrong side of its threshold
+    if fmt != "d" and value != threshold and float(shown) == threshold:
+        shown = repr(round(value, 6))
+    return f"{name}({shown}) {op} {threshold}", holds
 
 
 # DESIGN §12.5 — v1 fast path: n < 2 or avg_credibility < 4.0.
@@ -57,6 +61,16 @@ def advisory_verdict(m: EvidenceMetrics) -> AdvisoryVerdict:
         "disputed",
         "disputed.cross>=0.6",
         _clause("max_cross_conflict_severity", m.max_cross_conflict_severity, ">=", 0.6),
+    )
+    # §0 AUDIT-AGT-F-02/F-03 — true premise, refuted implication: MISLEADING_CONTEXT is checked
+    # BEFORE DISPUTED and keyed on the literal core. Never fires for a claim without an implied
+    # conclusion (true_premise_signal is False), so plain inputs keep the v1 order. The literal
+    # core must be essentially uncontested (< 0.2); a split core stays DISPUTED.
+    add("misleading_tp", "misleading.true_premise_signal", ("true_premise_signal", m.true_premise_signal))
+    add(
+        "misleading_tp",
+        "misleading.core_contradiction<0.2",
+        _clause("core_contradiction_score", m.core_contradiction_score, "<", 0.2),
     )
     add("misleading", "misleading.context_risk>=0.6", _clause("context_risk", m.context_risk, ">=", 0.6))
     add(
@@ -93,6 +107,8 @@ def advisory_verdict(m: EvidenceMetrics) -> AdvisoryVerdict:
 
     if fired("gate", any_of=True):
         verdict, rule = Verdict.UNVERIFIABLE, "UNVERIFIABLE: " + text("gate", "OR", only_true=True)
+    elif fired("misleading_tp", any_of=False):
+        verdict, rule = Verdict.MISLEADING_CONTEXT, "MISLEADING_CONTEXT: " + text("misleading_tp", "AND")
     elif fired("disputed", any_of=True):
         verdict, rule = Verdict.DISPUTED, "DISPUTED: " + text("disputed", "OR", only_true=True)
     elif fired("misleading", any_of=False):

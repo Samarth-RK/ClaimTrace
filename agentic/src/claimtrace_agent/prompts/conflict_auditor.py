@@ -5,6 +5,8 @@ what is and is not a conflict, the 0.5/0.7/0.8+/1.0 severity guide) and the v1 C
 prompt in `C:\\Claude\\ClaimTrace\\app\\agents\\verdict_synthesizer.py` (recency, authority,
 methodological vs factual, does resolution change the picture). New in v2: the auditor runs before
 the judge, may run up to two adjudication searches, and reports a leaning instead of a verdict.
+AUDIT-AGT-F-02: fact-versus-inference disagreement is not a conflict. AUDIT-AGT-F-18: the
+different-time-periods rule is reconciled with the `temporal` kind.
 """
 
 from collections.abc import Sequence
@@ -24,9 +26,15 @@ relevant to the claim.
 
 Do NOT flag:
 - sources that cover different aspects of the topic;
-- sources from different time periods reporting different data (unless the figures contradict \
-each other for the same period);
-- sources where one simply has more detail than the other.
+- sources from different time periods that each report correct data for their own period (unless \
+the claim is about one period and they give contradictory figures for it; then the kind is \
+temporal);
+- sources where one simply has more detail than the other;
+- one source confirming the literal_core while another rejects the implied_conclusion. That is the \
+claim drawing an unsupported conclusion from a true fact, not a disagreement between sources. Set \
+intra_conflict=false and say so in adjudication_note (e.g. "S2 and S4 agree on the figure; S4 \
+rejects the inference"). A conflict exists only when sources disagree about the same fact (the \
+literal core, see each source's core_stance) or about the same conclusion.
 
 Kinds: factual (directly contradictory assertions), methodological (different measurement or \
 study design), temporal (different periods or out-of-date data), scope (different populations, \
@@ -34,7 +42,8 @@ regions or definitions).
 
 Severity guide:
 - 0.5 = minor inconsistency (different figures for the same metric);
-- 0.7 = meaningful contradiction (one source supports, another contradicts the claim);
+- 0.7 = meaningful contradiction (one source supports, another contradicts the same fact or the \
+same conclusion);
 - 0.8 or more = direct contradiction between two authoritative sources (both credibility above 8);
 - 1.0 = complete factual opposition between two maximally credible sources.
 

@@ -23,18 +23,22 @@ NEGATIVE_CODES: frozenset[RequestErrorCode] = frozenset(
 )
 
 
-# DESIGN §14.6 — key = sha256(normalize_for_match(text) | normalize_host(url) | fingerprint)
+# DESIGN §14.6 — key = sha256(normalize_for_match(text) | normalize_host(url) | fingerprint
+# | options) — §0 AUDIT-SEC-M-2: every request option that changes the result is in the key.
 def make_cache_key(
     highlighted_text: str,
     source_url: str,
     fingerprint: str,
     *,
+    max_claims: int = 6,
+    include_internal: bool = False,
     normalize_for_match: Normalizer | None = None,
     normalize_host: Normalizer | None = None,
 ) -> str:
     nfm = normalize_for_match or _normalize_for_match
     nh = normalize_host or _normalize_host
-    raw = f"{nfm(highlighted_text)}|{nh(source_url)}|{fingerprint}"
+    opts = f"max_claims={max_claims};internal={int(include_internal)}"
+    raw = f"{nfm(highlighted_text)}|{nh(source_url)}|{fingerprint}|{opts}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 

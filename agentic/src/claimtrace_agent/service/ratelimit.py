@@ -5,6 +5,7 @@ v1 reference: C:\\Claude\\ClaimTrace\\app\\ratelimit.py. Differences: one limite
 configurable salt (`IP_HASH_SALT`) so hashes are stable across restarts in prod.
 """
 
+import ipaddress
 import math
 import secrets
 import time
@@ -16,6 +17,7 @@ from starlette.requests import Request
 from claimtrace_agent.logging_setup import salted_hash
 
 WINDOW_S = 3600.0
+MAX_TRACKED_KEYS = 50_000  # §0 AUDIT-SEC-H-1 — bounded memory even under key spraying
 
 
 class RateLimiter:  # DESIGN §14.7
@@ -28,8 +30,10 @@ class RateLimiter:  # DESIGN §14.7
         *,
         window_s: float = WINDOW_S,
         clock: Callable[[], float] = time.monotonic,
+        max_keys: int = MAX_TRACKED_KEYS,
     ) -> None:
         self.limit = limit_per_hour
+        self.max_keys = max(1, max_keys)
         self.window_s = window_s
         self._clock = clock
         self._hits: dict[str, deque[float]] = {}
@@ -41,6 +45,11 @@ class RateLimiter:  # DESIGN §14.7
         self._checks += 1
         if self._checks % 256 == 0:
             self._prune(now)
+        if key not in self._hits and len(self._hits) >= self.max_keys:
+            # §0 AUDIT-SEC-H-1 — at the cap: prune, then evict the oldest-inserted keys
+            self._prune(now)
+            while len(self._hits) >= self.max_keys:
+                del self._hits[next(iter(self._hits))]
         window = self._hits.setdefault(key, deque())
         while window and now - window[0] >= self.window_s:
             window.popleft()
@@ -60,14 +69,22 @@ class RateLimiter:  # DESIGN §14.7
         return len(self._hits)
 
 
-# DESIGN §14.7 — client IP: request.client.host, or the first X-Forwarded-For entry when trusted
-def client_ip(request: Request, *, trust_proxy_headers: bool) -> str:
-    if trust_proxy_headers:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
-    return request.client.host if request.client else "unknown"
+# DESIGN §14.7 (+ §0 AUDIT-SEC-H-1) — client IP: request.client.host, or, when proxy headers are
+# trusted, the X-Forwarded-For entry `trusted_hops` from the RIGHT. Each trusted proxy appends the
+# address it saw, so entries further left are client-controlled and are never used. A header with
+# fewer entries than trusted hops, or a non-IP entry, falls back to the socket peer.
+def client_ip(request: Request, *, trust_proxy_headers: bool, trusted_hops: int = 1) -> str:
+    peer = request.client.host if request.client else "unknown"
+    if not trust_proxy_headers or trusted_hops < 1:
+        return peer
+    entries = [e.strip() for e in request.headers.get("x-forwarded-for", "").split(",") if e.strip()]
+    if len(entries) < trusted_hops:
+        return peer
+    candidate = entries[-trusted_hops]
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return peer
 
 
 # DESIGN §14.7 — salted_ip_hash = sha256(IP_HASH_SALT + ip)[:16]

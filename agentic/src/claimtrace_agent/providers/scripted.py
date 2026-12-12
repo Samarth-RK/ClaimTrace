@@ -156,8 +156,9 @@ class ScriptedProvider:  # DESIGN §5.7
             raise AssertionError(
                 f"script exhausted for agent={request.metadata.agent.value} claim={request.metadata.claim_id}"
             )
-        if step.delay_s > 0:
-            await asyncio.sleep(step.delay_s)
+        # §0 AUDIT-COR-M-4 — always yield (sleep(0) included) so asyncio timeouts can fire inside
+        # a scripted call, exactly as they would around real network I/O.
+        await asyncio.sleep(max(0.0, step.delay_s))
         if step.error is not None:
             raise step.error
         assert step.response is not None  # noqa: S101 — guaranteed by ScriptStep validator
@@ -263,8 +264,9 @@ class DemoScriptedProvider(ScriptedProvider):  # DESIGN §15.2, §0 wp7.7
                 provider="scripted",
                 model=self.model,
             )
-        if step.delay_s > 0:
-            await asyncio.sleep(step.delay_s)
+        # §0 AUDIT-COR-M-4 — always yield (sleep(0) included) so asyncio timeouts can fire inside
+        # a scripted call, exactly as they would around real network I/O.
+        await asyncio.sleep(max(0.0, step.delay_s))
         if step.error is not None:
             raise step.error
         assert step.response is not None  # noqa: S101 — guaranteed by ScriptStep validator

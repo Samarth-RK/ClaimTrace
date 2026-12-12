@@ -9,7 +9,7 @@ correctable validation error, and the v1 A4 all-neutral fallback becomes ANALYSI
 from pydantic import BaseModel, Field
 
 from claimtrace_agent.agents.env import AgentEnv, tier_for
-from claimtrace_agent.deterministic.text import find_normalized
+from claimtrace_agent.deterministic.text import find_normalized, is_grounding_quote
 from claimtrace_agent.models.common import AgentName, ContextArchetype, Stance
 from claimtrace_agent.models.domain import (
     SOURCE_ID_PATTERN,
@@ -30,26 +30,30 @@ DEFAULT_RATIONALE = "analysis unavailable"
 COERCED_PREFIX = "coerced:"  # warnings that record a silent normalisation, not a relaxed rule
 
 
-class SourceAssessmentArgs(BaseModel):  # DESIGN §8.3
-    source_id: str = Field(pattern=SOURCE_ID_PATTERN)
-    relevance_score: float = Field(ge=0, le=10)
-    stance: Stance
-    core_stance: Stance
+class SourceAssessmentArgs(BaseModel):  # DESIGN §8.3 (descriptions: AUDIT-AGT-F-16)
+    source_id: str = Field(pattern=SOURCE_ID_PATTERN, description="The source ID, e.g. S3.")
+    relevance_score: float = Field(ge=0, le=10, description="How directly the source addresses this claim.")
+    stance: Stance = Field(description="Position on the whole claim, including any implied conclusion.")
+    core_stance: Stance = Field(description="Position on the literal core only.")
     evidence_quote: str = Field(max_length=300, description="Verbatim from the source text; '' if NEUTRAL.")
-    rationale: str = Field(max_length=240)
+    rationale: str = Field(max_length=240, description="Why this stance. No URLs.")
 
 
 class ContextArgs(BaseModel):  # DESIGN §8.3
-    present: bool
-    archetype: ContextArchetype | None
-    severity: float = Field(ge=0, le=1)
+    present: bool = Field(description="True only if a material context gap would mislead a reader.")
+    archetype: ContextArchetype | None = Field(description="The gap's archetype; null when present is false.")
+    severity: float = Field(ge=0, le=1, description="0.3 minor, 0.6 changes the conclusion, 0.9 reverses it.")
     missing_context: str | None = Field(max_length=300, description='Starts with "Context missing:".')
-    grounding_source_ids: list[str] = Field(max_length=5)
+    grounding_source_ids: list[str] = Field(
+        max_length=5, description="IDs of sources that state the context."
+    )
 
 
 class SubmitAssessmentArgs(BaseModel):  # DESIGN §8.3
-    assessments: list[SourceAssessmentArgs]
-    context: ContextArgs
+    assessments: list[SourceAssessmentArgs] = Field(
+        description="One entry per input source, each exactly once."
+    )
+    context: ContextArgs = Field(description="One context-gap assessment for the claim.")
 
 
 # DESIGN §8.3 — the text a quote must come from (what the analyst was shown)
@@ -114,11 +118,17 @@ class _Checker:
             core = stance
         # rule 2 — a non-NEUTRAL stance needs a verbatim quote from the source text
         opinionated = stance != Stance.NEUTRAL or core != Stance.NEUTRAL
-        found = bool(quote) and find_normalized(quote_haystack(self.by_id[a.source_id]), quote)
-        if opinionated and not found:
-            reason = (
-                "evidence_quote is empty" if not quote else "evidence_quote not found verbatim in the source"
-            )
+        haystack = quote_haystack(self.by_id[a.source_id])
+        found = bool(quote) and find_normalized(haystack, quote)
+        # §0 AUDIT-SEC-L-2 — a stance must rest on a substantive quote, not "the" / "and"
+        grounding = found and is_grounding_quote(haystack, quote)
+        if opinionated and not grounding:
+            if not quote:
+                reason = "evidence_quote is empty"
+            elif not found:
+                reason = "evidence_quote not found verbatim in the source"
+            else:
+                reason = "evidence_quote is too short to ground a stance (use at least 4 words)"
             if not self.final:
                 self.problems.append(
                     f"{a.source_id}: {reason}. Copy the supporting text exactly from inside the "

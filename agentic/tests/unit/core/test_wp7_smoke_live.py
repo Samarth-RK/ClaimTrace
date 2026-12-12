@@ -129,11 +129,13 @@ async def test_wp7_smoke_all_pass(settings_factory: Callable[..., Settings]) -> 
     checks = await run(live_settings(settings_factory), rec)
     table = {(c.stage, c.name.split(" ")[0]): c.status for c in checks}
     assert table[("config", "startup_validation")] == "PASS"
-    # default profile: Haiku 5.5 fast + Opus 5.5 smart → one minimal call per distinct model
-    assert [p.model for p in rec.providers] == ["claude-haiku-5-5", "claude-opus-5-5"]
+    # default profile: Haiku 5.5 fast + Sonnet 5.5 smart (AUDIT-AGT-F-08) → one call per model
+    assert [p.model for p in rec.providers] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
     assert all(p.closed and len(p.requests) == 1 for p in rec.providers)
     request = rec.providers[0].requests[0]
-    assert [t.name for t in request.tools] == ["ping"] and request.max_output_tokens <= 256
+    # AUDIT-AGT-F-01 — a real agent schema is sent too, so a strict-schema 400 surfaces here
+    assert [t.name for t in request.tools] == ["ping", "submit_verdict"] and request.max_output_tokens <= 256
+    assert request.tools[1].strict is True and "maxLength" not in str(request.tools[1].input_schema)
     assert table[("search", "serper")] == "PASS" and set(rec.backends) == {"serper"}
     assert table[("search", "tavily")] == "SKIP" and table[("search", "brave")] == "SKIP"
     assert table[("verify", "end-to-end")] == "PASS" and rec.verified == [smoke.DEFAULT_TEXT]

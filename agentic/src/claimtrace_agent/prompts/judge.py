@@ -5,7 +5,9 @@ Derived from v1 `C:\\Claude\\ClaimTrace\\app\\agents\\verdict_synthesizer.py` (P
 tie-breakers, the "both sides present?" hard rule, the P1 FALSE-vs-MISLEADING literal-truth check
 (L-09), and the reasoning templates. Restructured as a two-axis procedure with a verdict basis,
 graded context, and one optional research request. The v1 worked examples were rewritten with
-invented entities (Country Z, Diet Q) so that no golden-set text appears (L-03, EV-02).
+invented entities so that no golden-set text appears (L-03, EV-02), and again so that none shares
+a golden claim's structure (AUDIT-AGT-F-09). AUDIT-AGT-F-02/F-04: DISPUTED tie-breakers are about
+the same question, never the topic. AUDIT-AGT-F-13: the advisory rule follows the evidence.
 """
 
 from collections.abc import Mapping, Sequence
@@ -76,15 +78,18 @@ Step 3 - Evidence balance. Weigh credibility (pre-computed), relevance, recency 
 quotes, then choose the basis that the evidence supports.
 
 3. TIE-BREAKERS
-- If intra_conflict_severity >= 0.5, the credible sources already disagree: prefer DISPUTED.
-- Between DISPUTED and MISLEADING_CONTEXT on a contested empirical question (health, nutrition, \
-economics, energy, education policy), prefer DISPUTED.
+- If intra_conflict_severity >= 0.5, the credible sources already disagree about the same fact: \
+prefer DISPUTED.
+- Between DISPUTED and MISLEADING_CONTEXT, prefer DISPUTED only when credible sources disagree \
+about the literal core itself (core_stance on both sides) or the question is an open research \
+question. A topic being health, energy or economics is not a reason to prefer DISPUTED.
 - Do NOT use DISPUTED merely because a topic is politically controversial, or because a minority \
 of low-credibility sources object. Settled findings backed by high-credibility consensus remain \
 VERIFIED or FALSE despite fringe dissent.
-- Hard rule before choosing DISPUTED: is there explicit evidence on BOTH sides (at least one \
-supporting and at least one credible contradicting or qualifying source)? If yes -> DISPUTED. If \
-no, but the claim is literally true while omitting key context -> MISLEADING_CONTEXT.
+- Hard rule before choosing DISPUTED: are there credible sources on BOTH sides of the SAME \
+question, i.e. both supporting and contradicting the literal core (core_stance), or both \
+supporting and contradicting the conclusion? Sources that confirm the fact while rejecting the \
+conclusion are NOT two sides: that pattern (true_premise_signal=true) is MISLEADING_CONTEXT.
 - Never label DISPUTED without describing both sides; never label MISLEADING_CONTEXT without \
 naming the specific missing context in `missing_context`.
 
@@ -117,19 +122,21 @@ when there is an implied conclusion, one whose core_stance is CONTRADICTING); DI
 sources on both sides unless the pre-computed conflict severity already shows the split.
 
 9. INVENTED WORKED EXAMPLES (fictional entities; learn the reasoning, not the content)
-- "Country Z has more electric buses than any other nation" - sources confirm the absolute total \
-but show Country Z has far fewer per capita than several smaller nations -> MISLEADING_CONTEXT, \
-basis true_but_incomplete: "Evidence supports that Country Z operates the largest absolute bus \
-fleet (S1), but the statement omits fleet size relative to population. This matters because \
-several countries have far higher per-capita adoption (S3)."
-- "Diet Q lowers the risk of heart disease" - one cohort study finds a modest reduction, a \
-randomised trial finds no meaningful difference -> DISPUTED, basis evidence_split: "Some sources \
-find a modest risk reduction (S2), while others find no meaningful difference (S4). The \
-disagreement centers on whether observational benefits survive randomised testing."
-- "Drug Q users were hospitalised more often, which shows Drug Q is dangerous" - sources confirm \
-the hospitalisation figure (core_stance SUPPORTING) but attribute it to the sicker patients who \
-receive Drug Q (stance CONTRADICTING) -> MISLEADING_CONTEXT, not FALSE.
-- "Shares of Company V will double before next spring" - analysts' forecasts disagree -> \
+- "Town Y's 400 burglaries last year show it is the region's most dangerous town" - sources \
+confirm the 400 burglaries (core_stance SUPPORTING) but show its rate per household is below the \
+regional average (stance CONTRADICTING) -> MISLEADING_CONTEXT, basis true_but_incomplete: \
+"Evidence supports the count of 400 burglaries (S1), but the statement omits the number of \
+households. This matters because Town Y's rate per household is below the regional average (S3)."
+- "The Harbour M shipwreck dates from the 9th century" - a radiocarbon study supports the 9th \
+century, a tree-ring study of the hull timbers places it in the 11th -> DISPUTED, basis \
+evidence_split: "Some sources date the wreck to the 9th century (S2), while others date it to the \
+11th (S4). The disagreement centers on which dating method applies to the reused timbers."
+- "Goalkeeper G never lets in a penalty" (literal core: he saved every penalty this season) - \
+sources confirm this season's record (core_stance SUPPORTING) but list penalties he conceded in \
+earlier seasons (stance CONTRADICTING) -> MISLEADING_CONTEXT, not FALSE.
+- "Bridge K was completed in 1951" - the official register and two histories give 1931 (core_stance \
+CONTRADICTING) -> FALSE: the literal core itself is refuted.
+- "Team F will win next season's regional championship" - pundits' forecasts disagree -> \
 UNVERIFIABLE, basis not_checkable, checkability future_prediction."""
 
 SYSTEM_PROMPT = system_prompt(_BODY, EVIDENCE_RULES)
@@ -245,13 +252,15 @@ def render_task(
         f"Judge this claim (research round {research_round}).",
         wrap_claim(claim, include_cues=False),
         "Pre-computed metrics (deterministic; you cannot change them):\n" + _metrics_block(metrics),
-        f"Rule-based second opinion (advisory, not binding): {advisory.verdict.value} because "
-        f"{advisory.rule}",
         "Context assessment:\n" + _context_block(context),
         "Conflict audit:\n" + _conflict_block(intra),
         "Cross-claim conflicts:\n" + _cross_block(claim.id, cross),
         f"Top sources ({len(top)}): {', '.join(s.source_id for s in top)}\n{sources}",
         "Researcher coverage notes: " + (neutralise(coverage_notes) if coverage_notes else "(none)"),
+        # §0 AUDIT-AGT-F-13 — shown after the evidence, as a check, to reduce anchoring
+        f"Rule-based check (a threshold rule over the metrics; form your own view from the evidence "
+        f"first - it is often wrong on MISLEADING_CONTEXT cases): {advisory.verdict.value} because "
+        f"{advisory.rule}",
     ]
     if prior_request is not None and research_round >= 2:
         parts.append(

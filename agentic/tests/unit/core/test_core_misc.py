@@ -71,7 +71,7 @@ def test_ut_cfg_01_defaults_alias_and_secret_repr(
     s = settings_factory()
     assert s.env == "dev" and s.port == 8000
     assert s.llm_provider_fast == "anthropic" and s.llm_model_fast == "claude-haiku-5-5"
-    assert s.llm_model_smart == "claude-opus-5-5"
+    assert s.llm_model_smart == "claude-sonnet-5-5"  # AUDIT-AGT-F-08
     assert s.agent_tier_map()[AgentName.RESEARCHER] == ModelTier.FAST
     assert s.agent_tier_map()[AgentName.VERDICT_JUDGE] == ModelTier.SMART
     assert s.search_backend_list == ["serper", "tavily", "brave"]
@@ -137,6 +137,7 @@ def test_ut_cfg_05_prod_rules(settings_factory: SettingsFactory) -> None:
         serper_api_key="k",
         allowed_extension_origin="chrome-extension://abcdef",
         ip_hash_salt="salt",
+        metrics_token="t",  # noqa: S106 — AUDIT-SEC-L-1
     )
     assert startup_validation(ok) == []
     bad_timeouts = startup_validation(
@@ -144,7 +145,7 @@ def test_ut_cfg_05_prod_rules(settings_factory: SettingsFactory) -> None:
     )
     assert any("JUDGE_TIMEOUT_S must be > 0" in p for p in bad_timeouts)
     over = startup_validation(
-        settings_factory(anthropic_api_key="x", serper_api_key="k", research_timeout_s=150)
+        settings_factory(anthropic_api_key="x", serper_api_key="k", research_timeout_s=200)
     )
     assert any("RESEARCH_TIMEOUT_S must be <= CLAIM_HARD_TIMEOUT_S" in p for p in over)
     no_search = startup_validation(settings_factory(anthropic_api_key="x"))
@@ -252,3 +253,33 @@ def test_ut_prc_01_estimate_cost() -> None:
     for model, (p_in, _out, _read, p_write) in MODEL_PRICES_USD_PER_MTOK.items():
         if model.startswith("claude-"):
             assert p_write == pytest.approx(1.25 * p_in), model
+
+
+def test_audit_cor_l6_token_cap_is_hard() -> None:
+    # AUDIT-COR-L-6 — once the token ceiling is passed no further LLM call may be reserved
+    import time as _time
+
+    from claimtrace_agent.models.llm import Usage as _Usage
+    from claimtrace_agent.runtime.budget import RequestBudget as _Budget
+
+    b = _Budget(max_llm_calls=10, max_total_tokens=1000, deadline_monotonic=_time.monotonic() + 60)
+    assert b.try_reserve_llm_call()
+    b.record_usage(_Usage(input_tokens=900, output_tokens=100))
+    assert b.exhausted
+    assert not b.try_reserve_llm_call()
+    assert b.llm_calls == 1
+
+
+def test_audit_agt_f06_f08_default_tiers_and_timeouts() -> None:
+    # AUDIT-AGT-F-06/F-08 — Sonnet 5.5 is the default smart model (Opus is opt-in via
+    # LLM_MODEL_SMART); timeouts leave room for adaptive thinking; stage sums fit the claim budget
+    from claimtrace_agent.config import Settings as _Settings
+
+    s = _Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.llm_model_smart == "claude-sonnet-5-5" and s.llm_model_fast == "claude-haiku-5-5"
+    assert s.analyst_timeout_s >= 60 and s.judge_timeout_s >= 45
+    t3 = s.research_timeout_s + s.analyst_timeout_s + s.conflict_timeout_s
+    t5 = s.research_timeout_s + s.analyst_timeout_s + s.judge_timeout_s  # judgement incl. re-research
+    assert t3 <= s.claim_hard_timeout_s and t5 <= s.claim_hard_timeout_s <= s.request_timeout_s
+    assert s.llm_calls_base == 12 and s.llm_calls_per_claim == 10
+    assert s.max_llm_calls_per_request >= s.llm_calls_base + 6 * s.llm_calls_per_claim

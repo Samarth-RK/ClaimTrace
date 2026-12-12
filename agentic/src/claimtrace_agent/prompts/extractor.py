@@ -4,7 +4,9 @@ Derived from v1 `C:\\Claude\\ClaimTrace\\app\\agents\\claim_extraction.py` (`_SY
 `_build_messages`): kept the "extract true, false and disputed claims alike" rule, the empirical
 cause-effect rule, the do-not-extract list, DECONTEXTUALIZE and the 5-15 word verbatim span. New
 in v2: literal core / implied conclusion decomposition (§9) and checkability hints (P3, L-10).
-Every example is invented (Country Z, Drug Q, ...); none comes from the golden set (L-03, EV-02).
+Every example is invented (Town Y, Bridge K, ...); none comes from the golden set (L-03, EV-02),
+and none shares a golden claim's structure either (AUDIT-AGT-F-09). AUDIT-AGT-F-03: overstated
+and cherry-picked claims are decomposed into a narrow literal core + implied conclusion.
 """
 
 from claimtrace_agent.prompts.common import system_prompt, wrap_user_text
@@ -42,8 +44,15 @@ not join two separate fragments. If the claim was rephrased, copy the phrase it 
 - `literal_core`: the checkable factual statement with any inferential conclusion removed. When \
 the claim has no conclusion, `literal_core` restates the claim.
 - `implied_conclusion`: the conclusion the text draws or invites BEYOND the literal fact (signals: \
-"which proves", "which shows", "so", "therefore", causal or policy implications). Use null when \
-the text only states the fact.
+"which proves", "which shows", "so", "therefore", "since", "means that", a conclusion stated \
+first and justified after it ("X cannot ... because Y"), causal or policy implications). Use null \
+when the text only states the fact.
+- Overstated or cherry-picked claims: when the wording exaggerates a real, narrower fact ("never", \
+"always", "all", "only", "zero", "nothing", or a trend measured from an unusually high or low \
+starting point), set `literal_core` to the narrower fact the wording rests on and \
+`implied_conclusion` to the overstated generalisation the reader is invited to accept. Do not \
+invent a narrower true reading the text does not suggest: a plain false statement keeps its \
+literal wording as `literal_core` and `implied_conclusion` null.
 - `type`: economic, scientific, historical, political, medical or other.
 - `checkability_hint`:
   - `future_prediction`: a prediction about an event that has not happened yet ("will happen \
@@ -55,20 +64,23 @@ secret conspiracy that by definition leaves no trace).
 or present.
 
 Invented examples (the entities are fictional; copy the pattern, not the content):
-1. Text: "Drug Q users were hospitalised more often than non-users last winter, which shows Drug \
-Q is dangerous."
-   -> text "Drug Q users were hospitalised more often than non-users last winter.", \
-verbatim_span "Drug Q users were hospitalised more often than non-users", literal_core "Drug Q \
-users were hospitalised more often than non-users last winter", implied_conclusion "Drug Q is \
-dangerous", type medical, checkability_hint checkable.
-2. Text: "Country Z now has more wind turbines than any other nation."
-   -> literal_core "Country Z has more wind turbines than any other nation", implied_conclusion \
-null, type other, checkable.
-3. Text: "Shares of Company V will double before next spring."
+1. Text: "Traffic accidents on Main Street in Town Y fell by a third after the bypass opened in \
+March, so the bypass made the town safer."
+   -> text "Traffic accidents on Main Street in Town Y fell by a third after the bypass opened in \
+March.", verbatim_span "Traffic accidents on Main Street in Town Y fell by a third", \
+literal_core "Traffic accidents on Main Street in Town Y fell by a third after March", \
+implied_conclusion "The bypass made Town Y safer overall", type other, checkability_hint checkable.
+2. Text: "Bridge K, completed in 1931, spans 1.2 kilometres."
+   -> literal_core "Bridge K was completed in 1931 and spans 1.2 kilometres", implied_conclusion \
+null, type historical, checkable.
+3. Text: "Goalkeeper G never lets in a penalty."
+   -> literal_core "Goalkeeper G saved every penalty he faced this season", implied_conclusion \
+"Goalkeeper G has never conceded a penalty in his career", type other, checkable.
+4. Text: "Team F will win the regional championship next season."
    -> checkability_hint future_prediction.
-4. Text: "A hidden society secretly writes every law passed in Country Z."
+5. Text: "Every person carries an undetectable energy field that decides their luck."
    -> checkability_hint unfalsifiable.
-5. Text: "Town Y's mayor privately regrets approving the bridge."
+6. Text: "Town Y's mayor privately regrets approving the bridge."
    -> checkability_hint private_or_unknowable.
 
 Rules:

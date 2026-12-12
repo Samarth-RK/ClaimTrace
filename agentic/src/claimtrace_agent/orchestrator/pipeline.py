@@ -12,7 +12,6 @@ import hashlib
 import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
-from functools import partial
 
 from claimtrace_agent.agents.cross_claim_auditor import run_cross_claim_auditor
 from claimtrace_agent.agents.env import AgentEnv, run_summary
@@ -58,7 +57,7 @@ from claimtrace_agent.models.trace import (
     StageData,
     TraceEventType,
 )
-from claimtrace_agent.orchestrator.assemble import build_claim_verdict, build_trace_summary
+from claimtrace_agent.orchestrator.assemble import build_claim_verdict, build_trace_summary, cancelled_runs
 from claimtrace_agent.orchestrator.claim_flow import ClaimState, judge_claim, run_claim_research, set_error
 from claimtrace_agent.orchestrator.deps import Deps, build_research_tools
 from claimtrace_agent.prompts.versions import PROMPT_VERSION
@@ -260,16 +259,25 @@ class _Run:
         return state
 
     async def _guarded(
-        self, state: ClaimState, deadline: float, step: Callable[[], Awaitable[None]], what: str
+        self,
+        state: ClaimState,
+        stage_budget_s: float,
+        step: Callable[[Callable[[], float]], Awaitable[None]],
+        what: str,
     ) -> None:
-        # DESIGN §10.2 / L-19 — per-claim hard deadline (F21) and isolation (one claim never fails
-        # the request)
+        # DESIGN §10.2 / L-19 — per-claim, per-STAGE hard deadline (F21) and isolation (one claim
+        # never fails the request). §0 AUDIT-COR-H-1: the clock starts when the claim acquires the
+        # semaphore, and each stage (T3 research, T5 judgement) gets its own deadline =
+        # min(now + CLAIM_HARD_TIMEOUT_S, request deadline). Time spent queued or waiting at the
+        # T3 barrier for a slow sibling is never charged to a healthy claim.
         if state.error_flag is not None:
             return
+        loop = asyncio.get_running_loop()
         try:
             async with self.sem:
+                deadline = loop.time() + max(0.0, min(stage_budget_s, self.budget.seconds_left()))
                 async with asyncio.timeout_at(deadline):
-                    await step()
+                    await step(lambda: deadline - loop.time())
         except TimeoutError:
             set_error(self.env, state, ErrorFlag.TIMEOUT, f"claim hard timeout during {what}")
         except asyncio.CancelledError:
@@ -320,6 +328,12 @@ class _Run:
                 timeout=max(0.0, self.budget.seconds_left()),
             )
         except TimeoutError:
+            # §0 AUDIT-COR-L-3 — the timeout path is traced like the DEFAULTED path
+            self.trace.emit(
+                TraceEventType.DEGRADATION,
+                stage=Stage.CROSS_CLAIM_AUDIT,
+                data=DegradationData(flag=Degradation.CROSS_CLAIM_FAILED, detail="timeout"),
+            )
             self._stage(Stage.CROSS_CLAIM_AUDIT, "failed", t0)
             return [], [Degradation.CROSS_CLAIM_FAILED.value]
         model = env.provider_for(AgentName.CROSS_CLAIM_AUDITOR).model
@@ -339,41 +353,44 @@ class _Run:
         self.started()
         cleaned = self.intake()
         claims = await self.extract(cleaned)
-        loop = asyncio.get_running_loop()
+        # §0 AUDIT-AGT-F-07 — scale the request's LLM-call cap with the claim count
+        self.budget.max_llm_calls = min(
+            self.settings.max_llm_calls_per_request,
+            self.settings.llm_calls_base + self.settings.llm_calls_per_claim * len(claims),
+        )
         states = [self.new_state(c) for c in claims]
-        deadlines = {
-            s.claim.id: loop.time()
-            + max(0.0, min(self.settings.claim_hard_timeout_s, self.budget.seconds_left()))
-            for s in states
-        }
+        stage_budget = self.settings.claim_hard_timeout_s
         now = self.deps.clock
+
+        def research_step(s: ClaimState) -> Callable[[Callable[[], float]], Awaitable[None]]:
+            async def go(time_left: Callable[[], float]) -> None:
+                await run_claim_research(self.env, s, now)
+
+            return go
+
+        def judge_step(
+            s: ClaimState, mine: list[ConflictPair]
+        ) -> Callable[[Callable[[], float]], Awaitable[None]]:
+            async def go(time_left: Callable[[], float]) -> None:
+                await judge_claim(self.env, s, mine, now, time_left=time_left)
+
+            return go
 
         # T3 — per-claim research / analysis / audit, bounded concurrency
         async with asyncio.TaskGroup() as group:
             for s in states:
-                group.create_task(
-                    self._guarded(
-                        s, deadlines[s.claim.id], partial(run_claim_research, self.env, s, now), "research"
-                    )
-                )
+                group.create_task(self._guarded(s, stage_budget, research_step(s), "research"))
 
         # T4 — barrier, then the cross-claim audit
         cross, request_degradations = await self.cross_claim(states)
 
-        # T5 — judgement per claim (same semaphore, same per-claim deadline)
+        # T5 — judgement per claim (same semaphore, a fresh per-claim stage deadline: AUDIT-COR-H-1)
         t0 = time.monotonic()
         self._stage(Stage.JUDGEMENT, "started")
         async with asyncio.TaskGroup() as group:
             for s in states:
                 mine = [p for p in cross if s.claim.id in (p.claim_a_id, p.claim_b_id)]
-                group.create_task(
-                    self._guarded(
-                        s,
-                        deadlines[s.claim.id],
-                        partial(judge_claim, self.env, s, mine, now),
-                        "judgement",
-                    )
-                )
+                group.create_task(self._guarded(s, stage_budget, judge_step(s, mine), "judgement"))
         self._stage(Stage.JUDGEMENT, "ok", t0)
 
         self.emit_bundles(states)
@@ -402,7 +419,8 @@ class _Run:
             )
         self._stage(Stage.ASSEMBLY, "ok")
 
-        # T7 — result + run_finished
+        # T7 — result + run_finished (agents cancelled from outside are accounted: AUDIT-COR-M-2)
+        self.agent_runs.extend(cancelled_runs(self.trace.events))
         summary = build_trace_summary(self.trace.events, self.agent_runs, self.models)
         duration_ms = int((time.monotonic() - self.start) * 1000)
         self.trace.emit(

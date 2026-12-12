@@ -109,6 +109,25 @@ describe("UT-UI-02 traceReducer", () => {
     expect(Object.values(s.lanes).every((l) => l.agents.every((a) => a.status !== "running"))).toBe(true);
   });
 
+  it("audit_cor_m2_agents_without_agent_finished_show_failed_not_done", () => {
+    // AUDIT-COR-M-2 — an agent still "running" when the run ends never finished: it timed out or
+    // was cancelled, so it must not be rendered as a successful "done".
+    const start = TRACE_EVENTS.slice(0, 5);
+    const err = {
+      ...clone(TRACE_EVENTS[0]!),
+      seq: 99,
+      type: "run_error",
+      data: { error: "internal_error", detail: "boom" },
+    } as TraceEvent;
+    const before = reduceAll(start);
+    const running = Object.values(before.lanes).flatMap((l) => l.agents).filter((a) => a.status === "running");
+    expect(running.length).toBeGreaterThan(0);
+    const s = reduceAll([...start, err]);
+    const closed = Object.values(s.lanes).flatMap((l) => l.agents).filter((a) => running.some((r) => r.agent === a.agent));
+    expect(closed.every((a) => a.status === "failed")).toBe(true);
+    expect(closed.every((a) => a.failureReason === "unfinished")).toBe(true);
+  });
+
   it("ut_ui_02_cache_hit_stream", () => {
     const ev = { ...clone(TRACE_EVENTS[0]!), seq: 0, type: "cache_hit", data: { age_s: 120 } } as TraceEvent;
     const s = traceReducer(initialTraceState(), ev);

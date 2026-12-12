@@ -24,9 +24,18 @@ class VerifyRequest(StrictModel):  # DESIGN §7.5
     @classmethod
     def _absolute_http_url(cls, value: str) -> str:
         parts = urlsplit(value)
-        if parts.scheme not in ("http", "https") or not parts.netloc:
+        if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("source_url must be an absolute http(s) URL")
-        return value
+        # §0 AUDIT-SEC-M-1 — keep scheme://host[:port]/path only: query strings, fragments and
+        # userinfo (tokens, session ids, search terms) never enter the pipeline or the cache.
+        try:
+            port = parts.port
+        except ValueError as exc:
+            raise ValueError("source_url has an invalid port") from exc
+        netloc = parts.hostname + (f":{port}" if port is not None else "")
+        if ":" in parts.hostname:  # IPv6 literal
+            netloc = f"[{parts.hostname}]" + (f":{port}" if port is not None else "")
+        return f"{parts.scheme}://{netloc}{parts.path or '/'}"
 
 
 class ErrorEnvelope(StrictModel):  # DESIGN §7.5 / §14.4

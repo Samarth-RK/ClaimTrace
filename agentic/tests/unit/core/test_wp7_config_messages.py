@@ -26,6 +26,7 @@ def test_wp7_missing_openai_compat_key_names_base_url(settings_factory: Callable
         settings_factory(
             serper_api_key="k",
             llm_provider_fast="openai_compat",
+            llm_model_fast="llama3.1",  # AUDIT-AGT-F-19: a claude-* id here is its own problem
             llm_provider_smart="anthropic",
             anthropic_api_key="sk-ant-x",
             openai_compat_base_url="http://localhost:11434/v1",

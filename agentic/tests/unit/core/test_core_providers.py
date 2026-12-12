@@ -140,13 +140,18 @@ async def test_ut_prv_01_anthropic_translation_caching_and_tool_results(
     await provider.complete(chat_request())
     sent = client.endpoint.calls[0]
     assert sent["system"] == [{"type": "text", "text": "SYSTEM", "cache_control": {"type": "ephemeral"}}]
-    assert "cache_control" not in sent["tools"][0]
-    assert sent["tools"][-1]["cache_control"] == {"type": "ephemeral"}
+    # AUDIT-AGT-F-05 — no tools breakpoint (the system breakpoint covers tools); a moving
+    # breakpoint on the last block of the last message caches the history from turn 2 on
+    assert all("cache_control" not in t for t in sent["tools"])
+    last = sent["messages"][-1]["content"][-1]
+    assert last["cache_control"] == {"type": "ephemeral"}
+    marked = [b for m in sent["messages"] for b in m["content"] if "cache_control" in b]
+    assert marked == [last]
     assert sent["tools"][0]["strict"] is True
     results_msg = sent["messages"][2]
     assert results_msg["role"] == "user"
     assert [b["type"] for b in results_msg["content"]] == ["tool_result", "tool_result"]
-    assert results_msg["content"][1] == {
+    assert {k: v for k, v in results_msg["content"][1].items() if k != "cache_control"} == {
         "type": "tool_result",
         "tool_use_id": "tu2",
         "content": "bad",
@@ -160,6 +165,12 @@ async def test_ut_prv_01_anthropic_translation_caching_and_tool_results(
     await provider2.complete(chat_request())
     assert client2.endpoint.calls[0]["system"] == "SYSTEM"
     assert all("cache_control" not in t for t in client2.endpoint.calls[0]["tools"])
+    assert all("cache_control" not in b for m in client2.endpoint.calls[0]["messages"] for b in m["content"])
+    # turn 1 (a single message): no message breakpoint, so single-turn calls pay no write premium
+    client3 = fake_anthropic([anthropic_message([{"type": "text", "text": "ok"}])])
+    provider3 = AnthropicProvider(settings_factory(), ModelTier.FAST, client=client3, sleep=_no_sleep)
+    await provider3.complete(chat_request(messages=[UserMessage(content="task")]))
+    assert all("cache_control" not in b for m in client3.endpoint.calls[0]["messages"] for b in m["content"])
 
 
 async def test_ut_prv_01b_consecutive_user_messages_merge(settings_factory: SettingsFactory) -> None:
@@ -213,7 +224,7 @@ async def test_ut_prv_03_no_temperature_effort_and_clamp(settings_factory: Setti
     )
     await smart.complete(chat_request(tier=ModelTier.SMART))
     assert client.endpoint.calls[1]["output_config"] == {"effort": "medium"}
-    assert client.endpoint.calls[1]["model"] == "claude-opus-5-5"
+    assert client.endpoint.calls[1]["model"] == "claude-sonnet-5-5"  # AUDIT-AGT-F-08 default
     assert fast.capabilities.sends_temperature is False
 
 
@@ -462,3 +473,32 @@ def test_ut_prv_07b_openai_error_map(
 ) -> None:
     provider = OpenAICompatProvider(settings_factory(), ModelTier.FAST, client=fake_openai([]))
     assert provider.classify(exc).kind == kind
+
+
+async def test_audit_agt_f19_served_model_is_attributed(settings_factory: SettingsFactory) -> None:
+    # AUDIT-AGT-F-19 — a reply served by the server-side fallback is priced/traced as that model;
+    # the replay state keeps the requested model so history stays append-only
+    client = fake_anthropic([anthropic_message([{"type": "text", "text": "ok"}], model="claude-sonnet-5")])
+    provider = AnthropicProvider(settings_factory(), ModelTier.SMART, client=client, sleep=_no_sleep)
+    resp = await provider.complete(chat_request(tier=ModelTier.SMART))
+    assert resp.model == "claude-sonnet-5"
+    assert resp.provider_state is not None and resp.provider_state.model == "claude-sonnet-5-5"
+
+
+def test_audit_agt_f19_provider_model_mismatch_is_a_startup_problem(
+    settings_factory: SettingsFactory,
+) -> None:
+    from claimtrace_agent.config import startup_validation
+
+    groq_with_claude = settings_factory(
+        llm_provider_fast="openai_compat",
+        openai_compat_api_key="g",
+        anthropic_api_key="x",
+        serper_api_key="k",
+    )
+    assert any("LLM_MODEL_FAST" in p and "claude-" in p for p in startup_validation(groq_with_claude))
+    anthropic_with_llama = settings_factory(
+        llm_model_smart="llama-3.3-70b-versatile", anthropic_api_key="x", serper_api_key="k"
+    )
+    assert any("LLM_MODEL_SMART" in p for p in startup_validation(anthropic_with_llama))
+    assert startup_validation(settings_factory(anthropic_api_key="x", serper_api_key="k")) == []
