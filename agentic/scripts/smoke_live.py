@@ -4,11 +4,15 @@
 
 Runs, in order, and prints a PASS / FAIL / SKIP table:
   1. config  — `startup_validation` (missing or placeholder keys, bad combos);
-  2. llm     — ONE minimal tool-calling request per distinct live (provider, model) tier;
+  2. llm     — ONE minimal tool-calling request per distinct live (provider, model): the two
+               tiers plus any AGENT_MODEL_* override (§0 wp8.3);
   3. search  — ONE query per search backend that has a key;
   4. verify  — one short end-to-end verification through the real pipeline.
 Exit status: 0 when nothing failed, 1 when a check failed, 2 when nothing live is configured.
 Costs a few cents at most (one tiny call per model + one single-claim verification).
+A key that is unset or still holds the `.env.example` placeholder (REPLACE_ME) is never sent:
+that check is SKIP with "SKIPPED (placeholder)" or "not set" (§0 wp8.4); the config row still
+reports the problem.
 Key values are never printed: every detail line is scrubbed (logging_setup.scrub_text) and any
 configured secret value is replaced before output.
 """
@@ -36,6 +40,12 @@ from claimtrace_agent.search.base import SearchBackend
 
 Status = Literal["PASS", "FAIL", "SKIP"]
 SEARCH_KEYS = {"serper": "serper_api_key", "tavily": "tavily_api_key", "brave": "brave_api_key"}
+# §0 wp8.4 — the key each live provider kind needs (field name, env var)
+LLM_KEYS = {
+    "anthropic": ("anthropic_api_key", "ANTHROPIC_API_KEY"),
+    "openai_compat": ("openai_compat_api_key", "OPENAI_COMPAT_API_KEY"),
+}
+PLACEHOLDER_SKIP = "SKIPPED (placeholder)"
 SECRET_FIELDS = (
     "anthropic_api_key",
     "openai_compat_api_key",
@@ -76,7 +86,7 @@ class Check:
     detail: str = ""
 
 
-ProviderFactory = Callable[[Settings, ModelTier], ChatProvider]
+ProviderFactory = Callable[[Settings, ModelTier, str], ChatProvider]
 BackendFactory = Callable[[str, str, httpx.AsyncClient, float], SearchBackend]
 Verifier = Callable[[Settings, str], Awaitable[VerificationResult | Any]]
 
@@ -99,15 +109,15 @@ def _error(exc: BaseException) -> str:
 # ---------------------------------------------------------------- default factories (real network)
 
 
-def default_provider_factory(settings: Settings, tier: ModelTier) -> ChatProvider:
+def default_provider_factory(settings: Settings, tier: ModelTier, model: str) -> ChatProvider:
     kind = settings.provider_kind(tier)
     if kind == "anthropic":
         from claimtrace_agent.providers.anthropic_provider import AnthropicProvider
 
-        return AnthropicProvider(settings, tier)
+        return AnthropicProvider(settings, tier, model=model)
     from claimtrace_agent.providers.openai_compat_provider import OpenAICompatProvider
 
-    return OpenAICompatProvider(settings, tier)
+    return OpenAICompatProvider(settings, tier, model=model)
 
 
 def default_backend_factory(name: str, key: str, http: httpx.AsyncClient, timeout_s: float) -> SearchBackend:
@@ -142,17 +152,45 @@ def check_config(settings: Settings) -> list[Check]:
     return [Check("config", "startup_validation", "FAIL", p) for p in problems]
 
 
+# §0 wp8.4 — None when the key for `kind` is usable, else the SKIP detail (no live call is made)
+def llm_key_skip(settings: Settings, kind: str) -> str | None:
+    field_name, var = LLM_KEYS.get(kind, ("", ""))
+    if not field_name:
+        return None
+    secret = getattr(settings, field_name)
+    if secret is None:
+        return f"{var} not set (no live call)"
+    if is_placeholder(secret):
+        return f"{PLACEHOLDER_SKIP}: {var} still holds the .env.example placeholder (no live call)"
+    return None
+
+
+# DESIGN §15.2 / §0 wp8.3 — (label, tier, kind, model): both tiers, then AGENT_MODEL_* overrides
+def llm_targets(settings: Settings) -> list[tuple[str, ModelTier, str, str]]:
+    targets = [
+        (tier.value, tier, settings.provider_kind(tier), settings.model_for(tier)) for tier in ModelTier
+    ]
+    for agent, tier in settings.agent_tier_map().items():
+        override = settings.agent_model_override(agent)
+        if override is not None:
+            targets.append((agent.value, tier, settings.provider_kind(tier), override))
+    return targets
+
+
 async def check_llm(settings: Settings, factory: ProviderFactory) -> list[Check]:
     checks: list[Check] = []
     seen: set[tuple[str, str]] = set()
-    for tier in ModelTier:
-        kind, model = settings.provider_kind(tier), settings.model_for(tier)
-        name = f"{tier.value}: {kind}/{model}"
+    for label, tier, kind, model in llm_targets(settings):
+        name = f"{label}: {kind}/{model}"
         if kind == "scripted":
             checks.append(Check("llm", name, "SKIP", "scripted provider (offline, no live call)"))
             continue
         if (kind, model) in seen:
-            checks.append(Check("llm", name, "SKIP", "same provider/model as an earlier tier"))
+            checks.append(Check("llm", name, "SKIP", "same provider/model as an earlier check"))
+            continue
+        key_skip = llm_key_skip(settings, kind)
+        if key_skip is not None:
+            checks.append(Check("llm", name, "SKIP", key_skip))
             continue
         seen.add((kind, model))
         request = ChatRequest(
@@ -169,7 +207,7 @@ async def check_llm(settings: Settings, factory: ProviderFactory) -> list[Check]
         provider: ChatProvider | None = None
         start = time.monotonic()
         try:
-            provider = factory(settings, tier)
+            provider = factory(settings, tier, model)
             resp = await provider.complete(request)
         except Exception as exc:
             checks.append(Check("llm", name, "FAIL", redact(settings, _error(exc))))
@@ -198,7 +236,13 @@ async def check_search(settings: Settings, factory: BackendFactory, http: httpx.
             continue
         if is_placeholder(secret):
             checks.append(
-                Check("search", label, "FAIL", f"{field_name.upper()} is the .env.example placeholder")
+                Check(
+                    "search",
+                    label,
+                    "SKIP",
+                    f"{PLACEHOLDER_SKIP}: {field_name.upper()} still holds the .env.example placeholder "
+                    "(no live call)",
+                )
             )
             continue
         start = time.monotonic()
@@ -265,7 +309,14 @@ async def run_checks(
     if skip_verify:
         checks.append(Check("verify", "end-to-end", "SKIP", "--skip-verify"))
     elif not live_llm:
-        checks.append(Check("verify", "end-to-end", "SKIP", "no live LLM tier configured"))
+        checks.append(
+            Check(
+                "verify",
+                "end-to-end",
+                "SKIP",
+                "no live LLM tier configured (scripted, unset or placeholder key)",
+            )
+        )
     elif any(c.status == "FAIL" for c in checks):
         checks.append(Check("verify", "end-to-end", "SKIP", "skipped: an earlier check failed"))
     else:

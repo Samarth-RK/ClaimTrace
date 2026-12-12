@@ -494,6 +494,14 @@ async def run_eval(
         previous = json.loads(cfg_path.read_text(encoding="utf-8"))
         if previous.get("golden_ids") != [c.id for c in claims] or previous.get("runs") != options.runs:
             raise EvalError("cannot resume: claim selection or --runs differs from the original run")
+        # §0 wp8.2 — rows from two configurations must not mix (models, tiers, prompt version, …)
+        recorded = previous.get("settings_fingerprint")
+        current = settings_fingerprint(settings, prompt_version=prompt_version())
+        if recorded is not None and recorded != current:
+            raise EvalError(
+                "cannot resume: the settings fingerprint differs from the original run "
+                "(model, AGENT_TIER_*/AGENT_MODEL_* override, prompt version or retrieval setting changed)"
+            )
         kept = [r for r in read_rows(run_dir) if not is_retryable(r)]
         _write_rows(run_dir, kept)
     else:

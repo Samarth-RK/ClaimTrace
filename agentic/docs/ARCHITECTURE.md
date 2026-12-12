@@ -84,7 +84,7 @@ Every step emits a **trace event** (`agent_started`, `llm_call`, `tool_call`, `t
 | VerdictJudge | smart | `submit_verdict`, `request_more_research` | verdict or a research request |
 
 Tiers map to `LLM_MODEL_FAST` (default `claude-haiku-5-5`) and `LLM_MODEL_SMART` (default
-`claude-sonnet-5-5`). Every agent's tier is configurable with `AGENT_TIER_*`.
+`claude-sonnet-5-5`). Every agent's tier is configurable with `AGENT_TIER_*`, and one agent can get a model of its own with `AGENT_MODEL_<AGENT>` (wp8.3).
 
 ### ClaimExtractor (DESIGN §8.1)
 

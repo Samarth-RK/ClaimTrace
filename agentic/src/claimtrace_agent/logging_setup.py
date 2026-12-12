@@ -1,6 +1,7 @@
 """JSON logging with a privacy redaction filter (DESIGN §16.1, §4.1)."""
 
 import hashlib
+import ipaddress
 import json
 import logging
 import re
@@ -28,11 +29,48 @@ _KEY_VALUE_PATTERN = re.compile(r"((?:key|token)=)([A-Za-z0-9+/=_\-]{32,})", re.
 
 # DESIGN §16.1, §0 wp7.4 — full URLs and raw IPs never reach a log line. A URL keeps its scheme
 # and host (hosts may be logged); path, query and userinfo are dropped. IPv4 (with an optional
-# port) and bracketed IPv6 literals become "[ip]".
+# port) and IPv6 literals (bracketed with an optional port, or bare) become "[ip]".
+# §0 wp8.5 — candidates are validated with `ipaddress`, so PIDs ("[12345]"), ports, times and
+# version strings are never touched. The unspecified bind address (0.0.0.0, ::) is not a client
+# and always passes; a loopback address passes only as a URL host (the server's own
+# "running on http://127.0.0.1:8000" line). Every other address, loopback clients included, is
+# scrubbed.
 _URL_PATTERN = re.compile(r"\b([a-z][a-z0-9+.\-]*)://([^\s/?#'\"<>]+)([^\s'\"<>]*)", re.IGNORECASE)
-_IPV4_PATTERN = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\w.])")
-_IPV6_BRACKET_PATTERN = re.compile(r"\[[0-9a-fA-F:.%]{2,}\](?::\d{1,5})?")
+_IPV4_PATTERN = re.compile(r"(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(?!\w|\.\d)")
+_IPV6_BRACKET_PATTERN = re.compile(r"\[([0-9a-fA-F:.]*:[0-9a-fA-F:.]*)(?:%[\w.\-]+)?\](?::\d{1,5})?")
+_IPV6_BARE_PATTERN = re.compile(r"(?<![\w:.%\[])([0-9a-fA-F:.]*:[0-9a-fA-F:.]*)(?:%[\w\-]+)?(?![\w:%\]])")
 IP_PLACEHOLDER = "[ip]"
+
+
+def _parse_ip(candidate: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+
+
+def _ip_sub(match: re.Match[str], *, allow_loopback: bool) -> str:
+    # §0 wp8.5 — scrub only real addresses; keep bind (and, in URL hosts, loopback) addresses
+    candidate = match.group(1)
+    trailing = ""
+    if candidate.endswith(".") and _parse_ip(candidate) is None:  # sentence-final dot
+        candidate, trailing = candidate[:-1], "."
+    ip = _parse_ip(candidate)
+    if ip is None:
+        return match.group(0)
+    if ip.is_unspecified or (allow_loopback and ip.is_loopback):
+        return match.group(0)
+    return IP_PLACEHOLDER + trailing
+
+
+def _scrub_ips(value: str, *, allow_loopback: bool = False) -> str:
+    def sub(m: re.Match[str]) -> str:
+        return _ip_sub(m, allow_loopback=allow_loopback)
+
+    value = _IPV6_BRACKET_PATTERN.sub(sub, value)
+    value = _IPV6_BARE_PATTERN.sub(sub, value)
+    return _IPV4_PATTERN.sub(sub, value)
+
 
 # DESIGN §16.1, §0 wp7.4 — third-party loggers whose INFO lines carry URLs or client IPs
 QUIET_LOGGERS: tuple[str, ...] = ("httpx", "httpcore", "uvicorn.access", "hpack", "openai", "anthropic")
@@ -52,16 +90,23 @@ def mask_secrets(value: str) -> str:
 
 def _url_sub(match: re.Match[str]) -> str:
     host = match.group(2).rsplit("@", 1)[-1]  # drop userinfo
-    host = _IPV4_PATTERN.sub(IP_PLACEHOLDER, _IPV6_BRACKET_PATTERN.sub(IP_PLACEHOLDER, host))
+    host = _scrub_ips(host, allow_loopback=True)
     rest = "/" + REDACTED if match.group(3) not in ("", "/") else ""
     return f"{match.group(1)}://{host}{rest}"
 
 
 # DESIGN §16.1, §0 wp7.4 — secrets, then URLs (host kept), then raw IPs
 def scrub_text(value: str) -> str:
-    value = _URL_PATTERN.sub(_url_sub, mask_secrets(value))
-    value = _IPV6_BRACKET_PATTERN.sub(IP_PLACEHOLDER, value)
-    return _IPV4_PATTERN.sub(IP_PLACEHOLDER, value)
+    # URL hosts are scrubbed by _url_sub (loopback allowed); the text between URLs by _scrub_ips
+    value = mask_secrets(value)
+    out: list[str] = []
+    pos = 0
+    for match in _URL_PATTERN.finditer(value):
+        out.append(_scrub_ips(value[pos : match.start()]))
+        out.append(_url_sub(match))
+        pos = match.end()
+    out.append(_scrub_ips(value[pos:]))
+    return "".join(out)
 
 
 def _scrub(value: Any) -> Any:

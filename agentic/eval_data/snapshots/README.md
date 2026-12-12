@@ -6,10 +6,14 @@ One directory per set: `eval_data/snapshots/<NAME>/`. Committed sets are reprodu
 ```
 <NAME>/
   search/<key>.json    level 1: {query, max_results, backend, hits}   written by SearchService (WP2)
-  fetch/<key>.json     level 1: {url, status, window}                 written by PageFetcher (WP2)
+  fetch/<key>.json     level 1: {url, status, text}                   written by PageFetcher (WP2)
   bundles/<key>.json   level 2: {key, golden_id, claim_text, bundle}  written by eval --freeze-bundles
   bundles/index.json   level 2: {golden: {golden_id: [key, ...]}}
 ```
+
+Fetch snapshots store the claim-independent stripped page `text`; the claim-relevant window is
+recomputed for each claim on replay (DESIGN §0 AUDIT-COR-M-1). Older `{url, status, window}`
+entries still replay as stored.
 
 Keys: search `sha256("search|" + normalize_for_match(query) + "|" + max_results)[:32]`,
 fetch `sha256("fetch|" + canonicalize_url(url))[:32]`,

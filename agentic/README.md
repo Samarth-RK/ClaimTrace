@@ -156,6 +156,15 @@ Load `extension/dist` as an unpacked extension in `chrome://extensions`, then se
 `ALLOWED_EXTENSION_ORIGIN=chrome-extension://<extension id>` in `.env` and restart the server.
 Details: [docs/RUNBOOK.md](docs/RUNBOOK.md) section 3.
 
+## Deploying to Render
+
+`agentic/render.yaml` describes this service (Docker runtime, root directory `agentic`, health
+check `/ready`). **The `render.yaml` at the repo root is the v1 service**, so a Blueprint created
+with the default file path deploys v1. Either set the Blueprint file path to
+`agentic/render.yaml` when you create the Blueprint, or create a Web Service by hand with root
+directory `agentic/` and the Docker runtime. Secrets, prod guards and the exact settings:
+[docs/RUNBOOK.md](docs/RUNBOOK.md) section 4.
+
 ## Repo map
 
 ```
@@ -207,7 +216,7 @@ npm run build
 ```
 
 Use the venv's tools (`.venv/Scripts/ruff`, `.venv\Scripts\mypy`, …) if they are not on PATH.
-Current state: 741 pytest tests and 123 vitest tests pass; ruff, mypy (strict) and 5
+Current state: 774 pytest tests and 123 vitest tests pass; ruff, mypy (strict) and 5
 import-linter contracts are clean.
 
 Useful subsets: `pytest tests/unit -q`, `pytest tests/integration -q`,

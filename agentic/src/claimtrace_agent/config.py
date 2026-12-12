@@ -66,6 +66,14 @@ class Settings(BaseSettings):  # DESIGN §15 / §15.1
     agent_tier_conflict_auditor: ModelTier = ModelTier.SMART
     agent_tier_cross_claim_auditor: ModelTier = ModelTier.FAST
     agent_tier_verdict_judge: ModelTier = ModelTier.SMART
+    # §0 wp8.3 — per-agent model id overrides (AGENT_MODEL_<AGENT>); blank/unset falls back to the
+    # agent's tier model (LLM_MODEL_FAST / LLM_MODEL_SMART). The provider kind stays the tier's.
+    agent_model_claim_extractor: str | None = None
+    agent_model_researcher: str | None = None
+    agent_model_evidence_analyst: str | None = None
+    agent_model_conflict_auditor: str | None = None
+    agent_model_cross_claim_auditor: str | None = None
+    agent_model_verdict_judge: str | None = None
     anthropic_api_key: SecretStr | None = None
     anthropic_effort_fast: Literal["low", "medium", "high"] = "low"
     anthropic_effort_smart: Literal["low", "medium", "high", "xhigh"] = "medium"
@@ -168,6 +176,14 @@ class Settings(BaseSettings):  # DESIGN §15 / §15.1
             return None
         return value
 
+    # §0 wp8.3 — a blank AGENT_MODEL_* means "use the tier model"
+    @field_validator(*(f"agent_model_{a.value}" for a in AgentName), mode="before")
+    @classmethod
+    def _blank_model_is_none(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
     # DESIGN §15.1 — normalise provider kind names (validated in startup_validation)
     @field_validator("llm_provider_fast", "llm_provider_smart", mode="before")
     @classmethod
@@ -198,6 +214,15 @@ class Settings(BaseSettings):  # DESIGN §15 / §15.1
     # DESIGN §5.3 — model id for a tier
     def model_for(self, tier: ModelTier) -> str:
         return self.llm_model_fast if tier == ModelTier.FAST else self.llm_model_smart
+
+    # §0 wp8.3 — AGENT_MODEL_<AGENT> override, or None when the agent uses its tier model
+    def agent_model_override(self, agent: AgentName) -> str | None:
+        value: str | None = getattr(self, f"agent_model_{agent.value}")
+        return value
+
+    # §0 wp8.3 — effective model id for an agent: its override, else its tier model
+    def model_for_agent(self, agent: AgentName) -> str:
+        return self.agent_model_override(agent) or self.model_for(self.agent_tier_map()[agent])
 
     # DESIGN §5.4 — Anthropic effort for a tier
     def anthropic_effort(self, tier: ModelTier) -> str:
@@ -237,7 +262,7 @@ def get_settings() -> Settings:
 # DESIGN §14.6 / §0 WP1 amendment — cache-key fingerprint. PROMPT_VERSION is passed in by the
 # caller because `config` sits below `prompts` in the layer contract (§19).
 def settings_fingerprint(settings: Settings, *, prompt_version: str) -> str:
-    payload = {
+    payload: dict[str, Any] = {
         "providers": {
             tier.value: [settings.provider_kind(tier), settings.model_for(tier)] for tier in ModelTier
         },
@@ -249,6 +274,15 @@ def settings_fingerprint(settings: Settings, *, prompt_version: str) -> str:
         "judge_window_chars": settings.judge_window_chars,
         "max_reresearch_per_claim": settings.max_reresearch_per_claim,
     }
+    # §0 wp8.3 — per-agent model overrides; only present when set, so fingerprints of
+    # configurations without overrides are unchanged
+    overrides = {
+        agent.value: model
+        for agent in AgentName
+        if (model := settings.agent_model_override(agent)) is not None
+    }
+    if overrides:
+        payload["agent_models"] = overrides
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -344,6 +378,18 @@ def startup_validation(settings: Settings) -> list[str]:
             )
         elif kind == "anthropic" and not is_claude:
             problems.append(f"{model_var}={model} is not a claude-* model but {kind_var}=anthropic")
+    # §0 wp8.3 — the same check for AGENT_MODEL_* overrides against the agent's tier provider
+    for agent, tier in settings.agent_tier_map().items():
+        override = settings.agent_model_override(agent)
+        if override is None:
+            continue
+        kind = settings.provider_kind(tier)
+        var = f"AGENT_MODEL_{agent.value.upper()}"
+        tier_var = f"LLM_PROVIDER_{tier.value.upper()}"
+        if kind == "openai_compat" and override.startswith("claude-"):
+            problems.append(f"{var}={override} is an Anthropic model but {tier_var}=openai_compat")
+        elif kind == "anthropic" and not override.startswith("claude-"):
+            problems.append(f"{var}={override} is not a claude-* model but {tier_var}=anthropic")
     if "scripted" in used_kinds:
         path = settings.scripted_fixture_path
         if path is None:

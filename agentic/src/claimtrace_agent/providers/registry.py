@@ -20,6 +20,8 @@ class ProviderRegistry:  # DESIGN §5.6
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self._providers: dict[ModelTier, ChatProvider] = {}
+        # §0 wp8.3 — providers for AGENT_MODEL_* overrides, keyed by (tier, model)
+        self._override_providers: dict[tuple[ModelTier, str], ChatProvider] = {}
         self._limiters: dict[tuple[str, str], ProviderLimiter] = {}
         self._scripted: ScriptedProvider | None = None
 
@@ -32,9 +34,10 @@ class ProviderRegistry:  # DESIGN §5.6
             )
         return self._limiters[key]
 
-    def _build_inner(self, tier: ModelTier) -> ChatProvider:
+    def _build_inner(self, tier: ModelTier, model: str | None = None) -> ChatProvider:
         # DESIGN §5.6 — kinds: anthropic, openai_compat, scripted
         settings = self.settings
+        model = model or settings.model_for(tier)
         kind = settings.provider_kind(tier)
         if kind not in PROVIDER_KINDS:
             raise ConfigError(
@@ -47,27 +50,38 @@ class ProviderRegistry:  # DESIGN §5.6
                     raise ConfigError("SCRIPTED_FIXTURE_PATH is required for the scripted provider")
                 self._scripted = ScriptedProvider.from_fixture(settings.scripted_fixture_path)
             return self._scripted
-        limiter = self.limiter_for(kind, settings.model_for(tier))
+        limiter = self.limiter_for(kind, model)
         if kind == "anthropic":
             from claimtrace_agent.providers.anthropic_provider import AnthropicProvider
 
-            return AnthropicProvider(settings, tier, limiter=limiter)
+            return AnthropicProvider(settings, tier, limiter=limiter, model=model)
         from claimtrace_agent.providers.openai_compat_provider import OpenAICompatProvider
 
-        return OpenAICompatProvider(settings, tier, limiter=limiter)
+        return OpenAICompatProvider(settings, tier, limiter=limiter, model=model)
 
-    # DESIGN §5.6 — lazily constructs and caches one provider per tier
-    def get(self, tier: ModelTier) -> ChatProvider:
+    def _build(self, tier: ModelTier, model: str | None) -> ChatProvider:
+        # DESIGN §5.8 — cassette wrapping applies to tier and override providers alike
+        mode = self.settings.llm_cassette_mode
+        if mode == "replay" and self.settings.provider_kind(tier) != "scripted":
+            return CassetteProvider(None, self.settings.llm_cassette_path, "replay")
+        if mode in ("record", "replay"):
+            return CassetteProvider(self._build_inner(tier, model), self.settings.llm_cassette_path, mode)
+        return self._build_inner(tier, model)
+
+    # DESIGN §5.6 — lazily constructs and caches one provider per tier. §0 wp8.3: `model` is an
+    # AGENT_MODEL_* override; a different model gets its own cached provider on the tier's kind.
+    def get(self, tier: ModelTier, model: str | None = None) -> ChatProvider:
+        if model is not None and model != self.settings.model_for(tier):
+            key = (tier, model)
+            cached = self._override_providers.get(key)
+            if cached is None:
+                cached = self._build(tier, model)
+                self._override_providers[key] = cached
+            return cached
         provider = self._providers.get(tier)
         if provider is not None:
             return provider
-        mode = self.settings.llm_cassette_mode
-        if mode == "replay" and self.settings.provider_kind(tier) != "scripted":
-            built: ChatProvider = CassetteProvider(None, self.settings.llm_cassette_path, "replay")
-        elif mode in ("record", "replay"):
-            built = CassetteProvider(self._build_inner(tier), self.settings.llm_cassette_path, mode)
-        else:
-            built = self._build_inner(tier)
+        built = self._build(tier, None)
         self._providers[tier] = built
         return built
 
@@ -88,11 +102,12 @@ class ProviderRegistry:  # DESIGN §5.6
     # DESIGN §5.6
     async def aclose(self) -> None:
         seen: set[int] = set()
-        for provider in self._providers.values():
+        for provider in [*self._providers.values(), *self._override_providers.values()]:
             if id(provider) not in seen:
                 seen.add(id(provider))
                 await provider.aclose()
         self._providers.clear()
+        self._override_providers.clear()
 
 
 _registry: ProviderRegistry | None = None

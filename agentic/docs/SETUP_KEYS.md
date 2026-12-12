@@ -118,7 +118,27 @@ ANTHROPIC_EFFORT_SMART=medium
 ```
 
 There are two model slots, `fast` and `smart`. Each agent is mapped to one slot by its
-`AGENT_TIER_*` variable. You cannot give one agent a model of its own.
+`AGENT_TIER_*` variable.
+
+### Per-agent model overrides
+
+One agent can use a model of its own with `AGENT_MODEL_<AGENT>` (DESIGN §0 wp8.3):
+`AGENT_MODEL_CLAIM_EXTRACTOR`, `AGENT_MODEL_RESEARCHER`, `AGENT_MODEL_EVIDENCE_ANALYST`,
+`AGENT_MODEL_CONFLICT_AUDITOR`, `AGENT_MODEL_CROSS_CLAIM_AUDITOR`, `AGENT_MODEL_VERDICT_JUDGE`.
+Blank or unset means the agent uses its tier's model.
+
+```dotenv
+AGENT_MODEL_VERDICT_JUDGE=claude-opus-5-5     # Opus for the judge only
+```
+
+- The override changes the model id only. The provider kind is still the agent's tier
+  (`LLM_PROVIDER_FAST` / `LLM_PROVIDER_SMART`), so with `anthropic` the value must be a
+  `claude-*` id; startup validation reports a mismatch
+  (`AGENT_MODEL_VERDICT_JUDGE=... is not a claude-* model but LLM_PROVIDER_SMART=anthropic`).
+- Overrides are part of the settings fingerprint, so eval runs record them, the result cache
+  does not mix answers from different judges, and `eval run --resume` refuses a run started
+  with other overrides.
+- `scripts/smoke_live.py` makes one extra tiny call for each override model.
 
 ### Opus (opt-in)
 
@@ -127,7 +147,8 @@ LLM_MODEL_SMART=claude-opus-5-5
 ```
 
 This moves every smart-tier agent (extractor, analyst, conflict auditor, judge) to Opus.
-It roughly doubles the cost (table above). `claude-opus-5-5` and `claude-sonnet-5-5` reject a
+It roughly doubles the cost (table above). To move only the judge, use
+`AGENT_MODEL_VERDICT_JUDGE=claude-opus-5-5` instead (previous section). `claude-opus-5-5` and `claude-sonnet-5-5` reject a
 forced `tool_choice`; the runtime handles this through `ANTHROPIC_NO_FORCED_TOOL_CHOICE_MODELS`
 (DESIGN D-11). Do not change that list unless a model's behaviour changes.
 
@@ -234,13 +255,18 @@ guide was written. The FAIL and SKIP rows in section 5 were captured.)
 The stages, in order:
 
 1. `config`: `startup_validation`. One FAIL row per problem.
-2. `llm`: one request per distinct (provider, model). A tier with the same model as an earlier
-   tier is SKIP. Each request sends the `ping` tool **and** the real `submit_verdict` schema in
+2. `llm`: one request per distinct (provider, model): the two tiers, then one row per
+   `AGENT_MODEL_*` override. A row with the same provider and model as an earlier row is SKIP.
+   A row whose key is unset or still the `.env.example` placeholder is SKIP with
+   `ANTHROPIC_API_KEY not set (no live call)` or
+   `SKIPPED (placeholder): ANTHROPIC_API_KEY still holds the .env.example placeholder (no live call)`;
+   no request is sent, and the config row reports the problem. Each request sends the `ping` tool **and** the real `submit_verdict` schema in
    strict form. This is the live check for audit finding F-01: if the API rejects the strict
    schema, this row fails with a `bad_request` error. A `refusal` stop reason is a FAIL.
-3. `search`: one query ("Eiffel Tower height") per backend with a key. Zero hits is a FAIL.
+3. `search`: one query ("Eiffel Tower height") per backend with a key. Zero hits is a FAIL. A
+   placeholder key is SKIP (`SKIPPED (placeholder): ...`), not sent.
 4. `verify`: one verification through the real pipeline. It is SKIP when any earlier check
-   failed or when no live LLM is configured. It FAILs if any verdict carries an `error_flag`.
+   failed or when no live LLM is configured (scripted tiers, or unset/placeholder keys). It FAILs if any verdict carries an `error_flag`.
    The detail shows verdicts, LLM calls, tokens, estimated cost and wall time. Use it as your
    first real latency and cost reading.
 
@@ -261,16 +287,15 @@ with no keys, with the `.env.example` placeholders, and with bad provider settin
 You are not in `agentic/`, or `.env` does not exist. `cd agentic`, or pass `--env-file`.
 
 **`ANTHROPIC_API_KEY is not set but LLM_PROVIDER_FAST/LLM_PROVIDER_SMART=anthropic. Set it to a key from the Anthropic Console, or switch both tiers to openai_compat (groq profile in .env.example) or to scripted (offline demo profile).`**
-Add the key. The llm rows then also show
-`ConfigError: ANTHROPIC_API_KEY is not set; the anthropic provider cannot start`.
+Add the key. The llm rows show SKIP `ANTHROPIC_API_KEY not set (no live call)`.
 
 **`ANTHROPIC_API_KEY still holds the .env.example placeholder but ...`**
-The value still contains `REPLACE_ME`. Replace it.
+The value still contains `REPLACE_ME`. Replace it. The llm rows show
+`SKIPPED (placeholder): ...`; no call is made with the placeholder.
 
 **`ProviderError: auth: AuthenticationError: 401 invalid x-api-key ...`**
 The key reached Anthropic and was rejected. Copy it again from the console; check for
-spaces or quotes around the value. (The smoke test still makes the call when the key is a
-placeholder, so you will see this row next to the placeholder row.)
+spaces or quotes around the value.
 
 **`OPENAI_COMPAT_API_KEY (or GROQ_API_KEY) is not set but LLM_PROVIDER_FAST/LLM_PROVIDER_SMART=openai_compat. Set the key for OPENAI_COMPAT_BASE_URL=https://api.groq.com/openai/v1 (Groq, OpenAI or OpenRouter key; any non-empty value for a local Ollama).`**
 Set `OPENAI_COMPAT_API_KEY` or `GROQ_API_KEY`. For Ollama any value works.
@@ -288,7 +313,7 @@ Ollama are all `openai_compat`.
 **`no usable search backend key: set at least one of SERPER_API_KEY, TAVILY_API_KEY or BRAVE_API_KEY for a backend listed in SEARCH_BACKENDS=serper,tavily,brave (placeholders do not count), or use SNAPSHOT_MODE=replay with a recorded snapshot set`**
 Set a search key, and make sure its backend is listed in `SEARCH_BACKENDS`.
 
-**`SERPER_API_KEY is the .env.example placeholder`** (search row) or
+**`SKIPPED (placeholder): SERPER_API_KEY still holds the .env.example placeholder (no live call)`** (search row) or
 **`SERPER_API_KEY still holds the .env.example placeholder; set a real key or leave it empty to skip that backend`** (config row)
 Set the key or empty the line.
 

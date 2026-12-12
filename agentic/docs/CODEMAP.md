@@ -12,7 +12,7 @@ One line per source file under `src/`, `scripts/` and `extension/src/`. "§" ref
 | `__main__.py` | `python -m claimtrace_agent`: prints config problems, runs uvicorn on `$PORT` | §20.4, §15.3 |
 | `config.py` | `Settings` (env + `.env`), `get_settings`, `settings_fingerprint`, `startup_validation` | §15 |
 | `errors.py` | Exception hierarchy (`ConfigError`, `SearchError`, `AllBackendsFailed`, `SnapshotMiss`, `FetchBlocked`) | §10.6 |
-| `logging_setup.py` | JSON logging, redaction filter, `scrub_text` (secrets, URLs, IPs) | §16.1 |
+| `logging_setup.py` | JSON logging, redaction filter, `scrub_text` (secrets, URLs, validated IPs; wp8.5) | §16.1 |
 | `pricing.py` | Per-model USD prices, `estimate_cost`; unknown models cost 0 | §4.1 |
 | `tracing.py` | `TraceEmitter`, `TraceSink`, `TraceCollector`: the only path for trace events | §6.7 |
 
@@ -49,7 +49,7 @@ One line per source file under `src/`, `scripts/` and `extension/src/`. "§" ref
 | `providers/openai_compat_provider.py` | Groq/OpenAI/OpenRouter/Ollama; the only module importing `openai` | §5.5 |
 | `providers/scripted.py` | `ScriptedProvider` and `DemoScriptedProvider` for tests and the offline demo | §5.7 |
 | `providers/cassette.py` | `CassetteProvider`: exact LLM record/replay (eval level 3) | §5.8 |
-| `providers/registry.py` | `ProviderRegistry`: one provider per tier per process | §5.3, §5.6 |
+| `providers/registry.py` | `ProviderRegistry`: one provider per tier per process, plus one per `AGENT_MODEL_*` override (wp8.3) | §5.3, §5.6 |
 
 ### `agents/` and `prompts/`
 
@@ -135,7 +135,7 @@ One line per source file under `src/`, `scripts/` and `extension/src/`. "§" ref
 | File | What it is | DESIGN |
 |---|---|---|
 | `eval/__init__.py` | Package marker | §13 |
-| `eval/__main__.py` | CLI: `run`, `report`, `compare`, `snapshot verify`, `golden stats/contamination` | §13.4 |
+| `eval/__main__.py` | CLI: `run`, `report`, `compare`, `snapshot verify`, `golden stats/contamination`; ASCII-safe console output (wp8.1), `--resume` restores recorded options (wp8.2) | §13.4 |
 | `eval/golden.py` | `GoldenClaim`, `load_golden`, splits, contamination guard | §13.2, §13.7 |
 | `eval/runner.py` | `run_eval`: N runs × claims, resume, abort on repeated failures | §13.4 |
 | `eval/freeze.py` | Evidence-bundle freeze/replay (level 2), snapshot-set verification | §13.3 |
@@ -147,7 +147,7 @@ One line per source file under `src/`, `scripts/` and `extension/src/`. "§" ref
 
 | File | What it is | DESIGN |
 |---|---|---|
-| `scripts/smoke_live.py` | Live-key smoke test: config, one call per model, one query per backend, one verification | §15.2, §0 wp7.8 |
+| `scripts/smoke_live.py` | Live-key smoke test: config, one call per model (incl. `AGENT_MODEL_*`), one query per backend; placeholder keys SKIPPED (wp8.4), one verification | §15.2, §0 wp7.8 |
 | `scripts/build_demo.py` | Generates the offline demo (script, snapshots, texts, golden) under `eval_data/` | §0 wp7.7, §18.7 |
 
 ## `extension/src/`

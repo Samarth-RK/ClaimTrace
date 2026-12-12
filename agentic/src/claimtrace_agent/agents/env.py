@@ -57,9 +57,10 @@ class AgentEnv:  # DESIGN §8.0
         except KeyError:
             raise KeyError(f"shared tool {name!r} was not injected into AgentEnv.tools") from None
 
-    # DESIGN §8.0 — the provider for an agent's tier (process-wide singleton per tier, L-26)
+    # DESIGN §8.0 — the provider for an agent's tier (process-wide singleton per tier, L-26);
+    # §0 wp8.3 — with an AGENT_MODEL_* override, the tier's provider kind on the override model
     def provider_for(self, agent: AgentName) -> ChatProvider:
-        return self.registry.get(tier_for(agent, self.settings))
+        return self.registry.get(tier_for(agent, self.settings), self.settings.agent_model_override(agent))
 
     # DESIGN §8.0 — provider = registry.get(tier_for(agent)); trace = trace.child(agent, claim_id)
     def context(

@@ -94,8 +94,8 @@ class Recorder:
         self.verified: list[str] = []
         self.verify_result: Any = verification_result()
 
-    def provider(self, settings: Settings, tier: ModelTier) -> FakeProvider:
-        p = FakeProvider(settings.model_for(tier), self.provider_outcome)
+    def provider(self, settings: Settings, tier: ModelTier, model: str) -> FakeProvider:
+        p = FakeProvider(model, self.provider_outcome)
         self.providers.append(p)
         return p
 
@@ -167,7 +167,9 @@ async def test_wp7_smoke_placeholders_and_bad_verification(settings_factory: Cal
     s = live_settings(settings_factory, tavily_api_key="tvly-REPLACE_ME")
     checks = await run(s, rec)
     tavily = next(c for c in checks if c.stage == "search" and c.name.startswith("tavily"))
-    assert tavily.status == "FAIL" and "placeholder" in tavily.detail and "tavily" not in rec.backends
+    # §0 wp8.4 — a placeholder key is SKIPPED (placeholder), never sent; the config row reports it
+    assert tavily.status == "SKIP" and smoke.PLACEHOLDER_SKIP in tavily.detail
+    assert "tavily" not in rec.backends
     assert any(c.stage == "config" and c.status == "FAIL" and "TAVILY_API_KEY" in c.detail for c in checks)
 
     rec2 = Recorder(tool_call_response("ping", {"ok": True}))
@@ -221,3 +223,45 @@ def test_wp7_smoke_main_offline_profile_exits_2(
     out = capsys.readouterr()
     assert "scripted provider" in out.out and "no live LLM tier configured" in out.out
     assert "nothing was exercised" in out.err
+
+
+async def test_wp8_smoke_placeholder_llm_key_skipped_without_live_call(
+    settings_factory: Callable[..., Settings],
+) -> None:
+    """§0 wp8.4 — ANTHROPIC_API_KEY=sk-ant-REPLACE_ME: no provider is built, rows say SKIPPED."""
+    rec = Recorder(tool_call_response("ping", {"ok": True}))
+    checks = await run(live_settings(settings_factory, anthropic_api_key="sk-ant-REPLACE_ME"), rec)
+    assert rec.providers == [] and rec.verified == []
+    llm = [c for c in checks if c.stage == "llm"]
+    assert [c.status for c in llm] == ["SKIP", "SKIP"]
+    assert all(smoke.PLACEHOLDER_SKIP in c.detail and "ANTHROPIC_API_KEY" in c.detail for c in llm)
+    assert "sk-ant-REPLACE_ME" not in smoke.render(checks)
+    assert any(c.stage == "config" and c.status == "FAIL" and "ANTHROPIC_API_KEY" in c.detail for c in checks)
+    (verify,) = [c for c in checks if c.stage == "verify"]
+    assert verify.status == "SKIP" and "no live LLM tier" in verify.detail
+    assert smoke.exit_code(checks) == 1
+
+
+async def test_wp8_smoke_unset_openai_compat_key_skipped(settings_factory: Callable[..., Settings]) -> None:
+    rec = Recorder(tool_call_response("ping", {"ok": True}))
+    s = settings_factory(
+        llm_provider_fast="openai_compat",
+        llm_model_fast="llama-3.3-70b-versatile",
+        openai_compat_api_key=None,
+        anthropic_api_key=ANTHROPIC_KEY,
+        serper_api_key=SERPER_KEY,
+    )
+    checks = await run(s, rec, skip_verify=True)
+    fast = next(c for c in checks if c.stage == "llm" and c.name.startswith("fast"))
+    assert fast.status == "SKIP" and "OPENAI_COMPAT_API_KEY not set" in fast.detail
+    assert [p.model for p in rec.providers] == ["claude-sonnet-5-5"]
+
+
+async def test_wp8_smoke_checks_agent_model_override(settings_factory: Callable[..., Settings]) -> None:
+    """§0 wp8.3 — an AGENT_MODEL_* override gets its own one-call check."""
+    rec = Recorder(tool_call_response("ping", {"ok": True}))
+    s = live_settings(settings_factory, agent_model_verdict_judge="claude-opus-5-5")
+    checks = await run(s, rec, skip_verify=True)
+    assert [p.model for p in rec.providers] == ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
+    judge = next(c for c in checks if c.stage == "llm" and c.name.startswith("verdict_judge"))
+    assert judge.status == "PASS" and "claude-opus-5-5" in judge.name

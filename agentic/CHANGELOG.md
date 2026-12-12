@@ -64,6 +64,32 @@ Each change is a `DESIGN.md` §0 row tagged `AUDIT-…`.
 Test suite after remediation: 741 pytest tests, 123 vitest tests; ruff, mypy strict and 5
 import-linter contracts clean.
 
+### Polish (DESIGN §0 wp8.1-wp8.5)
+
+- **Windows console (wp8.1):** `eval compare` and `eval report` no longer crash with
+  `UnicodeEncodeError` on cp1252 consoles; stdout/stderr use `errors="replace"` and characters
+  the console cannot show print as ASCII (`->`). Markdown on disk stays UTF-8.
+- **Resume (wp8.2):** `eval run --resume RUN_DIR` restores the recorded options from
+  `config.json` and refuses conflicting flags (pacing flags may change) or a changed settings
+  fingerprint; the `resume with:` hint now repeats every option of the original run.
+- **Per-agent models (wp8.3):** `AGENT_MODEL_<AGENT>` overrides one agent's model on its tier's
+  provider (e.g. `AGENT_MODEL_VERDICT_JUDGE=claude-opus-5-5`); recorded in the settings
+  fingerprint, validated at startup, checked by `smoke_live`.
+- **`.env.example`:** the default profile is described as Sonnet 5.5 smart tier with Opus
+  opt-in; `ANTHROPIC_API_KEY` is stated as required (the `ant auth login` hint is gone);
+  `METRICS_TOKEN` is marked required in prod.
+- **smoke_live (wp8.4):** unset or placeholder keys are SKIPPED (placeholder) without a live
+  call.
+- **Log scrubber (wp8.5):** only real IPv4/IPv6 addresses become `[ip]`; uvicorn's PID and bind
+  address are readable again, client addresses are still scrubbed.
+- **Docs:** snapshot README shows the `{text}` fetch format; DESIGN §8.3/§8.5 timeouts (60 s /
+  30 s) and §20.4 Docker CMD (`--no-access-log`) match the code; `ContextGap.tsx` header
+  re-encoded; README and RUNBOOK explain deploying `agentic/render.yaml` (custom Blueprint file
+  path or a hand-made Docker Web Service with root `agentic/`), since the root `render.yaml`
+  is v1.
+
+Test suite after the polish pass: 774 pytest tests, 123 vitest tests.
+
 ### Deferred
 
 - **F-20:** a single bad analyst quote still rejects the whole submission; partial acceptance

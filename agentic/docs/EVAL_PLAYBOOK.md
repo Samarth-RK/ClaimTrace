@@ -6,18 +6,11 @@ in DESIGN §13; the reasons are in LEARNINGS §1. This file is the procedure.
 Run every command from `agentic/`. The examples use `python`; on Windows use
 `.venv\Scripts\python` (PowerShell) or `.venv/Scripts/python` (Git Bash).
 
-**Windows console encoding.** `eval compare` prints a `→` character and crashes on the
-default Windows console code page with `UnicodeEncodeError: 'charmap' codec can't encode
-character '→'`. `eval report` prints the same arrow when a run has unstable claims.
-Set UTF-8 mode once per session before using the eval CLI:
-
-```powershell
-$env:PYTHONUTF8 = "1"        # PowerShell
-```
-
-```bash
-export PYTHONUTF8=1          # Git Bash / POSIX
-```
+**Windows console encoding.** The eval CLI never crashes on a legacy console code page
+(DESIGN §0 wp8.1): stdout/stderr use `errors="replace"`, and characters the console cannot show
+are printed as ASCII (`→` becomes `->`, `±` becomes `+/-` where needed). `report.md` and the
+other files on disk stay UTF-8. For the exact characters in the console, set UTF-8 mode
+(`$env:PYTHONUTF8 = "1"` in PowerShell, `export PYTHONUTF8=1` in Git Bash).
 
 ## 1. Why one run is not enough
 
@@ -143,11 +136,17 @@ If you hit rate limits, add pacing and lower concurrency:
 ```
 
 The run aborts after 3 consecutive quota/transport failures (`--max-consecutive-failures`)
-and exits with code 2 and `INCOMPLETE: ...`. It prints a `resume with:` hint, but that hint
-omits `--split`, `--ids`, `--limit` and the snapshot flags. **Re-run your original command
-with `--resume RUN_DIR` added**, otherwise it fails with
-`cannot resume: claim selection or --runs differs from the original run` or replays with
-different snapshot settings. Rows with retryable failures are re-run; completed rows are kept.
+and exits with code 2 and `INCOMPLETE: ...`. It prints a `resume with:` line that repeats
+every option of the original run plus `--resume RUN_DIR`, so you can paste it as is. A plain
+`python -m claimtrace_agent.eval run --resume RUN_DIR` is enough too: the options recorded in
+`RUN_DIR/config.json` (set, split, ids, limit, runs, label, snapshot mode and set, bundles,
+cassette) are restored, including the `SNAPSHOT_MODE`/`SNAPSHOT_SET` the run started with.
+You may change the pacing flags (`--concurrency`, `--claim-interval-s`,
+`--max-consecutive-failures`) on a resume; any other flag that differs from the recorded value
+is refused with `cannot resume: these flags differ from the original run: ...`. A resume is
+also refused when the settings fingerprint changed (models, `AGENT_TIER_*`/`AGENT_MODEL_*`,
+prompt version, retrieval settings), so rows from two configurations never mix. Rows with
+retryable failures are re-run; completed rows are kept.
 An incomplete run is never appended to `eval_runs/results_history.jsonl`.
 
 ### Step 5: verify the snapshot set
@@ -346,11 +345,31 @@ python -m claimtrace_agent.eval run --set claims_v1 --split dev --runs 3 --label
 Remove-Item Env:LLM_MODEL_SMART
 ```
 
-- Configuration has two model slots, not one per agent. This swaps the extractor, analyst,
-  conflict auditor **and** judge to Opus. A judge-only comparison is not possible without a
-  code change.
-- Because the extractor also changes, some claims may miss their frozen bundle. Check
+- `LLM_MODEL_SMART` swaps the extractor, analyst, conflict auditor **and** judge to Opus.
+  Because the extractor also changes, some claims may miss their frozen bundle. Check
   "Frozen bundles: hits / misses" in section 7. Treat claims that missed as level-1 results.
+
+**Judge only (H2b).** `AGENT_MODEL_VERDICT_JUDGE` (DESIGN §0 wp8.3) moves only the judge.
+Extractor, analyst and auditor are unchanged, so frozen bundles keep hitting and level 2 is
+a clean judge-only comparison:
+
+```bash
+AGENT_MODEL_VERDICT_JUDGE=claude-opus-5-5 python -m claimtrace_agent.eval run --set claims_v1 --split dev \
+  --runs 3 --label judge-opus-l2 --snapshot replay --snapshot-set v1base --use-bundles v1base \
+  --baseline eval_runs/<ts>_base-l2
+```
+
+PowerShell:
+
+```powershell
+$env:AGENT_MODEL_VERDICT_JUDGE = "claude-opus-5-5"
+python -m claimtrace_agent.eval run --set claims_v1 --split dev --runs 3 --label judge-opus-l2 --snapshot replay --snapshot-set v1base --use-bundles v1base --baseline eval_runs/<ts>_base-l2
+Remove-Item Env:AGENT_MODEL_VERDICT_JUDGE
+```
+
+The override is part of `settings_fingerprint` in `config.json`, so the two runs are
+distinguishable afterwards. The same pattern works for the analyst
+(`AGENT_MODEL_EVIDENCE_ANALYST`) and the conflict auditor.
 - Compare accuracy, MISLEADING and DISPUTED counts, USD per claim (expect about 2×) and p95
   latency. Keep Opus only if the gain clears the keep-rule and is worth the cost.
 

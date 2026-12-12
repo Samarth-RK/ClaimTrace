@@ -1,4 +1,4 @@
-// DESIGN Â§9, Â§17.1 â€” graded context-gap view: severity bar, archetype, grounded label, and
+// DESIGN §9, §17.1 — graded context-gap view: severity bar, archetype, grounded label, and
 // for MISLEADING_CONTEXT the literal-vs-implied contrast. Since amendment wp7.5 the verdict
 // carries `literal_core` and `implied_conclusion`, which are quoted directly; the core-stance
 // metrics add how the sources treat the literal statement.

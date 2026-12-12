@@ -78,10 +78,11 @@ class AnthropicProvider:  # DESIGN §5.4
         client: Any | None = None,
         limiter: ProviderLimiter | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        model: str | None = None,
     ) -> None:
         self.settings = settings
         self.tier = tier
-        self.model = settings.model_for(tier)
+        self.model = model or settings.model_for(tier)  # §0 wp8.3 — AGENT_MODEL_* override
         forced = not any(self.model.startswith(p) for p in settings.no_forced_tool_choice_prefixes)
         self.capabilities = ProviderCapabilities(
             forced_tool_choice=forced,

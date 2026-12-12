@@ -96,3 +96,40 @@ def test_wp7_uvicorn_access_line_through_real_handler(settings_factory: Callable
     assert line, "access line should have been emitted"
     assert "203.0.113.50" not in line
     assert "[ip]" in line
+
+
+# §0 wp8.5 — only real addresses are scrubbed; PIDs, ports and the server's own bind line pass
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Started server process [12345]",
+        "Waiting for application startup. pid=4242 port 8000",
+        "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)",
+        "Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)",
+        "Uvicorn running on http://[::]:8000 (Press CTRL+C to quit)",
+        "Uvicorn running on http://[::1]:8000 (Press CTRL+C to quit)",
+        "at 10:20:30, build 1.2.3 and [abc]",
+        "listening on 0.0.0.0:8000",
+        "bad quad 999.1.1.1 stays",
+    ],
+)
+def test_wp8_scrub_leaves_non_client_addresses(line: str) -> None:
+    assert scrub_text(line) == line
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("client 203.0.113.9.", "client [ip]."),
+        ("peer 127.0.0.1:61000 closed", "peer [ip] closed"),  # loopback CLIENT, not a URL host
+        ("peer [::1]:61000 closed", "peer [ip] closed"),
+        ("from 2001:db8::5 now", "from [ip] now"),
+        ("from 2001:db8::5. end", "from [ip]. end"),
+        ("mapped ::ffff:192.0.2.1 x", "mapped [ip] x"),
+        ("link fe80::1%eth0 x", "link [ip] x"),
+        ("proxy http://192.168.1.10:8080/x", "proxy http://[ip]/[redacted]"),
+        ("[2001:db8::7]:443 - GET", "[ip] - GET"),
+    ],
+)
+def test_wp8_scrub_still_removes_client_addresses(raw: str, expected: str) -> None:
+    assert scrub_text(raw) == expected

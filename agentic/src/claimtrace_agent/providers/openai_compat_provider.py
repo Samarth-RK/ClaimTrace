@@ -70,10 +70,11 @@ class OpenAICompatProvider:  # DESIGN §5.5
         client: Any | None = None,
         limiter: ProviderLimiter | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        model: str | None = None,
     ) -> None:
         self.settings = settings
         self.tier = tier
-        self.model = settings.model_for(tier)
+        self.model = model or settings.model_for(tier)  # §0 wp8.3 — AGENT_MODEL_* override
         self.capabilities = ProviderCapabilities(
             forced_tool_choice=settings.openai_compat_forced_tool_choice,
             parallel_tool_calls=settings.openai_compat_parallel_tool_calls,

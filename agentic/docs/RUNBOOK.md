@@ -173,10 +173,30 @@ Modes: `ok`, `error`, `fail-stream`, `rate-limit`, `all-failed`. It serves the f
 `ENV=prod`, `TRUST_PROXY_HEADERS=true`, `TRUSTED_PROXY_HOPS=1` and the default timeouts.
 Secrets are `sync: false`: set them in the dashboard, never in the file.
 
-**The repo root also has a `render.yaml` (the v1 service).** A Render Blueprint reads the
-root file by default. Either point the Blueprint at `agentic/render.yaml` (if your Render
-workspace lets you choose the Blueprint file path), or create the web service by hand with the
-values above.
+**The repo root also has a `render.yaml`, and it describes the v1 service.** A Blueprint
+created with the default file path reads that root file and deploys v1, not this service. Do
+not edit the root file; use one of these two routes instead:
+
+1. **Blueprint with a custom file path.** When you create the Blueprint, set its Blueprint
+   file path to `agentic/render.yaml` instead of the default `render.yaml`. Render then creates
+   the `claimtrace-agentic` web service from this file. (Render documents a configurable
+   Blueprint path; the exact form field may be labelled differently in your dashboard.)
+2. **A Web Service created by hand.** Create a new Web Service from the same repository and
+   set:
+   - Root directory: `agentic`
+   - Runtime / language: Docker
+   - Dockerfile path `./Dockerfile` and build context `.`, both relative to the root directory
+     (that is, `agentic/Dockerfile` and `agentic/`)
+   - Health check path: `/ready`
+   - The non-secret variables from `agentic/render.yaml` (`ENV=prod`,
+     `TRUST_PROXY_HEADERS=true`, `TRUSTED_PROXY_HOPS=1`, the LLM and timeout values) plus the
+     secrets below.
+
+   A hand-made service does not follow later edits to `agentic/render.yaml`; copy changes
+   across yourself.
+
+Neither route has been exercised against a live Render account while writing this guide.
+After the first deploy, check the build log shows `agentic/Dockerfile` being built.
 
 ### Environment variables to set in the dashboard
 
@@ -244,9 +264,11 @@ One JSON object per line on stdout. Main events (DESIGN §16.3):
 
 Logs never contain the highlighted text, claim text, queries, page text, model output, full
 URLs, raw IPs or keys. A scrubber replaces URLs with `scheme://host[/redacted]` and IP-like
-strings with `[ip]`. It is aggressive: uvicorn's startup lines show
-`Started server process [ip]` and `Uvicorn running on http://[ip]`; that is the scrubber, not an
-error. Use `request_id` (also the `X-Request-ID` response header) to tie a log line to a
+addresses with `[ip]`. Only strings that parse as real IPv4/IPv6 addresses are replaced
+(wp8.5), so PIDs and ports stay readable: `Started server process [12345]`. The unspecified
+bind address (`0.0.0.0`, `::`) always passes, and a loopback address passes as a URL host, so
+`Uvicorn running on http://0.0.0.0:8000` is printed as is. Client addresses, loopback
+clients included, are still scrubbed. Use `request_id` (also the `X-Request-ID` response header) to tie a log line to a
 client report.
 
 ### Metrics
@@ -299,5 +321,5 @@ rule), `claimtrace_requests_total{status="429"}` and `{status="503"}`.
 | Verdicts have `snapshot_miss` degradations | `SNAPSHOT_MODE` left on `replay` outside an eval | Set `SNAPSHOT_MODE=off` for live traffic |
 | Trace panel never fills, results still appear | A proxy buffers SSE; the sidebar fell back to `/api/verify` | Expected fallback. Check the proxy keeps `text/event-stream` unbuffered |
 | Same answer after changing a setting | Result cache (4 h, in memory) | Restart the server. The cache key changes automatically with models, tiers, prompt version and a few retrieval settings, not with every variable |
-| `UnicodeEncodeError: 'charmap' codec ...` in the eval CLI on Windows | Console code page | `$env:PYTHONUTF8 = "1"` before running |
+| `->` instead of `→` in eval CLI output on Windows | Console code page cannot show it; the CLI prints ASCII instead of crashing (wp8.1) | Optional: `$env:PYTHONUTF8 = "1"` for the exact characters; `report.md` is UTF-8 either way |
 | Render deploy fails at startup with `ConfigError` | A prod guard | Set the variable named in the message |

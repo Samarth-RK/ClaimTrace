@@ -96,6 +96,11 @@
 | 2.0-draft+audit | 2026-12-12 | **AUDIT-AGT-F-15** (§8.2, §11.2): a repeated `web_search` (normalised query + purpose) returns the cached result without budget or backend call; the mandatory counter/context check needs an agent-issued query or a seed query with results (`has_effective_purpose`). | Wasted budget; an empty seed query satisfied the rule. |
 | 2.0-draft+audit | 2026-12-12 | **AUDIT-AGT-F-16/F-17/F-18** (§8.x): every terminal-tool property has a description; extractor implied-conclusion signals add "since", "means that", conclusion-first "X cannot … because Y"; analyst example severity on the 0.3/0.6/0.9 anchors; auditor time-period rule reconciled with `temporal`; researcher told the seed counter query counts only with results. | Prompt/schema gaps. |
 | 2.0-draft+audit | 2026-12-12 | **AUDIT-AGT-F-19** (§5.4, §15.3): `ChatResponse.model` is the model that served the reply (fallback included; replay state keeps the requested model); startup rejects a `claude-*` model on `openai_compat` and a non-`claude-*` model on `anthropic`. | Wrong cost attribution; Claude ids sent to Groq. |
+| 2.0.0+wp8.1 | 2026-12-13 | **Polish** (§13.4): the eval CLI sets `errors="replace"` on stdout/stderr and prints characters the console encoding cannot represent as ASCII (`→` as `->`, `±` as `+/-`, …; `eval.__main__.console_text`). Files on disk stay UTF-8. | `eval compare` / `eval report` crashed with `UnicodeEncodeError` on cp1252 consoles. |
+| 2.0.0+wp8.2 | 2026-12-13 | **Polish** (§13.4): `eval run --resume RUN_DIR` restores the options recorded in `config.json` (including the effective snapshot mode/set); typed flags that differ are refused, except pacing (`--concurrency`, `--claim-interval-s`, `--max-consecutive-failures`); a changed `settings_fingerprint` is refused. The `resume with:` hint repeats every non-default option. | The hint dropped `--split/--ids/--limit` and the snapshot flags. |
+| 2.0.0+wp8.3 | 2026-12-13 | **Polish** (§5.3, §8.0, §14.6, §15.1, §15.3): `AGENT_MODEL_<AGENT>` (6 vars, blank = tier model). `Settings.agent_model_override/model_for_agent`; `ProviderRegistry.get(tier, model=None)` caches one provider per (tier, override model) on the tier's provider kind; `AgentEnv.provider_for` passes the override; providers take `model=`. `settings_fingerprint` adds `agent_models` only when an override is set (existing fingerprints unchanged). Startup rejects an override of the wrong kind. | Judge-only Sonnet vs Opus experiment (EVAL_PLAYBOOK H2b). |
+| 2.0.0+wp8.4 | 2026-12-13 | **Polish** (§15.3): `scripts/smoke_live.py` never sends a placeholder or unset key: those llm/search rows are SKIP (`SKIPPED (placeholder)` / `not set`); the config row still reports them. Each `AGENT_MODEL_*` model is checked once. | A placeholder key made a live call. |
+| 2.0.0+wp8.5 | 2026-12-13 | **Polish** (§16.1): `scrub_text` replaces only strings `ipaddress` accepts (IPv4, bracketed and bare IPv6); PIDs, ports and times are untouched; `0.0.0.0`/`::` kept; loopback kept as a URL host only. | Uvicorn's PID and bind address were shown as `[ip]`. |
 
 Rule: any behaviour change lands as (1) a row here, (2) the section edit, (3) the code, in that
 order. Prompt changes bump `PROMPT_VERSION` (§8.0). The per-WP amendment files in
@@ -1429,7 +1434,7 @@ class ReadyResponse(BaseModel):
       search: SearchService
       fetcher: PageFetcher
       def context(self, *, agent: AgentName, claim_id: str | None, scratch: Any = None) -> AgentContext:
-          """provider = registry.get(tier_for(agent, settings)); trace = trace.child(agent=…, claim_id=…)"""
+          """provider = registry.get(tier_for(agent, settings), settings.agent_model_override(agent)) (wp8.3); trace = trace.child(agent=…, claim_id=…)"""
   def tier_for(agent: AgentName, settings: Settings) -> ModelTier   # §5.3 table + AGENT_TIER_* overrides
   ```
 - **Prompt structure.** Every `prompts/<agent>.py` exports `SYSTEM_PROMPT: str` (byte-stable
@@ -1613,7 +1618,7 @@ class ReadyResponse(BaseModel):
 - **Role:** for each candidate source: relevance (0–10), `stance` (toward the claim as
   stated), `core_stance` (toward the literal core), verbatim `evidence_quote`, short rationale;
   plus one graded, grounded context-gap assessment for the claim.
-- **Tier/limits:** smart · `max_turns=3` · `timeout_s=ANALYST_TIMEOUT_S (30)` ·
+- **Tier/limits:** smart · `max_turns=3` · `timeout_s=ANALYST_TIMEOUT_S (60)` ·
   `max_output_tokens=6000` · `max_tool_calls=0` · tools: `submit_assessment` only.
 - **Signature:** `async def run_analyst(env: AgentEnv, claim: Claim, sources: list[SourceRecord]) -> AgentResult[EvidenceAssessment]`
   (`sources` = post-filter candidates, ≤ `MAX_SOURCES_ASSESSED`, each with `page_window` or
@@ -1721,7 +1726,7 @@ class ReadyResponse(BaseModel):
 - **Gate:** ≥2 claims each with ≥2 top sources (and not every such claim errored). Else `[]`.
 - **Role:** find source pairs from *different* claims that make directly contradictory factual
   assertions about the same fact.
-- **Tier/limits:** fast · `max_turns=3` · `timeout_s=CROSS_CLAIM_TIMEOUT_S (25)` ·
+- **Tier/limits:** fast · `max_turns=3` · `timeout_s=CROSS_CLAIM_TIMEOUT_S (30)` ·
   `max_output_tokens=4096` · tools: `submit_cross_conflicts` only.
 - **Signature:** `async def run_cross_claim_auditor(env: AgentEnv, items: list[tuple[Claim, list[ScoredSource]]]) -> AgentResult[list[ConflictPair]]`
 - **Qualified source ids:** inputs/outputs use `"c1:S3"`.
@@ -2393,7 +2398,7 @@ baseline of the same snapshot level (L-04). Report counts, not just percentages 
 | Level | What is frozen | How | Use |
 |---|---|---|---|
 | 0 live | nothing | `SNAPSHOT_MODE=off` | production, final confirmation |
-| 1 raw-evidence | search responses + fetched windows | `SnapshotStore` record/replay in `SearchService`/`PageFetcher` | removes retrieval-provider drift; Researcher still plans |
+| 1 raw-evidence | search responses + fetched page text | `SnapshotStore` record/replay in `SearchService`/`PageFetcher` | removes retrieval-provider drift; Researcher still plans |
 | 2 bundle | the per-claim `EvidenceBundle` + ledger after research+fetch | `eval/freeze.py` writes `bundles/<claim_key>.json`; `run_verification(frozen_bundles=…)` | isolates Analyst/Conflict/Judge changes (MISLEADING/DISPUTED work) |
 | 3 exact | LLM responses too | `CassetteProvider` | regression tests of orchestration, zero variance |
 
@@ -2680,6 +2685,7 @@ providers and backends).
 | LLM_MODEL_FAST | str | `claude-haiku-5-5` | when the provider is openai_compat, set e.g. `llama-3.3-70b-versatile` |
 | LLM_MODEL_SMART | str | `claude-sonnet-5-5` | AUDIT-AGT-F-08; `claude-opus-5-5` opt-in (≈2× cost, §5.6) |
 | AGENT_TIER_CLAIM_EXTRACTOR … AGENT_TIER_VERDICT_JUDGE | `fast\|smart` | §5.3 table | 6 vars |
+| AGENT_MODEL_CLAIM_EXTRACTOR … AGENT_MODEL_VERDICT_JUDGE | str | — (tier model) | 6 vars; per-agent model id on the tier's provider kind; in `settings_fingerprint` when set (wp8.3) |
 | ANTHROPIC_API_KEY | secret | — | |
 | ANTHROPIC_EFFORT_FAST | `low\|medium\|high` | `low` | |
 | ANTHROPIC_EFFORT_SMART | `low\|medium\|high\|xhigh` | `medium` | |
@@ -2794,7 +2800,9 @@ It returns a list of problems; the app factory logs them, and when `ENV=prod` it
   names, tool names, domains, counts, durations, token usage, error kinds, and exception class
   names.
 - `configure_logging` (wp7.4) runs `scrub_text` over every message, arg and extra: secrets, then
-  URLs reduced to `scheme://host[/redacted]` (userinfo dropped), then IPv4/IPv6 → `[ip]`; it sets
+  URLs reduced to `scheme://host[/redacted]` (userinfo dropped), then IPv4/IPv6 → `[ip]`
+  (wp8.5: only candidates `ipaddress` accepts, never PIDs/ports/times; `0.0.0.0`/`::` always
+  kept, loopback kept as a URL host only, so the server's startup line survives); it sets
   `httpx, httpcore, uvicorn.access, hpack, openai, anthropic` to WARNING. LOG-01 also runs
   against the real pipeline in the offline E2E suite.
 - `logging_setup.py` installs a JSON formatter, and a `RedactionFilter` that masks:
@@ -3287,7 +3295,7 @@ cd extension && npm ci && npx tsc --noEmit && npx eslint src && npx vitest run &
 ### 20.4 Docker / Render (WP4)
 - `Dockerfile`: python:3.12-slim with a non-root user. It copies `pyproject.toml` and `src/`,
   then runs `pip install .`, and starts with
-  `CMD ["sh","-c","uvicorn claimtrace_agent.service.app:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"]`
+  `CMD ["sh","-c","uvicorn claimtrace_agent.service.app:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --no-access-log"]`
   (lesson from v1 commit 2dcf25c).
 - `render.yaml`: a web service with `rootDir: agentic`, the docker runtime, `healthCheckPath: /ready`,
   and env vars marked `sync: false` for secrets. It sets `ENV=prod`, `TRUST_PROXY_HEADERS=true`
