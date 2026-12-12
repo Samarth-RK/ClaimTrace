@@ -27,7 +27,7 @@ dev = [
     "respx>=0.21",
     "pytest-socket",
     "freezegun",
-    "ruff>=0.6",
+    "ruff==0.17.7",
     "mypy>=1.11",
     "import-linter>=2.0",
 ]
