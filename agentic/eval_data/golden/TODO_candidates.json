@@ -1,0 +1,335 @@
+{
+  "_README": "NOT GROUND TRUTH. Candidate claims carried over from v1's non-canonical sets (claims_legacy35.json, claims_news.json) that are not already in claims_v1.json. Their v1_label is the label v1 assigned; it has NOT been re-reviewed for v2. load_golden() refuses this file. To promote a candidate, follow eval_data/golden/README.md (Expansion procedure) and move it into claims_extra.json.",
+  "candidates": [
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "false-01",
+      "claim_text": "Vaccines cause autism in children.",
+      "type": "medical",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/MMR_vaccine_and_autism",
+      "cautions": [
+        "v1 README: this legacy claim (or a paraphrase) was used in v1 extraction few-shot examples"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "false-03",
+      "claim_text": "Drinking bleach or chlorine dioxide solution can cure COVID-19.",
+      "type": "medical",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://www.fda.gov/consumers/consumer-updates/danger-dont-drink-miracle-mineral-solution-or-similar-products",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "false-04",
+      "claim_text": "Bill Gates used the COVID-19 vaccination programme to implant trackable microchips in people.",
+      "type": "political",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://www.reuters.com/article/uk-factcheck-gates-microchip-vaccine-idUSKBN23K2VM",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "false-05",
+      "claim_text": "The Great Wall of China is the only man-made structure visible from the Moon with the naked eye.",
+      "type": "scientific",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Great_Wall_of_China",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "false-07",
+      "claim_text": "Antibiotics are an effective treatment for viral infections such as the common cold.",
+      "type": "medical",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Antibiotic_misuse",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "false-08",
+      "claim_text": "Albert Einstein failed mathematics as a student.",
+      "type": "historical",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Albert_Einstein",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "false-09",
+      "claim_text": "Eating carrots gives a person the ability to see in the dark.",
+      "type": "medical",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Carrot#Nutrition",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "verified-02",
+      "claim_text": "Humans landed on the Moon during NASA's Apollo 11 mission in 1969.",
+      "type": "historical",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Apollo_11",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "verified-03",
+      "claim_text": "Atmospheric carbon dioxide concentrations have risen above 400 parts per million.",
+      "type": "scientific",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://climate.nasa.gov/vital-signs/carbon-dioxide/",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "verified-05",
+      "claim_text": "Global average surface temperatures have increased since the pre-industrial era.",
+      "type": "scientific",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://climate.nasa.gov/vital-signs/global-temperature/",
+      "cautions": [
+        "near-duplicate of claims_v1 verified-03 (token Jaccard 0.47); do not add both"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "verified-06",
+      "claim_text": "The Antarctic ozone hole has been recovering after the Montreal Protocol banned ozone-depleting chemicals.",
+      "type": "scientific",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Montreal_Protocol",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "verified-07",
+      "claim_text": "Wearing a seat belt reduces the risk of death in a car crash.",
+      "type": "other",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://www.cdc.gov/transportationsafety/seatbelts/facts.html",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "verified-08",
+      "claim_text": "The United States declared its independence from Great Britain in 1776.",
+      "type": "historical",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/United_States_Declaration_of_Independence",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "disputed-01",
+      "claim_text": "Raising the minimum wage always reduces total employment.",
+      "type": "economic",
+      "v1_label": "DISPUTED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Minimum_wage#Debate_over_consequences",
+      "cautions": [
+        "near-duplicate of claims_v1 disputed-02 (token Jaccard 0.67); do not add both"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "disputed-02",
+      "claim_text": "Moderate alcohol consumption, such as a daily glass of wine, is good for heart health.",
+      "type": "medical",
+      "v1_label": "DISPUTED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Alcohol_and_cardiovascular_disease",
+      "cautions": [
+        "near-duplicate of claims_v1 disputed-06 (token Jaccard 0.53); do not add both"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "disputed-03",
+      "claim_text": "A ketogenic, low-carbohydrate diet is more effective for long-term weight loss than other diets.",
+      "type": "medical",
+      "v1_label": "DISPUTED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Ketogenic_diet#Weight_loss",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "disputed-05",
+      "claim_text": "Moderate coffee consumption lowers the risk of heart disease.",
+      "type": "medical",
+      "v1_label": "DISPUTED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Health_effects_of_coffee",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "disputed-06",
+      "claim_text": "Cutting income tax rates increases total government revenue.",
+      "type": "economic",
+      "v1_label": "DISPUTED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Laffer_curve",
+      "cautions": [
+        "v1 README: this legacy claim (or a paraphrase) was used in v1 extraction few-shot examples"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "disputed-07",
+      "claim_text": "Homework improves academic achievement for primary-school children.",
+      "type": "other",
+      "v1_label": "DISPUTED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Homework#Research",
+      "cautions": [
+        "v1 README: this legacy claim (or a paraphrase) was used in v1 extraction few-shot examples"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "misleading-03",
+      "claim_text": "A study found that people who regularly drink diet soda gain more weight, proving that diet soda causes weight gain.",
+      "type": "medical",
+      "v1_label": "MISLEADING_CONTEXT",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "misleading-05",
+      "claim_text": "Most COVID-19 patients admitted to some hospitals were vaccinated, which proves the vaccines do not work.",
+      "type": "medical",
+      "v1_label": "MISLEADING_CONTEXT",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Base_rate_fallacy",
+      "cautions": [
+        "near-duplicate of claims_v1 misleading-04 (token Jaccard 0.94); do not add both"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "unverifiable-04",
+      "claim_text": "My neighbour secretly won a regional chess championship in 2019.",
+      "type": "other",
+      "v1_label": "UNVERIFIABLE",
+      "source_of_truth_url": "https://example.com/no-such-record",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "unverifiable-05",
+      "claim_text": "The company's chief executive is privately planning to step down next month.",
+      "type": "other",
+      "v1_label": "UNVERIFIABLE",
+      "source_of_truth_url": "https://example.com/unsourced-rumour",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_legacy35.json",
+      "v1_id": "unverifiable-06",
+      "claim_text": "A small, unnamed startup will become the world's most valuable company next year.",
+      "type": "economic",
+      "v1_label": "UNVERIFIABLE",
+      "source_of_truth_url": "https://example.com/speculation",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_news.json",
+      "v1_id": "news-false-01",
+      "claim_text": "The 2020 US presidential election was stolen through widespread voter fraud.",
+      "type": "political",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Attempts_to_overturn_the_2020_United_States_presidential_election",
+      "cautions": [
+        "near-duplicate of claims_v1 false-02 (token Jaccard 0.60); do not add both"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_news.json",
+      "v1_id": "news-false-02",
+      "claim_text": "Wind turbines cause cancer.",
+      "type": "scientific",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Wind_turbine_syndrome",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_news.json",
+      "v1_id": "news-false-03",
+      "claim_text": "Immigrants to the United States commit violent crimes at higher rates than native-born citizens.",
+      "type": "political",
+      "v1_label": "FALSE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Immigration_and_crime",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_news.json",
+      "v1_id": "news-verified-02",
+      "claim_text": "The US Federal Reserve raised interest rates multiple times during 2022 to combat inflation.",
+      "type": "economic",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Federal_funds_rate",
+      "cautions": []
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_news.json",
+      "v1_id": "news-verified-03",
+      "claim_text": "Global average surface temperature has risen since the late 19th century.",
+      "type": "scientific",
+      "v1_label": "VERIFIED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Instrumental_temperature_record",
+      "cautions": [
+        "near-duplicate of claims_v1 verified-03 (token Jaccard 0.69); do not add both"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_news.json",
+      "v1_id": "news-disputed-03",
+      "claim_text": "A universal basic income reduces poverty without reducing employment.",
+      "type": "economic",
+      "v1_label": "DISPUTED",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Universal_basic_income",
+      "cautions": [
+        "near-duplicate of claims_v1 disputed-03 (token Jaccard 0.80); do not add both"
+      ]
+    },
+    {
+      "status": "UNREVIEWED_CANDIDATE",
+      "v1_file": "tests/golden_set/claims_news.json",
+      "v1_id": "news-unverifiable-02",
+      "claim_text": "A government agency is secretly hiding evidence of contact with extraterrestrial life.",
+      "type": "other",
+      "v1_label": "UNVERIFIABLE",
+      "source_of_truth_url": "https://en.wikipedia.org/wiki/Unidentified_flying_object",
+      "cautions": []
+    }
+  ]
+}

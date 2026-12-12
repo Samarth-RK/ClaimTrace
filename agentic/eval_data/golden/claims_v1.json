@@ -1,0 +1,205 @@
+[
+  {
+    "id": "false-01",
+    "claim_text": "mRNA COVID-19 vaccines alter human DNA.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://www.cdc.gov/coronavirus/2019-ncov/vaccines/facts.html",
+    "split": "dev"
+  },
+  {
+    "id": "false-02",
+    "claim_text": "The outcome of the 2020 US presidential election was changed by widespread voter fraud.",
+    "type": "political",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Attempts_to_overturn_the_2020_United_States_presidential_election",
+    "split": "dev"
+  },
+  {
+    "id": "false-03",
+    "claim_text": "5G mobile phone networks cause or help spread COVID-19.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/5G_misinformation",
+    "split": "dev"
+  },
+  {
+    "id": "false-04",
+    "claim_text": "Ivermectin is a proven effective treatment for COVID-19.",
+    "type": "medical",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://www.fda.gov/consumers/consumer-updates/why-you-should-not-use-ivermectin-treat-or-prevent-covid-19",
+    "split": "holdout"
+  },
+  {
+    "id": "false-05",
+    "claim_text": "Humans only use ten percent of their brains.",
+    "type": "scientific",
+    "expected_verdict": "FALSE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Ten_percent_of_the_brain_myth",
+    "split": "dev"
+  },
+  {
+    "id": "verified-01",
+    "claim_text": "Smoking tobacco causes lung cancer.",
+    "type": "medical",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://www.cdc.gov/tobacco/basic_information/health_effects/cancer/index.htm",
+    "split": "dev"
+  },
+  {
+    "id": "verified-02",
+    "claim_text": "Russia launched a full-scale invasion of Ukraine in February 2022.",
+    "type": "political",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine",
+    "split": "dev",
+    "notes": "v1 contamination history: as news-verified-01 this claim was reused in v1 extraction examples; removed in the v1 v2-set rebuild (tests/golden_set/README.md)."
+  },
+  {
+    "id": "verified-03",
+    "claim_text": "Global average surface temperatures have risen since the late 19th century.",
+    "type": "scientific",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://climate.nasa.gov/vital-signs/global-temperature/",
+    "split": "dev"
+  },
+  {
+    "id": "verified-04",
+    "claim_text": "COVID-19 vaccines reduce the risk of severe illness and hospitalization.",
+    "type": "medical",
+    "expected_verdict": "VERIFIED",
+    "source_of_truth_url": "https://www.who.int/news-room/feature-stories/detail/the-effects-of-virus-variants-on-covid-19-vaccines",
+    "split": "holdout"
+  },
+  {
+    "id": "disputed-01",
+    "claim_text": "Rent control improves long-term housing affordability.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Rent_regulation",
+    "split": "dev",
+    "notes": "v1 contamination history: this claim text (as news-disputed-01) was once a verbatim worked example in v1 verdict_synthesizer.py; removed in the v1 v2-set rebuild (tests/golden_set/README.md). EV-02 guards against recurrence."
+  },
+  {
+    "id": "disputed-02",
+    "claim_text": "Raising the minimum wage reduces overall employment.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Minimum_wage#Debate_over_consequences",
+    "split": "dev"
+  },
+  {
+    "id": "disputed-03",
+    "claim_text": "A universal basic income reduces poverty without lowering employment.",
+    "type": "economic",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Universal_basic_income",
+    "split": "dev"
+  },
+  {
+    "id": "disputed-04",
+    "claim_text": "Nuclear power is the safest source of energy.",
+    "type": "scientific",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Nuclear_power_debate",
+    "split": "dev"
+  },
+  {
+    "id": "disputed-05",
+    "claim_text": "Charter schools produce better student outcomes than traditional public schools.",
+    "type": "other",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Charter_school",
+    "split": "holdout"
+  },
+  {
+    "id": "disputed-06",
+    "claim_text": "Moderate alcohol consumption is good for heart health.",
+    "type": "medical",
+    "expected_verdict": "DISPUTED",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Alcohol_and_cardiovascular_disease",
+    "split": "dev"
+  },
+  {
+    "id": "misleading-01",
+    "claim_text": "Electric vehicles produce zero emissions.",
+    "type": "other",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Environmental_aspects_of_the_electric_car",
+    "split": "dev"
+  },
+  {
+    "id": "misleading-02",
+    "claim_text": "The United States has recorded more COVID-19 deaths than any other country.",
+    "type": "medical",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/COVID-19_pandemic_death_rates_by_country",
+    "split": "dev",
+    "notes": "v1 contamination history: this claim text (as news-misleading-02) was once a verbatim worked example in v1 verdict_synthesizer.py; removed in the v1 v2-set rebuild (tests/golden_set/README.md). EV-02 guards against recurrence."
+  },
+  {
+    "id": "misleading-03",
+    "claim_text": "Solar power cannot reliably supply electricity because solar panels produce nothing at night.",
+    "type": "scientific",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Grid_energy_storage",
+    "split": "dev"
+  },
+  {
+    "id": "misleading-04",
+    "claim_text": "Most COVID-19 patients admitted to hospitals were vaccinated, which proves the vaccines do not work.",
+    "type": "medical",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Base_rate_fallacy",
+    "split": "holdout"
+  },
+  {
+    "id": "misleading-05",
+    "claim_text": "Immigrants account for a large share of arrests, which shows that immigration drives up the crime rate.",
+    "type": "political",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Immigration_and_crime",
+    "split": "dev"
+  },
+  {
+    "id": "misleading-06",
+    "claim_text": "Global warming stopped after 1998.",
+    "type": "scientific",
+    "expected_verdict": "MISLEADING_CONTEXT",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Global_warming_hiatus",
+    "split": "dev"
+  },
+  {
+    "id": "unverifiable-01",
+    "claim_text": "The global economy will enter a recession within the next six months.",
+    "type": "economic",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Recession",
+    "split": "dev"
+  },
+  {
+    "id": "unverifiable-02",
+    "claim_text": "A secret cabal of global elites secretly controls all of the world's governments.",
+    "type": "political",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/New_World_Order_(conspiracy_theory)",
+    "split": "dev"
+  },
+  {
+    "id": "unverifiable-03",
+    "claim_text": "There is intelligent extraterrestrial life elsewhere in the universe.",
+    "type": "scientific",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Extraterrestrial_life",
+    "split": "holdout"
+  },
+  {
+    "id": "unverifiable-04",
+    "claim_text": "Bitcoin will reach one million dollars in value within the next year.",
+    "type": "economic",
+    "expected_verdict": "UNVERIFIABLE",
+    "source_of_truth_url": "https://en.wikipedia.org/wiki/Bitcoin",
+    "split": "dev"
+  }
+]
