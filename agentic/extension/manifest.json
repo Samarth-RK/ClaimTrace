@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "ClaimTrace Agentic",
+  "description": "Fact-check highlighted text with a team of research agents, and watch them work.",
+  "version": "2.0.0",
+  "minimum_chrome_version": "110",
+  "permissions": ["activeTab", "contextMenus", "storage", "scripting"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Verify selection with ClaimTrace"
+  },
+  "options_ui": {
+    "page": "options/index.html",
+    "open_in_tab": false
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none';"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["sidebar/index.html", "assets/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

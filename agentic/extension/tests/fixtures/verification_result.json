@@ -1,0 +1,390 @@
+{
+ "request_id": "7f1c2b9e4d3a4c55",
+ "source_url": "https://news.example.com/article/123",
+ "claims_processed": 2,
+ "verdicts": [
+  {
+   "claim_id": "c1",
+   "claim_text": "Country Z produces more solar power than any other nation.",
+   "verdict": "VERIFIED",
+   "confidence": 0.71,
+   "verdict_rule": "VERIFIED: support_score(0.67) >= 0.6 AND contradiction_score(0.00) < 0.2",
+   "reasoning_chain": {
+    "step_extraction": "Claim extracted verbatim from the selection.",
+    "step_retrieval": "4 searches (1 counter, 1 context) over 1 round(s); 17 sources registered, 6 selected",
+    "step_ranking": "Top 3 sources by composite score: S1 (9.2), S2 (8.8), S4 (8.1)",
+    "step_context": "No context gap detected",
+    "step_conflict": "No intra-claim conflict (audit gate not met)",
+    "step_metrics": "support 0.67, contradiction 0.00, avg score 8.4",
+    "step_verdict": "Judge selected VERIFIED.",
+    "arbiter_note": null
+   },
+   "sources": [
+    {
+     "source_id": "S1",
+     "url": "https://iea.org/report/s1",
+     "title": "iea.org report on solar output",
+     "snippet": "Snippet text from the search result.",
+     "domain": "iea.org",
+     "published_at": "2025-06-01T00:00:00Z",
+     "retrieved_at": "2026-12-11T10:00:00Z",
+     "credibility_score": 8.5,
+     "relevance_score": 9.0,
+     "recency_score": 9.5,
+     "composite_score": 8.6,
+     "role": "SUPPORTING",
+     "core_stance": "SUPPORTING",
+     "recency_estimated": false,
+     "summary": "Page window summary for display.",
+     "domain_unknown": false,
+     "credibility_tier": "tier1_official",
+     "evidence_quote": "Country Z generated 584 TWh of solar electricity in 2025, the most of any country.",
+     "stance_rationale": "The quoted passage states the figure directly."
+    },
+    {
+     "source_id": "S2",
+     "url": "https://irena.org/report/s2",
+     "title": "irena.org report on solar output",
+     "snippet": "Snippet text from the search result.",
+     "domain": "irena.org",
+     "published_at": "2025-06-01T00:00:00Z",
+     "retrieved_at": "2026-12-11T10:00:00Z",
+     "credibility_score": 8.5,
+     "relevance_score": 9.0,
+     "recency_score": 9.5,
+     "composite_score": 8.6,
+     "role": "SUPPORTING",
+     "core_stance": "SUPPORTING",
+     "recency_estimated": false,
+     "summary": "Page window summary for display.",
+     "domain_unknown": false,
+     "credibility_tier": "tier1_official",
+     "evidence_quote": "Country Z leads global solar generation.",
+     "stance_rationale": "The quoted passage states the figure directly."
+    },
+    {
+     "source_id": "S4",
+     "url": "https://reuters.com/report/s4",
+     "title": "reuters.com report on solar output",
+     "snippet": "Snippet text from the search result.",
+     "domain": "reuters.com",
+     "published_at": "2025-06-01T00:00:00Z",
+     "retrieved_at": "2026-12-11T10:00:00Z",
+     "credibility_score": 7.5,
+     "relevance_score": 9.0,
+     "recency_score": 9.5,
+     "composite_score": 7.9,
+     "role": "NEUTRAL",
+     "core_stance": "NEUTRAL",
+     "recency_estimated": false,
+     "summary": "Page window summary for display.",
+     "domain_unknown": false,
+     "credibility_tier": "tier1_official",
+     "evidence_quote": "",
+     "stance_rationale": "The quoted passage states the figure directly."
+    }
+   ],
+   "context_gap": null,
+   "error_flag": null,
+   "claim_type": "economic",
+   "verdict_basis": "evidence_supports",
+   "checkability": "checkable",
+   "advisory_verdict": "VERIFIED",
+   "rule_agrees": true,
+   "floor_applied": false,
+   "confidence_source": "calibrated_llm",
+   "judge_reasoning": "Judge reasoning for c1: the cited sources S1 and S2 show this.",
+   "missing_context": null,
+   "metrics": {
+    "claim_id": "c1",
+    "source_count": 3,
+    "support_count": 2,
+    "contradict_count": 0,
+    "neutral_count": 1,
+    "support_score": 0.6666666666666666,
+    "contradiction_score": 0.0,
+    "core_support_score": 0.6666666666666666,
+    "core_contradiction_score": 0.0,
+    "context_risk": 0.0,
+    "intra_conflict_severity": 0.0,
+    "max_cross_conflict_severity": 0.0,
+    "avg_credibility": 8.4,
+    "agreement_factor": 1.0,
+    "confidence": 0.84,
+    "any_domain_unknown": false,
+    "true_premise_signal": false
+   },
+   "context": {
+    "present": false,
+    "archetype": null,
+    "severity": 0.0,
+    "missing_context": null,
+    "grounding_source_ids": [],
+    "grounded": false
+   },
+   "intra_conflict": {
+    "claim_id": "c1",
+    "audited": false,
+    "intra_conflict": false,
+    "severity": 0.0,
+    "kind": null,
+    "conflict_pairs": [],
+    "leaning": null,
+    "adjudication_note": null,
+    "adjudication_source_ids": []
+   },
+   "queries": [
+    {
+     "query": "Country Z solar generation 2025",
+     "purpose": "direct",
+     "backend": "serper",
+     "result_count": 8,
+     "new_source_ids": [
+      "S1"
+     ],
+     "issued_by": "researcher",
+     "round": 1,
+     "error": null,
+     "snapshot_hit": null
+    },
+    {
+     "query": "largest solar producer not Country Z",
+     "purpose": "counter",
+     "backend": "serper",
+     "result_count": 8,
+     "new_source_ids": [
+      "S1"
+     ],
+     "issued_by": "researcher",
+     "round": 1,
+     "error": null,
+     "snapshot_hit": null
+    }
+   ],
+   "research_rounds": 1,
+   "degradations": [],
+   "consistency_warnings": []
+  },
+  {
+   "claim_id": "c2",
+   "claim_text": "Country Z's solar output proves its grid is the cleanest in the world.",
+   "verdict": "MISLEADING_CONTEXT",
+   "confidence": 0.64,
+   "verdict_rule": "FALSE: contradiction_score(0.67) >= 0.6 AND support_score(0.00) < 0.2",
+   "reasoning_chain": {
+    "step_extraction": "Claim extracted verbatim from the selection.",
+    "step_retrieval": "4 searches (1 counter, 1 context) over 1 round(s); 17 sources registered, 6 selected",
+    "step_ranking": "Top 3 sources by composite score: S1 (9.2), S2 (8.8), S4 (8.1)",
+    "step_context": "No context gap detected",
+    "step_conflict": "No intra-claim conflict (audit gate not met)",
+    "step_metrics": "support 0.67, contradiction 0.00, avg score 8.4",
+    "step_verdict": "Judge selected MISLEADING_CONTEXT.",
+    "arbiter_note": null
+   },
+   "sources": [
+    {
+     "source_id": "S1",
+     "url": "https://iea.org/report/s1",
+     "title": "iea.org report on solar output",
+     "snippet": "Snippet text from the search result.",
+     "domain": "iea.org",
+     "published_at": "2025-06-01T00:00:00Z",
+     "retrieved_at": "2026-12-11T10:00:00Z",
+     "credibility_score": 8.5,
+     "relevance_score": 9.0,
+     "recency_score": 9.5,
+     "composite_score": 8.6,
+     "role": "NEUTRAL",
+     "core_stance": "SUPPORTING",
+     "recency_estimated": false,
+     "summary": "Page window summary for display.",
+     "domain_unknown": false,
+     "credibility_tier": "tier1_official",
+     "evidence_quote": "Country Z added 217 GW of solar capacity in 2025.",
+     "stance_rationale": "The quoted passage states the figure directly."
+    },
+    {
+     "source_id": "S3",
+     "url": "https://ourworldindata.org/report/s3",
+     "title": "ourworldindata.org report on solar output",
+     "snippet": "Snippet text from the search result.",
+     "domain": "ourworldindata.org",
+     "published_at": "2025-06-01T00:00:00Z",
+     "retrieved_at": "2026-12-11T10:00:00Z",
+     "credibility_score": 8.5,
+     "relevance_score": 9.0,
+     "recency_score": 9.5,
+     "composite_score": 8.6,
+     "role": "CONTRADICTING",
+     "core_stance": "NEUTRAL",
+     "recency_estimated": false,
+     "summary": "Page window summary for display.",
+     "domain_unknown": false,
+     "credibility_tier": "tier1_official",
+     "evidence_quote": "Coal still supplied 58% of Country Z's electricity.",
+     "stance_rationale": "The quoted passage states the figure directly."
+    },
+    {
+     "source_id": "S4",
+     "url": "https://carbonbrief.org/report/s4",
+     "title": "carbonbrief.org report on solar output",
+     "snippet": "Snippet text from the search result.",
+     "domain": "carbonbrief.org",
+     "published_at": "2025-06-01T00:00:00Z",
+     "retrieved_at": "2026-12-11T10:00:00Z",
+     "credibility_score": 8.5,
+     "relevance_score": 9.0,
+     "recency_score": 9.5,
+     "composite_score": 8.6,
+     "role": "CONTRADICTING",
+     "core_stance": "SUPPORTING",
+     "recency_estimated": false,
+     "summary": "Page window summary for display.",
+     "domain_unknown": false,
+     "credibility_tier": "tier1_official",
+     "evidence_quote": "Despite record solar, grid intensity remains above 500 gCO2/kWh.",
+     "stance_rationale": "The quoted passage states the figure directly."
+    }
+   ],
+   "context_gap": "Context missing: Total solar output does not measure grid cleanliness; Country Z's grid is majority coal (S4).",
+   "error_flag": null,
+   "claim_type": "economic",
+   "verdict_basis": "true_but_incomplete",
+   "checkability": "checkable",
+   "advisory_verdict": "FALSE",
+   "rule_agrees": false,
+   "floor_applied": false,
+   "confidence_source": "calibrated_llm",
+   "judge_reasoning": "Judge reasoning for c2: the cited sources S1 and S2 show this.",
+   "missing_context": "Context missing: Total solar output does not measure grid cleanliness; Country Z's grid is majority coal (S4).",
+   "metrics": {
+    "claim_id": "c2",
+    "source_count": 3,
+    "support_count": 0,
+    "contradict_count": 2,
+    "neutral_count": 1,
+    "support_score": 0.0,
+    "contradiction_score": 0.6666666666666666,
+    "core_support_score": 0.67,
+    "core_contradiction_score": 0.0,
+    "context_risk": 0.8,
+    "intra_conflict_severity": 0.0,
+    "max_cross_conflict_severity": 0.0,
+    "avg_credibility": 8.1,
+    "agreement_factor": 0.6,
+    "confidence": 0.49,
+    "any_domain_unknown": false,
+    "true_premise_signal": true
+   },
+   "context": {
+    "present": true,
+    "archetype": "unsupported_implication",
+    "severity": 0.8,
+    "missing_context": "Context missing: Total solar output does not measure grid cleanliness; Country Z's grid is majority coal (S4).",
+    "grounding_source_ids": [
+     "S4"
+    ],
+    "grounded": true
+   },
+   "intra_conflict": {
+    "claim_id": "c2",
+    "audited": false,
+    "intra_conflict": false,
+    "severity": 0.0,
+    "kind": null,
+    "conflict_pairs": [],
+    "leaning": null,
+    "adjudication_note": null,
+    "adjudication_source_ids": []
+   },
+   "queries": [
+    {
+     "query": "Country Z grid carbon intensity",
+     "purpose": "official",
+     "backend": "serper",
+     "result_count": 8,
+     "new_source_ids": [
+      "S1"
+     ],
+     "issued_by": "researcher",
+     "round": 1,
+     "error": null,
+     "snapshot_hit": null
+    },
+    {
+     "query": "Country Z solar per capita share coal",
+     "purpose": "context",
+     "backend": null,
+     "result_count": 0,
+     "new_source_ids": [],
+     "issued_by": "researcher",
+     "round": 1,
+     "error": "timeout",
+     "snapshot_hit": null
+    },
+    {
+     "query": "Country Z electricity mix coal share 2025",
+     "purpose": "followup",
+     "backend": "serper",
+     "result_count": 8,
+     "new_source_ids": [
+      "S1"
+     ],
+     "issued_by": "researcher",
+     "round": 2,
+     "error": null,
+     "snapshot_hit": null
+    }
+   ],
+   "research_rounds": 2,
+   "degradations": [
+    "search_fallback_used"
+   ],
+   "consistency_warnings": []
+  }
+ ],
+ "inter_claim_conflicts": [],
+ "pipeline_duration_ms": 41230,
+ "cache_hit": false,
+ "timestamp": "2026-12-11T10:00:41Z",
+ "schema_version": "agentic-1",
+ "prompt_version": "p2.0.0",
+ "trace": {
+  "llm_calls": 13,
+  "tool_calls": 22,
+  "usage": {
+   "input_tokens": 61234,
+   "output_tokens": 8123,
+   "cache_read_tokens": 40210,
+   "cache_write_tokens": 9100
+  },
+  "estimated_cost_usd": 0.21,
+  "agent_runs": [
+   {
+    "agent": "claim_extractor",
+    "claim_id": null,
+    "round": 1,
+    "status": "completed",
+    "turns": 1,
+    "tool_calls": 1,
+    "usage": {
+     "input_tokens": 2100,
+     "output_tokens": 310,
+     "cache_read_tokens": 0,
+     "cache_write_tokens": 0
+    },
+    "duration_ms": 2400,
+    "model": "anthropic:claude-opus-5-5",
+    "failure_reason": null
+   }
+  ],
+  "event_count": 108,
+  "degradations": [
+   "search_fallback_used"
+  ],
+  "models": {
+   "fast": "anthropic:claude-haiku-5-5",
+   "smart": "anthropic:claude-opus-5-5"
+  }
+ }
+}

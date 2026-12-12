@@ -1,0 +1,2269 @@
+[
+ {
+  "seq": 0,
+  "ts": "2026-12-11T10:00:00.150Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "run_started",
+  "stage": "intake",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "text_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "text_len": 112,
+   "source_host": "news.example.com",
+   "schema_version": "agentic-1",
+   "prompt_version": "p2.0.0",
+   "models": {
+    "fast": "anthropic:claude-haiku-5-5",
+    "smart": "anthropic:claude-opus-5-5"
+   }
+  }
+ },
+ {
+  "seq": 1,
+  "ts": "2026-12-11T10:00:00.300Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "intake",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "intake",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 2,
+  "ts": "2026-12-11T10:00:00.450Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "intake",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "intake",
+   "status": "ok",
+   "duration_ms": 12,
+   "detail": null
+  }
+ },
+ {
+  "seq": 3,
+  "ts": "2026-12-11T10:00:00.600Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "extraction",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "extraction",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 4,
+  "ts": "2026-12-11T10:00:00.750Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "extraction",
+  "agent": "claim_extractor",
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "claim_extractor",
+   "tier": "smart",
+   "model": "anthropic:claude-opus-5-5",
+   "max_turns": 3,
+   "round": 1
+  }
+ },
+ {
+  "seq": 5,
+  "ts": "2026-12-11T10:00:02.550Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "extraction",
+  "agent": "claim_extractor",
+  "claim_id": null,
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-opus-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_claims"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 6,
+  "ts": "2026-12-11T10:00:02.700Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "extraction",
+  "agent": "claim_extractor",
+  "claim_id": null,
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_claims",
+   "call_id": "toolu_x1",
+   "args_preview": {
+    "keys": [
+     "claims"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 7,
+  "ts": "2026-12-11T10:00:03.340Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "extraction",
+  "agent": "claim_extractor",
+  "claim_id": null,
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_claims",
+   "call_id": "toolu_x1",
+   "ok": true,
+   "summary": "2 claims accepted",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 8,
+  "ts": "2026-12-11T10:00:03.490Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "extraction",
+  "agent": "claim_extractor",
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 1,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_claims",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 9,
+  "ts": "2026-12-11T10:00:03.640Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "extraction",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "extraction",
+   "status": "ok",
+   "duration_ms": 2400,
+   "detail": null
+  }
+ },
+ {
+  "seq": 10,
+  "ts": "2026-12-11T10:00:03.790Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "claims_extracted",
+  "stage": "extraction",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "claims": [
+    {
+     "id": "c1",
+     "text": "Country Z produces more solar power than any other nation.",
+     "type": "economic",
+     "checkability_hint": "checkable",
+     "has_implied_conclusion": false
+    },
+    {
+     "id": "c2",
+     "text": "Country Z's solar output proves its grid is the cleanest in the world.",
+     "type": "economic",
+     "checkability_hint": "checkable",
+     "has_implied_conclusion": true
+    }
+   ]
+  }
+ },
+ {
+  "seq": 11,
+  "ts": "2026-12-11T10:00:03.940Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "research",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "research",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 12,
+  "ts": "2026-12-11T10:00:04.090Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "researcher",
+   "tier": "fast",
+   "model": "anthropic:claude-haiku-5-5",
+   "max_turns": 8,
+   "round": 1
+  }
+ },
+ {
+  "seq": 13,
+  "ts": "2026-12-11T10:00:04.240Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "research",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 14,
+  "ts": "2026-12-11T10:00:04.390Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "researcher",
+   "tier": "fast",
+   "model": "anthropic:claude-haiku-5-5",
+   "max_turns": 8,
+   "round": 1
+  }
+ },
+ {
+  "seq": 15,
+  "ts": "2026-12-11T10:00:06.190Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "web_search",
+    "web_search"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 16,
+  "ts": "2026-12-11T10:00:06.340Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c1a",
+   "args_preview": {
+    "query": "Country Z solar generation 2025 TWh ranking",
+    "purpose": "direct"
+   }
+  }
+ },
+ {
+  "seq": 17,
+  "ts": "2026-12-11T10:00:06.490Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c1b",
+   "args_preview": {
+    "query": "country with largest solar power output not Country Z",
+    "purpose": "counter"
+   }
+  }
+ },
+ {
+  "seq": 18,
+  "ts": "2026-12-11T10:00:07.130Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c1a",
+   "ok": true,
+   "summary": "8 results, 6 new sources (S1-S6)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 19,
+  "ts": "2026-12-11T10:00:07.770Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c1b",
+   "ok": true,
+   "summary": "7 results, 3 new sources (S7-S9)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 20,
+  "ts": "2026-12-11T10:00:09.570Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "web_search",
+    "web_search"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 21,
+  "ts": "2026-12-11T10:00:09.720Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c2a",
+   "args_preview": {
+    "query": "Country Z grid carbon intensity",
+    "purpose": "official"
+   }
+  }
+ },
+ {
+  "seq": 22,
+  "ts": "2026-12-11T10:00:09.870Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c2b",
+   "args_preview": {
+    "query": "Country Z solar per capita share of electricity coal",
+    "purpose": "context"
+   }
+  }
+ },
+ {
+  "seq": 23,
+  "ts": "2026-12-11T10:00:10.510Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c2a",
+   "ok": true,
+   "summary": "6 results, 5 new sources (S1-S5)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 24,
+  "ts": "2026-12-11T10:00:11.150Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c2b",
+   "ok": false,
+   "summary": "search backend timeout; fallback used",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 25,
+  "ts": "2026-12-11T10:00:12.950Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "lookup_source_credibility",
+    "fetch_page"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 26,
+  "ts": "2026-12-11T10:00:13.100Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "lookup_source_credibility",
+   "call_id": "toolu_c1c",
+   "args_preview": {
+    "domains": [
+     "iea.org",
+     "irena.org"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 27,
+  "ts": "2026-12-11T10:00:13.740Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "lookup_source_credibility",
+   "call_id": "toolu_c1c",
+   "ok": true,
+   "summary": "2 domains scored",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 28,
+  "ts": "2026-12-11T10:00:13.890Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "fetch_page",
+   "call_id": "toolu_c1d",
+   "args_preview": {
+    "source_id": "S1"
+   }
+  }
+ },
+ {
+  "seq": 29,
+  "ts": "2026-12-11T10:00:14.530Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "fetch_page",
+   "call_id": "toolu_c1d",
+   "ok": true,
+   "summary": "fetched 3,812 chars",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 30,
+  "ts": "2026-12-11T10:00:16.330Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 3,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_evidence"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 31,
+  "ts": "2026-12-11T10:00:16.480Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 3,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c1e",
+   "args_preview": {
+    "keys": [
+     "counter_evidence_found",
+     "coverage_notes",
+     "selected_source_ids"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 32,
+  "ts": "2026-12-11T10:00:17.120Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": 3,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c1e",
+   "ok": true,
+   "summary": "6 sources selected",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 33,
+  "ts": "2026-12-11T10:00:17.270Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 3,
+   "tool_calls": 5,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_evidence",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 34,
+  "ts": "2026-12-11T10:00:17.420Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "research",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "research",
+   "status": "ok",
+   "duration_ms": 9100,
+   "detail": null
+  }
+ },
+ {
+  "seq": 35,
+  "ts": "2026-12-11T10:00:17.570Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "degradation",
+  "stage": "research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "flag": "search_fallback_used",
+   "detail": "serper timed out; tavily used"
+  }
+ },
+ {
+  "seq": 36,
+  "ts": "2026-12-11T10:00:19.370Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "fetch_page",
+    "submit_evidence"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 37,
+  "ts": "2026-12-11T10:00:19.520Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "fetch_page",
+   "call_id": "toolu_c2c",
+   "args_preview": {
+    "source_id": "S3"
+   }
+  }
+ },
+ {
+  "seq": 38,
+  "ts": "2026-12-11T10:00:20.160Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "fetch_page",
+   "call_id": "toolu_c2c",
+   "ok": false,
+   "summary": "fetch blocked (403)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 39,
+  "ts": "2026-12-11T10:00:20.310Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c2d",
+   "args_preview": {
+    "keys": [
+     "counter_evidence_found",
+     "coverage_notes",
+     "selected_source_ids"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 40,
+  "ts": "2026-12-11T10:00:20.950Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c2d",
+   "ok": false,
+   "summary": "invalid arguments",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 41,
+  "ts": "2026-12-11T10:00:21.100Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "validation_error",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "message": "selected_source_ids.0: unknown source id S12",
+   "final_turn": false
+  }
+ },
+ {
+  "seq": 42,
+  "ts": "2026-12-11T10:00:22.900Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 3,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_evidence"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 43,
+  "ts": "2026-12-11T10:00:23.050Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 3,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c2e",
+   "args_preview": {
+    "keys": [
+     "counter_evidence_found",
+     "coverage_notes",
+     "selected_source_ids"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 44,
+  "ts": "2026-12-11T10:00:23.690Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 3,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c2e",
+   "ok": true,
+   "summary": "4 sources selected",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 45,
+  "ts": "2026-12-11T10:00:23.840Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 3,
+   "tool_calls": 4,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_evidence",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 46,
+  "ts": "2026-12-11T10:00:23.990Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "research",
+   "status": "partial",
+   "duration_ms": 11200,
+   "detail": "search_fallback_used"
+  }
+ },
+ {
+  "seq": 47,
+  "ts": "2026-12-11T10:00:24.140Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "sources_selected",
+  "stage": "research",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "round": 1,
+   "source_ids": [
+    "S1",
+    "S2",
+    "S4",
+    "S7",
+    "S8",
+    "S9"
+   ],
+   "domains": [
+    "iea.org",
+    "irena.org",
+    "reuters.com",
+    "bloomberg.com",
+    "ember-energy.org",
+    "nature.com"
+   ],
+   "counter_evidence_found": true,
+   "dropped_low_credibility": 1
+  }
+ },
+ {
+  "seq": 48,
+  "ts": "2026-12-11T10:00:24.290Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "sources_selected",
+  "stage": "research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "round": 1,
+   "source_ids": [
+    "S1",
+    "S2",
+    "S3",
+    "S4"
+   ],
+   "domains": [
+    "iea.org",
+    "ourworldindata.org",
+    "carbonbrief.org",
+    "reuters.com"
+   ],
+   "counter_evidence_found": false,
+   "dropped_low_credibility": 0
+  }
+ },
+ {
+  "seq": 49,
+  "ts": "2026-12-11T10:00:24.440Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "analysis",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "analysis",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 50,
+  "ts": "2026-12-11T10:00:24.590Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "evidence_analyst",
+   "tier": "smart",
+   "model": "anthropic:claude-opus-5-5",
+   "max_turns": 3,
+   "round": 1
+  }
+ },
+ {
+  "seq": 51,
+  "ts": "2026-12-11T10:00:26.390Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-opus-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_assessment"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 52,
+  "ts": "2026-12-11T10:00:26.540Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_assessment",
+   "call_id": "toolu_c1an",
+   "args_preview": {
+    "keys": [
+     "assessments",
+     "context"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 53,
+  "ts": "2026-12-11T10:00:27.180Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_assessment",
+   "call_id": "toolu_c1an",
+   "ok": true,
+   "summary": "assessed sources",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 54,
+  "ts": "2026-12-11T10:00:27.330Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 1,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_assessment",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 55,
+  "ts": "2026-12-11T10:00:27.480Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "analysis",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "analysis",
+   "status": "ok",
+   "duration_ms": 6100,
+   "detail": null
+  }
+ },
+ {
+  "seq": 56,
+  "ts": "2026-12-11T10:00:27.630Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "analysis",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "analysis",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 57,
+  "ts": "2026-12-11T10:00:27.780Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "evidence_analyst",
+   "tier": "smart",
+   "model": "anthropic:claude-opus-5-5",
+   "max_turns": 3,
+   "round": 1
+  }
+ },
+ {
+  "seq": 58,
+  "ts": "2026-12-11T10:00:29.580Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-opus-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_assessment"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 59,
+  "ts": "2026-12-11T10:00:29.730Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_assessment",
+   "call_id": "toolu_c2an",
+   "args_preview": {
+    "keys": [
+     "assessments",
+     "context"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 60,
+  "ts": "2026-12-11T10:00:30.370Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_assessment",
+   "call_id": "toolu_c2an",
+   "ok": true,
+   "summary": "assessed sources",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 61,
+  "ts": "2026-12-11T10:00:30.520Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "analysis",
+  "agent": "evidence_analyst",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 1,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_assessment",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 62,
+  "ts": "2026-12-11T10:00:30.670Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "analysis",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "analysis",
+   "status": "ok",
+   "duration_ms": 6100,
+   "detail": null
+  }
+ },
+ {
+  "seq": 63,
+  "ts": "2026-12-11T10:00:30.820Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "conflict_audit",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "conflict_audit",
+   "status": "skipped",
+   "duration_ms": null,
+   "detail": "gate: no opposing high-credibility pair"
+  }
+ },
+ {
+  "seq": 64,
+  "ts": "2026-12-11T10:00:30.970Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "cross_claim_audit",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "cross_claim_audit",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 65,
+  "ts": "2026-12-11T10:00:31.120Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "cross_claim_audit",
+  "agent": "cross_claim_auditor",
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "cross_claim_auditor",
+   "tier": "fast",
+   "model": "anthropic:claude-haiku-5-5",
+   "max_turns": 3,
+   "round": 1
+  }
+ },
+ {
+  "seq": 66,
+  "ts": "2026-12-11T10:00:32.920Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "cross_claim_audit",
+  "agent": "cross_claim_auditor",
+  "claim_id": null,
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_cross_conflicts"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 67,
+  "ts": "2026-12-11T10:00:33.070Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "cross_claim_audit",
+  "agent": "cross_claim_auditor",
+  "claim_id": null,
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_cross_conflicts",
+   "call_id": "toolu_xc",
+   "args_preview": {
+    "keys": [
+     "conflicts"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 68,
+  "ts": "2026-12-11T10:00:33.710Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "cross_claim_audit",
+  "agent": "cross_claim_auditor",
+  "claim_id": null,
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_cross_conflicts",
+   "call_id": "toolu_xc",
+   "ok": true,
+   "summary": "0 conflicts",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 69,
+  "ts": "2026-12-11T10:00:33.860Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "cross_claim_audit",
+  "agent": "cross_claim_auditor",
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 1,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_cross_conflicts",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 70,
+  "ts": "2026-12-11T10:00:34.010Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "cross_claim_audit",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "cross_claim_audit",
+   "status": "ok",
+   "duration_ms": 2100,
+   "detail": null
+  }
+ },
+ {
+  "seq": 71,
+  "ts": "2026-12-11T10:00:34.160Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "judgement",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "judgement",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 72,
+  "ts": "2026-12-11T10:00:34.310Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "verdict_judge",
+   "tier": "smart",
+   "model": "anthropic:claude-opus-5-5",
+   "max_turns": 3,
+   "round": 1
+  }
+ },
+ {
+  "seq": 73,
+  "ts": "2026-12-11T10:00:34.460Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "judgement",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "judgement",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 74,
+  "ts": "2026-12-11T10:00:34.610Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "verdict_judge",
+   "tier": "smart",
+   "model": "anthropic:claude-opus-5-5",
+   "max_turns": 3,
+   "round": 1
+  }
+ },
+ {
+  "seq": 75,
+  "ts": "2026-12-11T10:00:36.410Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-opus-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_verdict"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 76,
+  "ts": "2026-12-11T10:00:36.560Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_verdict",
+   "call_id": "toolu_j1",
+   "args_preview": {
+    "keys": [
+     "checkability",
+     "confidence",
+     "key_source_ids",
+     "reasoning",
+     "verdict",
+     "verdict_basis"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 77,
+  "ts": "2026-12-11T10:00:37.200Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c1",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_verdict",
+   "call_id": "toolu_j1",
+   "ok": true,
+   "summary": "VERIFIED (evidence_supports)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 78,
+  "ts": "2026-12-11T10:00:37.350Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 1,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_verdict",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 79,
+  "ts": "2026-12-11T10:00:37.500Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "judgement",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "judgement",
+   "status": "ok",
+   "duration_ms": 4300,
+   "detail": null
+  }
+ },
+ {
+  "seq": 80,
+  "ts": "2026-12-11T10:00:37.650Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "claim_verdict",
+  "stage": "assembly",
+  "agent": null,
+  "claim_id": "c1",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "claim_id": "c1",
+   "verdict": "VERIFIED",
+   "verdict_basis": "evidence_supports",
+   "confidence": 0.71,
+   "floor_applied": false,
+   "rule_agrees": true,
+   "error_flag": null
+  }
+ },
+ {
+  "seq": 81,
+  "ts": "2026-12-11T10:00:39.450Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-opus-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "request_more_research"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 82,
+  "ts": "2026-12-11T10:00:39.600Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "request_more_research",
+   "call_id": "toolu_j2",
+   "args_preview": {
+    "keys": [
+     "missing",
+     "suggested_queries",
+     "target"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 83,
+  "ts": "2026-12-11T10:00:40.240Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "request_more_research",
+   "call_id": "toolu_j2",
+   "ok": true,
+   "summary": "research requested (context)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 84,
+  "ts": "2026-12-11T10:00:40.390Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 1,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "request_more_research",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 85,
+  "ts": "2026-12-11T10:00:40.540Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "research_requested",
+  "stage": "re_research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "round": 2,
+   "target": "context",
+   "missing": "Share of coal in Country Z's electricity mix versus other large grids.",
+   "suggested_queries": [
+    "Country Z electricity mix coal share 2025"
+   ],
+   "granted": true
+  }
+ },
+ {
+  "seq": 86,
+  "ts": "2026-12-11T10:00:40.690Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "re_research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "re_research",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 87,
+  "ts": "2026-12-11T10:00:40.840Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "researcher",
+   "tier": "fast",
+   "model": "anthropic:claude-haiku-5-5",
+   "max_turns": 8,
+   "round": 2
+  }
+ },
+ {
+  "seq": 88,
+  "ts": "2026-12-11T10:00:42.640Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "web_search"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 89,
+  "ts": "2026-12-11T10:00:42.790Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c2r",
+   "args_preview": {
+    "query": "Country Z electricity mix coal share 2025",
+    "purpose": "followup"
+   }
+  }
+ },
+ {
+  "seq": 90,
+  "ts": "2026-12-11T10:00:43.430Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "web_search",
+   "call_id": "toolu_c2r",
+   "ok": true,
+   "summary": "7 results, 2 new sources (S6-S7)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 91,
+  "ts": "2026-12-11T10:00:45.230Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-haiku-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_evidence"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 92,
+  "ts": "2026-12-11T10:00:45.380Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c2s",
+   "args_preview": {
+    "keys": [
+     "counter_evidence_found",
+     "coverage_notes",
+     "selected_source_ids"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 93,
+  "ts": "2026-12-11T10:00:46.020Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": 2,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_evidence",
+   "call_id": "toolu_c2s",
+   "ok": true,
+   "summary": "5 sources selected",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 94,
+  "ts": "2026-12-11T10:00:46.170Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "re_research",
+  "agent": "researcher",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 2,
+   "tool_calls": 2,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_evidence",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 95,
+  "ts": "2026-12-11T10:00:46.320Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "re_research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "re_research",
+   "status": "ok",
+   "duration_ms": 7400,
+   "detail": null
+  }
+ },
+ {
+  "seq": 96,
+  "ts": "2026-12-11T10:00:46.470Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "sources_selected",
+  "stage": "re_research",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "round": 2,
+   "source_ids": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S6"
+   ],
+   "domains": [
+    "iea.org",
+    "ourworldindata.org",
+    "carbonbrief.org",
+    "reuters.com",
+    "ember-energy.org"
+   ],
+   "counter_evidence_found": true,
+   "dropped_low_credibility": 0
+  }
+ },
+ {
+  "seq": 97,
+  "ts": "2026-12-11T10:00:46.620Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "budget_warning",
+  "stage": "judgement",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "dimension": "tokens",
+   "used": 160000.0,
+   "limit": 200000.0
+  }
+ },
+ {
+  "seq": 98,
+  "ts": "2026-12-11T10:00:46.770Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_started",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "agent": "verdict_judge",
+   "tier": "smart",
+   "model": "anthropic:claude-opus-5-5",
+   "max_turns": 3,
+   "round": 2
+  }
+ },
+ {
+  "seq": 99,
+  "ts": "2026-12-11T10:00:48.570Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "llm_call",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "model": "anthropic:claude-opus-5-5",
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2100,
+    "output_tokens": 310,
+    "cache_read_tokens": 1500,
+    "cache_write_tokens": 0
+   },
+   "latency_ms": 1800,
+   "tool_call_names": [
+    "submit_verdict"
+   ],
+   "forced": false,
+   "downgraded": false
+  }
+ },
+ {
+  "seq": 100,
+  "ts": "2026-12-11T10:00:48.720Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_call",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_verdict",
+   "call_id": "toolu_j3",
+   "args_preview": {
+    "keys": [
+     "checkability",
+     "confidence",
+     "key_source_ids",
+     "missing_context",
+     "reasoning",
+     "verdict",
+     "verdict_basis"
+    ]
+   }
+  }
+ },
+ {
+  "seq": 101,
+  "ts": "2026-12-11T10:00:49.360Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "tool_result",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": 1,
+  "visibility": "public",
+  "data": {
+   "tool": "submit_verdict",
+   "call_id": "toolu_j3",
+   "ok": true,
+   "summary": "MISLEADING_CONTEXT (true_but_incomplete)",
+   "latency_ms": 640,
+   "skipped": false
+  }
+ },
+ {
+  "seq": 102,
+  "ts": "2026-12-11T10:00:49.510Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "agent_finished",
+  "stage": "judgement",
+  "agent": "verdict_judge",
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "status": "completed",
+   "turns": 1,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 4200,
+    "output_tokens": 620,
+    "cache_read_tokens": 3000,
+    "cache_write_tokens": 0
+   },
+   "duration_ms": 5200,
+   "failure_reason": null,
+   "terminal_tool": "submit_verdict",
+   "lenient_text_submit": false
+  }
+ },
+ {
+  "seq": 103,
+  "ts": "2026-12-11T10:00:49.660Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "judgement",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "judgement",
+   "status": "ok",
+   "duration_ms": 12100,
+   "detail": null
+  }
+ },
+ {
+  "seq": 104,
+  "ts": "2026-12-11T10:00:49.810Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "claim_verdict",
+  "stage": "assembly",
+  "agent": null,
+  "claim_id": "c2",
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "claim_id": "c2",
+   "verdict": "MISLEADING_CONTEXT",
+   "verdict_basis": "true_but_incomplete",
+   "confidence": 0.64,
+   "floor_applied": false,
+   "rule_agrees": false,
+   "error_flag": null
+  }
+ },
+ {
+  "seq": 105,
+  "ts": "2026-12-11T10:00:49.960Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_started",
+  "stage": "assembly",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "assembly",
+   "status": "started",
+   "duration_ms": null,
+   "detail": null
+  }
+ },
+ {
+  "seq": 106,
+  "ts": "2026-12-11T10:00:50.110Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "stage_finished",
+  "stage": "assembly",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "stage": "assembly",
+   "status": "ok",
+   "duration_ms": 4,
+   "detail": null
+  }
+ },
+ {
+  "seq": 107,
+  "ts": "2026-12-11T10:00:50.260Z",
+  "request_id": "7f1c2b9e4d3a4c55",
+  "type": "run_finished",
+  "stage": "assembly",
+  "agent": null,
+  "claim_id": null,
+  "turn": null,
+  "visibility": "public",
+  "data": {
+   "duration_ms": 41230,
+   "llm_calls": 13,
+   "tool_calls": 22,
+   "usage": {
+    "input_tokens": 61234,
+    "output_tokens": 8123,
+    "cache_read_tokens": 40210,
+    "cache_write_tokens": 9100
+   },
+   "estimated_cost_usd": 0.21
+  }
+ }
+]

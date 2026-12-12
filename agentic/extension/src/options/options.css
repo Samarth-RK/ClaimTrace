@@ -1,0 +1,15 @@
+/* DESIGN §17.1 — options page */
+body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2937; background: #fff; }
+.opt { max-width: 520px; padding: 20px 24px; }
+h1 { font-size: 18px; margin: 0 0 16px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+input:focus-visible, button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.opt-help { color: #64748b; font-size: 12.5px; }
+.opt-actions { display: flex; gap: 8px; margin-top: 12px; }
+button { padding: 7px 14px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; font: inherit; cursor: pointer; }
+button[type="submit"] { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.opt-status { min-height: 1.5em; margin-top: 12px; font-size: 13px; }
+.opt-status[data-tone="ok"] { color: #047857; }
+.opt-status[data-tone="error"] { color: #b91c1c; }
+code { font-size: 12px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
