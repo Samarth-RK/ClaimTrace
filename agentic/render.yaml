@@ -1,0 +1,78 @@
+# ClaimTrace Agentic on Render (DESIGN §20.4). Secrets are `sync: false`: set them in the
+# Render dashboard, never here. Defaults mirror DESIGN §15.1.
+services:
+  - type: web
+    name: claimtrace-agentic
+    runtime: docker
+    rootDir: agentic
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /ready
+    envVars:
+      - key: ENV
+        value: prod
+      - key: LOG_LEVEL
+        value: INFO
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      # --- LLM (default profile: Anthropic; see .env.example for the groq profile) ---
+      - key: LLM_PROVIDER_FAST
+        value: anthropic
+      - key: LLM_PROVIDER_SMART
+        value: anthropic
+      - key: LLM_MODEL_FAST
+        value: claude-haiku-5-5
+      - key: LLM_MODEL_SMART
+        value: claude-opus-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_COMPAT_API_KEY
+        sync: false
+      # --- Search (backends without keys are skipped) ---
+      - key: SEARCH_BACKENDS
+        value: serper,tavily,brave
+      - key: SERPER_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: BRAVE_API_KEY
+        sync: false
+      # --- Service security ---
+      - key: ALLOWED_EXTENSION_ORIGIN   # chrome-extension://<extension id>
+        sync: false
+      - key: IP_HASH_SALT
+        sync: false
+      - key: METRICS_TOKEN
+        sync: false
+      - key: RATE_LIMIT_PER_HOUR
+        value: "20"
+      - key: MAX_CONCURRENT_RUNS
+        value: "4"
+      - key: RUN_QUEUE_TIMEOUT_S
+        value: "10"
+      - key: SSE_PING_INTERVAL_S
+        value: "15"
+      # --- Timeouts (DESIGN §15.1 defaults; all env-configurable) ---
+      - key: EXTRACTOR_TIMEOUT_S
+        value: "20"
+      - key: RESEARCH_TIMEOUT_S
+        value: "40"
+      - key: ANALYST_TIMEOUT_S
+        value: "30"
+      - key: CONFLICT_TIMEOUT_S
+        value: "30"
+      - key: CROSS_CLAIM_TIMEOUT_S
+        value: "25"
+      - key: JUDGE_TIMEOUT_S
+        value: "30"
+      - key: CLAIM_HARD_TIMEOUT_S
+        value: "100"
+      - key: REQUEST_TIMEOUT_S
+        value: "120"
+      - key: LLM_REQUEST_TIMEOUT_S
+        value: "60"
+      - key: SEARCH_TIMEOUT_S
+        value: "6"
+      - key: FETCH_TIMEOUT_S
+        value: "4"

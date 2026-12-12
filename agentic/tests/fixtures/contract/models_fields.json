@@ -1,0 +1,324 @@
+{
+  "AgentFinishedData": [
+    "duration_ms",
+    "failure_reason",
+    "lenient_text_submit",
+    "status",
+    "terminal_tool",
+    "tool_calls",
+    "turns",
+    "usage"
+  ],
+  "AgentRunSummary": [
+    "agent",
+    "claim_id",
+    "duration_ms",
+    "failure_reason",
+    "model",
+    "round",
+    "status",
+    "tool_calls",
+    "turns",
+    "usage"
+  ],
+  "AgentStartedData": [
+    "agent",
+    "max_turns",
+    "model",
+    "round",
+    "tier"
+  ],
+  "BudgetWarningData": [
+    "dimension",
+    "limit",
+    "used"
+  ],
+  "CacheHitData": [
+    "age_s"
+  ],
+  "ClaimBrief": [
+    "checkability_hint",
+    "has_implied_conclusion",
+    "id",
+    "text",
+    "type"
+  ],
+  "ClaimVerdict": [
+    "advisory_verdict",
+    "checkability",
+    "claim_id",
+    "claim_text",
+    "claim_type",
+    "confidence",
+    "confidence_source",
+    "consistency_warnings",
+    "context",
+    "context_gap",
+    "degradations",
+    "error_flag",
+    "floor_applied",
+    "intra_conflict",
+    "judge_reasoning",
+    "metrics",
+    "missing_context",
+    "queries",
+    "reasoning_chain",
+    "research_rounds",
+    "rule_agrees",
+    "sources",
+    "verdict",
+    "verdict_basis",
+    "verdict_rule"
+  ],
+  "ClaimVerdictData": [
+    "claim_id",
+    "confidence",
+    "error_flag",
+    "floor_applied",
+    "rule_agrees",
+    "verdict",
+    "verdict_basis"
+  ],
+  "ClaimsExtractedData": [
+    "claims"
+  ],
+  "ConflictPair": [
+    "claim_a_id",
+    "claim_b_id",
+    "conflict_description",
+    "severity",
+    "source_a_id",
+    "source_a_url",
+    "source_b_id",
+    "source_b_url"
+  ],
+  "ContextAssessment": [
+    "archetype",
+    "grounded",
+    "grounding_source_ids",
+    "missing_context",
+    "present",
+    "severity"
+  ],
+  "DegradationData": [
+    "detail",
+    "flag"
+  ],
+  "ErrorEnvelope": [
+    "detail",
+    "error",
+    "request_id",
+    "retry_after_seconds"
+  ],
+  "EvidenceMetrics": [
+    "agreement_factor",
+    "any_domain_unknown",
+    "avg_credibility",
+    "claim_id",
+    "confidence",
+    "context_risk",
+    "contradict_count",
+    "contradiction_score",
+    "core_contradiction_score",
+    "core_support_score",
+    "intra_conflict_severity",
+    "max_cross_conflict_severity",
+    "neutral_count",
+    "source_count",
+    "support_count",
+    "support_score",
+    "true_premise_signal"
+  ],
+  "HealthResponse": [
+    "schema_version",
+    "status",
+    "version"
+  ],
+  "IntraConflictResult": [
+    "adjudication_note",
+    "adjudication_source_ids",
+    "audited",
+    "claim_id",
+    "conflict_pairs",
+    "intra_conflict",
+    "kind",
+    "leaning",
+    "severity"
+  ],
+  "LLMCallData": [
+    "downgraded",
+    "forced",
+    "latency_ms",
+    "model",
+    "stop_reason",
+    "tool_call_names",
+    "usage"
+  ],
+  "QueryRecord": [
+    "backend",
+    "error",
+    "issued_by",
+    "new_source_ids",
+    "purpose",
+    "query",
+    "result_count",
+    "round",
+    "snapshot_hit"
+  ],
+  "ReadyChecks": [
+    "config",
+    "llm",
+    "search"
+  ],
+  "ReadyResponse": [
+    "checks",
+    "reason",
+    "status",
+    "version"
+  ],
+  "ReasoningChain": [
+    "arbiter_note",
+    "step_conflict",
+    "step_context",
+    "step_extraction",
+    "step_metrics",
+    "step_ranking",
+    "step_retrieval",
+    "step_verdict"
+  ],
+  "ResearchRequestedData": [
+    "granted",
+    "missing",
+    "round",
+    "suggested_queries",
+    "target"
+  ],
+  "RunErrorData": [
+    "detail",
+    "error"
+  ],
+  "RunFinishedData": [
+    "duration_ms",
+    "estimated_cost_usd",
+    "llm_calls",
+    "tool_calls",
+    "usage"
+  ],
+  "RunStartedData": [
+    "models",
+    "prompt_version",
+    "schema_version",
+    "source_host",
+    "text_len",
+    "text_sha256"
+  ],
+  "ScoredSource": [
+    "composite_score",
+    "core_stance",
+    "credibility_score",
+    "credibility_tier",
+    "domain",
+    "domain_unknown",
+    "evidence_quote",
+    "published_at",
+    "recency_estimated",
+    "recency_score",
+    "relevance_score",
+    "retrieved_at",
+    "role",
+    "snippet",
+    "source_id",
+    "stance_rationale",
+    "summary",
+    "title",
+    "url"
+  ],
+  "SourcePair": [
+    "conflict_description",
+    "source_a_id",
+    "source_a_url",
+    "source_b_id",
+    "source_b_url"
+  ],
+  "SourcesSelectedData": [
+    "counter_evidence_found",
+    "domains",
+    "dropped_low_credibility",
+    "round",
+    "source_ids"
+  ],
+  "StageData": [
+    "detail",
+    "duration_ms",
+    "stage",
+    "status"
+  ],
+  "ToolCallData": [
+    "args_preview",
+    "call_id",
+    "tool"
+  ],
+  "ToolResultData": [
+    "call_id",
+    "latency_ms",
+    "ok",
+    "skipped",
+    "summary",
+    "tool"
+  ],
+  "TraceEvent": [
+    "agent",
+    "claim_id",
+    "data",
+    "request_id",
+    "seq",
+    "stage",
+    "ts",
+    "turn",
+    "type",
+    "visibility"
+  ],
+  "TraceSummary": [
+    "agent_runs",
+    "degradations",
+    "estimated_cost_usd",
+    "event_count",
+    "llm_calls",
+    "models",
+    "tool_calls",
+    "usage"
+  ],
+  "Usage": [
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "input_tokens",
+    "output_tokens"
+  ],
+  "ValidationErrorData": [
+    "final_turn",
+    "message",
+    "tool"
+  ],
+  "VerificationResult": [
+    "cache_hit",
+    "claims_processed",
+    "inter_claim_conflicts",
+    "pipeline_duration_ms",
+    "prompt_version",
+    "request_id",
+    "schema_version",
+    "source_url",
+    "timestamp",
+    "trace",
+    "verdicts"
+  ],
+  "VerifyOptions": [
+    "include_internal_trace",
+    "max_claims"
+  ],
+  "VerifyRequest": [
+    "highlighted_text",
+    "options",
+    "source_url"
+  ]
+}
