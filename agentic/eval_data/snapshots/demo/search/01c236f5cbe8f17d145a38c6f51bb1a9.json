@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "agency.example.int",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "In 2025 wind accounted for 41 percent of electricity generated in Country Z.",
+   "title": "Country Z energy policy review",
+   "url": "https://agency.example.int/country-z-review"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z generated 41 percent of its electricity from wind power in 2025. official statistics"
+}

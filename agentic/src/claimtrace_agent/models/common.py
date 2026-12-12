@@ -125,6 +125,8 @@ class RequestErrorCode(StrEnum):  # DESIGN §7.1
     SERVICE_BUSY = "service_busy"
     NOT_READY = "not_ready"
     INTERNAL_ERROR = "internal_error"
+    NOT_FOUND = "not_found"  # DESIGN §0 wp7.1 — 404/405 routing errors
+    UNAUTHORIZED = "unauthorized"  # DESIGN §0 wp7.1 — bad /metrics bearer token
 
 
 class AgentName(StrEnum):  # DESIGN §7.1

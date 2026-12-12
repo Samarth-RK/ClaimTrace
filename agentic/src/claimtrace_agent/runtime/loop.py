@@ -266,12 +266,19 @@ class _Runner:
         return await self._run_handler(tool, args, final)
 
     def _emit_call(self, call: ToolCall) -> None:
+        preview = _args_preview(call.name, call.arguments)
+        tool = self.tools.get(call.name)
+        if tool is not None and tool.trace_preview is not None:
+            # DESIGN §0 wp7.6 — e.g. fetch_page adds the ledger domain for its source id
+            try:
+                extra = tool.trace_preview(call.arguments, self.ctx.scratch)
+            except Exception:
+                extra = {}
+            preview.update({k: v for k, v in extra.items() if k not in preview})
         self.trace.emit(
             TraceEventType.TOOL_CALL,
             turn=self.state.turn,
-            data=ToolCallData(
-                tool=call.name, call_id=call.id, args_preview=_args_preview(call.name, call.arguments)
-            ),
+            data=ToolCallData(tool=call.name, call_id=call.id, args_preview=preview),
         )
 
     def _emit_result(

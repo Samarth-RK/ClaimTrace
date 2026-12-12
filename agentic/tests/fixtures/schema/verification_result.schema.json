@@ -209,6 +209,19 @@
           "title": "Floor Applied",
           "type": "boolean"
         },
+        "implied_conclusion": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Implied Conclusion"
+        },
         "intra_conflict": {
           "anyOf": [
             {
@@ -231,6 +244,19 @@
           ],
           "default": null,
           "title": "Judge Reasoning"
+        },
+        "literal_core": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Literal Core"
         },
         "metrics": {
           "anyOf": [

@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "agency.example.int",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "The agency does not currently recommend vitamin Q for preventing colds.",
+   "title": "Guidance on vitamin Q",
+   "url": "https://agency.example.int/vitamin-q-guidance"
+  }
+ ],
+ "max_results": 8,
+ "query": "A daily dose of vitamin Q reduces winter colds. official statistics"
+}

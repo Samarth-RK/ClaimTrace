@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "agency.example.int",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Current policies are rated insufficient to meet the 2040 neutrality target.",
+   "title": "Climate action tracker",
+   "url": "https://agency.example.int/climate-tracker"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z will be carbon neutral by 2040. criticism OR conflicting evidence OR debate"
+}

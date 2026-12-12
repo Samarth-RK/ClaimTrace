@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "journal.example.ac.uk",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "A 2026 trial in older adults found fewer colds with vitamin Q, while trials in younger adults found none.",
+   "title": "Vitamin Q evidence update 2026",
+   "url": "https://journal.example.ac.uk/vitamin-q-2026"
+  }
+ ],
+ "max_results": 8,
+ "query": "vitamin Q colds trial 2026"
+}

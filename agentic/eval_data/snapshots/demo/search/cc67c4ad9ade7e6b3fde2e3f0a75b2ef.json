@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "news.example.com",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Commentators said wind supplied about 35 percent of Country Z's power in 2025.",
+   "title": "Wind record year",
+   "url": "https://news.example.com/wind-record"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z has the largest solar capacity in its region, which proves its grid is criticism OR conflicting evidence OR debate"
+}

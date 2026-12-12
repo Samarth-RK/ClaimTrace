@@ -1,0 +1,25 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "stats.example.gov",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Eleven coal plants were still operating in Country Z at the end of 2025.",
+   "title": "Registry of operating power plants",
+   "url": "https://stats.example.gov/power-plant-registry"
+  },
+  {
+   "backend": "serper",
+   "domain": "blog.example.net",
+   "position": 2,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Country Z banned all coal plants in 2020, according to this post.",
+   "title": "Country Z bans coal!",
+   "url": "https://blog.example.net/coal-ban"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z banned all coal plants in 2020."
+}

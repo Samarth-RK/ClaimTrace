@@ -31,6 +31,8 @@
    "confidence_source": "none",
    "judge_reasoning": null,
    "missing_context": null,
+   "literal_core": "Country Z has banned all coal plants since 2020",
+   "implied_conclusion": null,
    "metrics": null,
    "context": {
     "present": false,
@@ -111,6 +113,8 @@
    "confidence_source": "none",
    "judge_reasoning": null,
    "missing_context": null,
+   "literal_core": "Second claim that also timed out",
+   "implied_conclusion": null,
    "metrics": null,
    "context": {
     "present": false,

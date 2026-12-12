@@ -33,6 +33,8 @@ describe("UT-UI-05 resultState", () => {
     ["service_busy", true, /busy/],
     ["not_ready", true, /starting up/],
     ["internal_error", true, /unexpected server error/],
+    ["not_found", false, /does not point at a ClaimTrace server/],
+    ["unauthorized", false, /unauthorized/],
     ["network_error", true, /Could not reach/],
     ["stream_interrupted", true, /connection dropped/],
     ["bad_response", true, /could not read/],

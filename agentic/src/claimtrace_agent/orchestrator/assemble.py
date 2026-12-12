@@ -152,6 +152,8 @@ def build_claim_verdict(
         confidence_source=source,  # type: ignore[arg-type]
         judge_reasoning=judge_reasoning,
         missing_context=missing_context,
+        literal_core=claim.literal_core,  # §0 wp7.5
+        implied_conclusion=claim.implied_conclusion,
         metrics=metrics,
         context=state.context if state.assessment is not None else None,
         intra_conflict=state.intra,

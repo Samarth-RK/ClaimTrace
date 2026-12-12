@@ -63,8 +63,12 @@ type = forbidden
 source_modules =
     claimtrace_agent.agents
     claimtrace_agent.prompts
-# `*.serper` etc. (one-segment wildcard) resolves to claimtrace_agent.search.serper once WP2
-# adds it, and to nothing before that, so the contract is valid on the skeleton (DESIGN §0, WP1).
+# `*.serper` etc. (one-segment wildcard) resolves to claimtrace_agent.search.serper.
+# Kept STRICT on purpose (DESIGN section 19, amendment wp7.2): the contract also counts indirect
+# imports, so agents/prompts cannot reach search/ or tools/research at all. Agents receive the
+# research tools by injection (AgentEnv.tools, built in orchestrator/deps.py) and type search and
+# fetch structurally (agents/env.py SearchServiceLike / PageFetcherLike). Keep this file ASCII:
+# import-linter reads it with the platform encoding.
 forbidden_modules =
     claimtrace_agent.*.serper
     claimtrace_agent.*.tavily

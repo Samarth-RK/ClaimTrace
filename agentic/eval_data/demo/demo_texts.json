@@ -1,0 +1,31 @@
+[
+ {
+  "name": "five-verdicts",
+  "text": "Country Z generated 41 percent of its electricity from wind power in 2025. Country Z has the largest solar capacity in its region, which proves its grid is the cleanest. Country Z banned all coal plants in 2020. A daily dose of vitamin Q reduces winter colds. Country Z will be carbon neutral by 2040.",
+  "expected": {
+   "c1": "VERIFIED",
+   "c2": "MISLEADING_CONTEXT",
+   "c3": "FALSE",
+   "c4": "DISPUTED",
+   "c5": "UNVERIFIABLE"
+  },
+  "shows": [
+   "all five verdicts",
+   "intra-claim conflict audit (c4)",
+   "judge-requested re-research (c4)",
+   "cross-claim conflict (c1 vs c2)",
+   "agent fetch_page (c1, c4)"
+  ]
+ },
+ {
+  "name": "auto-reresearch",
+  "text": "Lake Q in Country Z is the deepest freshwater lake in the region.",
+  "expected": {
+   "c1": "UNVERIFIABLE"
+  },
+  "shows": [
+   "automatic re-research when fewer than two sources are found",
+   "fast-path UNVERIFIABLE"
+  ]
+ }
+]

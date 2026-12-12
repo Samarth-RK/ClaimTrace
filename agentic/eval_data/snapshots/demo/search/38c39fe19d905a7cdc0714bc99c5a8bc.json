@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "research.example.edu",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Pooling nine trials found no meaningful reduction in winter colds from daily vitamin Q.",
+   "title": "Vitamin Q and colds: a meta-analysis",
+   "url": "https://research.example.edu/vitamin-q-meta"
+  }
+ ],
+ "max_results": 8,
+ "query": "A daily dose of vitamin Q reduces winter colds. criticism OR conflicting evidence OR debate"
+}

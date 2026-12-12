@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "health.example.gov",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "In a 2024 trial, adults taking vitamin Q daily had 22 percent fewer winter colds than the placebo group.",
+   "title": "Vitamin Q winter trial",
+   "url": "https://health.example.gov/vitamin-q-trial"
+  }
+ ],
+ "max_results": 8,
+ "query": "A daily dose of vitamin Q reduces winter colds."
+}

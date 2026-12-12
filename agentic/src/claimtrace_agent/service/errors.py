@@ -46,13 +46,15 @@ ERROR_MAP: dict[RequestErrorCode, ErrorSpec] = {
     ),
     RequestErrorCode.NOT_READY: ErrorSpec(503, "Service not ready.", retry_after_seconds=10),
     RequestErrorCode.INTERNAL_ERROR: ErrorSpec(500, "Unexpected server error."),
+    # DESIGN §0 wp7.1 — routing and /metrics auth codes (were validation_error / forbidden_origin)
+    RequestErrorCode.NOT_FOUND: ErrorSpec(404, "Not found."),
+    RequestErrorCode.UNAUTHORIZED: ErrorSpec(401, "Not authorized."),
 }
 
-# DESIGN §14.4 / amendments/WP4.md A-2 — routing errors (no dedicated code exists)
-_HTTP_DETAILS: dict[int, str] = {
-    404: "Request is invalid: no such route.",
-    405: "Request is invalid: method not allowed.",
-    401: "Not authorized.",
+# DESIGN §14.4, §0 wp7.1 — routing errors map to not_found (status kept: 404 or 405)
+_NOT_FOUND_DETAILS: dict[int, str] = {
+    404: "Not found: no such route.",
+    405: "Not found: method not allowed on this route.",
 }
 
 
@@ -136,10 +138,19 @@ async def _on_http_exception(request: Request, exc: Exception) -> JSONResponse:
     status = exc.status_code
     if status >= 500:
         return envelope_response(RequestErrorCode.INTERNAL_ERROR, request_id_of(request), status=status)
+    if status in _NOT_FOUND_DETAILS:
+        return envelope_response(
+            RequestErrorCode.NOT_FOUND,
+            request_id_of(request),
+            detail=_NOT_FOUND_DETAILS[status],
+            status=status,
+        )
+    if status == 401:
+        return envelope_response(RequestErrorCode.UNAUTHORIZED, request_id_of(request))
     return envelope_response(
         RequestErrorCode.VALIDATION_ERROR,
         request_id_of(request),
-        detail=_HTTP_DETAILS.get(status, "Request is invalid."),
+        detail="Request is invalid.",
         status=status,
     )
 

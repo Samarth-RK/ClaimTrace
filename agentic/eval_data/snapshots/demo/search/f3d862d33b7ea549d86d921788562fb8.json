@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "blog.example.net",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "A hobbyist sonar survey suggested Lake Q is the deepest lake in the region.",
+   "title": "Lake Q depth survey",
+   "url": "https://blog.example.net/lake-q-depth"
+  }
+ ],
+ "max_results": 8,
+ "query": "Lake Q in Country Z is the deepest freshwater lake in the region."
+}

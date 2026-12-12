@@ -34,7 +34,6 @@ from claimtrace_agent.tracing import type_name
 logger = logging.getLogger("claimtrace_agent.service")
 
 DEV_ORIGIN = "http://localhost:5173"
-QUIET_LOGGERS = ("httpx", "httpcore", "uvicorn.access")
 
 
 # DESIGN §14.6 — the fingerprint used in cache keys
@@ -85,10 +84,7 @@ def create_app(
     settings: Settings | None = None, *, deps: Deps | None = None, runner: Runner | None = None
 ) -> FastAPI:
     settings = settings or get_settings()
-    configure_logging(settings)
-    # DESIGN §16.1 — httpx/httpcore INFO lines carry full request URLs (Brave puts queries in them)
-    for noisy in QUIET_LOGGERS:
-        logging.getLogger(noisy).setLevel(logging.WARNING)
+    configure_logging(settings)  # also quiets httpx/httpcore/uvicorn.access (§16.1, §0 wp7.4)
     # DESIGN §15.3 — log problems; raise ConfigError in prod
     problems = startup_validation(settings)
     for problem in problems:

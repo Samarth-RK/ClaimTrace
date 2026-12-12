@@ -1,0 +1,3036 @@
+{
+ "format": "claimtrace-demo-script/1",
+ "demos": [
+  {
+   "name": "five-verdicts",
+   "text": "Country Z generated 41 percent of its electricity from wind power in 2025. Country Z has the largest solar capacity in its region, which proves its grid is the cleanest. Country Z banned all coal plants in 2020. A daily dose of vitamin Q reduces winter colds. Country Z will be carbon neutral by 2040.",
+   "steps": [
+    {
+     "match_agent": "claim_extractor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00001",
+        "name": "submit_claims",
+        "arguments": {
+         "claims": [
+          {
+           "text": "Country Z generated 41 percent of its electricity from wind power in 2025.",
+           "type": "economic",
+           "verbatim_span": "generated 41 percent of its electricity from wind power",
+           "literal_core": "Country Z generated 41 percent of its electricity from wind power in 2025",
+           "implied_conclusion": null,
+           "checkability_hint": "checkable"
+          },
+          {
+           "text": "Country Z has the largest solar capacity in its region, which proves its grid is the cleanest.",
+           "type": "scientific",
+           "verbatim_span": "has the largest solar capacity in its region",
+           "literal_core": "Country Z has the largest solar capacity in its region",
+           "implied_conclusion": "Country Z's electricity grid is the cleanest in its region",
+           "checkability_hint": "checkable"
+          },
+          {
+           "text": "Country Z banned all coal plants in 2020.",
+           "type": "political",
+           "verbatim_span": "banned all coal plants in 2020",
+           "literal_core": "Country Z banned all coal plants in 2020",
+           "implied_conclusion": null,
+           "checkability_hint": "checkable"
+          },
+          {
+           "text": "A daily dose of vitamin Q reduces winter colds.",
+           "type": "medical",
+           "verbatim_span": "A daily dose of vitamin Q reduces winter colds",
+           "literal_core": "A daily dose of vitamin Q reduces winter colds",
+           "implied_conclusion": null,
+           "checkability_hint": "checkable"
+          },
+          {
+           "text": "Country Z will be carbon neutral by 2040.",
+           "type": "political",
+           "verbatim_span": "will be carbon neutral by 2040",
+           "literal_core": "Country Z will be carbon neutral by 2040",
+           "implied_conclusion": null,
+           "checkability_hint": "future_prediction"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 900,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00002",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z wind share of generation vs installed capacity",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00003",
+        "name": "fetch_page",
+        "arguments": {
+         "source_id": "S1"
+        }
+       },
+       {
+        "id": "call_00004",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "energy.example.gov",
+          "journal.example.ac.uk",
+          "research.example.edu",
+          "stats.example.gov"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00005",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S2",
+          "S3",
+          "S4",
+          "S5"
+         ],
+         "counter_evidence_found": false,
+         "coverage_notes": "Direct, official and counter searches all report 41 percent for 2025; a context search separated generation share from capacity share."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00006",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Wind turbines generated 41 percent of Country Z's electricity in 2025, the energy ministry reported.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "wind made up about 41 percent of the power mix",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 8.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In 2025 wind accounted for 41 percent of electricity generated in Country Z.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 7.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Curtailment reduced wind output in some months, but the annual share still reached 41 percent.",
+           "rationale": "qualifies months, confirms the annual share"
+          },
+          {
+           "source_id": "S5",
+           "relevance_score": 5.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "about capacity, not generation"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00007",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Wind turbines generated 41 percent of Country Z's electricity in 2025, the energy ministry reported.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Wind power supplied 41 percent of national electricity generation in 2025.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 8.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In 2025 wind accounted for 41 percent of electricity generated in Country Z.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 7.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Curtailment reduced wind output in some months, but the annual share still reached 41 percent.",
+           "rationale": "qualifies months, confirms the annual share"
+          },
+          {
+           "source_id": "S5",
+           "relevance_score": 5.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "about capacity, not generation"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00008",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "VERIFIED",
+         "verdict_basis": "evidence_supports",
+         "checkability": "checkable",
+         "confidence": 0.88,
+         "reasoning": "The energy ministry [S1], the statistics office [S2] and an international review [S3] independently report that wind supplied 41 percent of 2025 generation.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S1",
+          "S2",
+          "S3"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c2",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00009",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z grid carbon intensity fuel mix",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00010",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "energy.example.gov",
+          "journal.example.ac.uk",
+          "news.example.com",
+          "research.example.edu"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c2",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00011",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S2",
+          "S3",
+          "S5",
+          "S4"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "The capacity ranking is confirmed; a context search on grid carbon intensity shows the conclusion does not follow."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c2",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00012",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "NEUTRAL",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Country Z has the largest installed solar capacity in the region at 48 gigawatts.",
+           "rationale": "confirms the capacity fact, silent on cleanliness"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 8.0,
+           "stance": "NEUTRAL",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Country Z leads the region in solar capacity, ahead of its two neighbours.",
+           "rationale": "confirms the ranking"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 8.5,
+           "stance": "CONTRADICTING",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "Country Z still generates most of its electricity from coal, so its grid carbon intensity is above the regional average.",
+           "rationale": "grid is coal-heavy: the conclusion fails"
+          },
+          {
+           "source_id": "S5",
+           "relevance_score": 6.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "explains why capacity is not cleanliness"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 3.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "about wind, not solar"
+          }
+         ],
+         "context": {
+          "present": true,
+          "archetype": "unsupported_implication",
+          "severity": 0.8,
+          "missing_context": "Context missing: solar capacity says nothing about the rest of the fuel mix; Country Z still generates most of its electricity from coal (S3).",
+          "grounding_source_ids": [
+           "S3",
+           "S5"
+          ]
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c2",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00013",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "MISLEADING_CONTEXT",
+         "verdict_basis": "true_but_incomplete",
+         "checkability": "checkable",
+         "confidence": 0.8,
+         "reasoning": "The literal fact holds: [S1] and [S2] confirm the largest solar capacity. The conclusion does not: [S3] shows a coal-heavy grid with above-average carbon intensity.",
+         "missing_context": "Most of Country Z's electricity still comes from coal, so its grid is not the cleanest despite the solar capacity.",
+         "key_source_ids": [
+          "S1",
+          "S2",
+          "S3"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c3",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00014",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z coal plants still operating 2025",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00015",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "blog.example.net",
+          "energy.example.gov",
+          "stats.example.gov"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c3",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00016",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S3",
+          "S4",
+          "S2"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "The 2020 law set a 2035 phase-out, and the plant registry lists coal plants operating in 2025. Only a blog post repeats the claim."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c3",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00017",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Eleven coal plants were still operating in Country Z at the end of 2025.",
+           "rationale": "coal plants operated after 2020"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 9.5,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "The 2020 act set a phase-out of coal power by 2035; it did not ban existing plants.",
+           "rationale": "the act phases out, it does not ban"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 8.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Country Z committed in 2020 to close its coal plants gradually by 2035.",
+           "rationale": "gradual closure by 2035"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 6.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Country Z banned all coal plants in 2020, according to this post.",
+           "rationale": "unsourced blog repeating the claim"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c3",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00018",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "FALSE",
+         "verdict_basis": "evidence_refutes",
+         "checkability": "checkable",
+         "confidence": 0.86,
+         "reasoning": "The 2020 act [S3] set a phase-out by 2035 rather than a ban, and the official registry [S1] lists coal plants operating in 2025. Only an unsourced blog [S2] agrees.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S3",
+          "S1"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00019",
+        "name": "web_search",
+        "arguments": {
+         "query": "vitamin Q colds randomized trial population age",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00020",
+        "name": "fetch_page",
+        "arguments": {
+         "source_id": "S3"
+        }
+       },
+       {
+        "id": "call_00021",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "health.example.gov",
+          "journal.example.ac.uk",
+          "research.example.edu"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00022",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S3",
+          "S2"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "A positive trial and a negative meta-analysis disagree; agency guidance is neutral."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00023",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In a 2024 trial, adults taking vitamin Q daily had 22 percent fewer winter colds than the placebo group.",
+           "rationale": "fewer colds in the trial arm"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 9.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Pooling nine trials found no meaningful reduction in winter colds from daily vitamin Q.",
+           "rationale": "no effect across nine trials"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 6.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "no recommendation either way"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "conflict_auditor",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00024",
+        "name": "submit_conflict_audit",
+        "arguments": {
+         "intra_conflict": true,
+         "severity": 0.7,
+         "kind": "methodological",
+         "conflict_pairs": [
+          {
+           "source_a_id": "S1",
+           "source_b_id": "S3",
+           "conflict_description": "A single positive trial versus a meta-analysis of nine trials finding no effect."
+          }
+         ],
+         "leaning": "genuinely_split",
+         "adjudication_note": "The trial and the meta-analysis measure different populations; neither settles the question.",
+         "adjudication_source_ids": [
+          "S1",
+          "S3"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1800,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00025",
+        "name": "request_more_research",
+        "arguments": {
+         "target": "recency",
+         "missing": "No source newer than 2025 tests whether the trial result was replicated.",
+         "suggested_queries": [
+          "vitamin Q colds trial 2026"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00026",
+        "name": "web_search",
+        "arguments": {
+         "query": "vitamin Q colds trial 2026",
+         "purpose": "followup",
+         "max_results": 8
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00027",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S3",
+          "S2",
+          "S4"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "Round 2 found a 2026 update showing the effect varies with age."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00028",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In a 2024 trial, adults taking vitamin Q daily had 22 percent fewer winter colds than the placebo group.",
+           "rationale": "fewer colds in the trial arm"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 9.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Pooling nine trials found no meaningful reduction in winter colds from daily vitamin Q.",
+           "rationale": "no effect across nine trials"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 6.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "no recommendation either way"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 8.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "A 2026 trial in older adults found fewer colds with vitamin Q, while trials in younger adults found none.",
+           "rationale": "effect only in older adults"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "conflict_auditor",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00029",
+        "name": "submit_conflict_audit",
+        "arguments": {
+         "intra_conflict": true,
+         "severity": 0.7,
+         "kind": "methodological",
+         "conflict_pairs": [
+          {
+           "source_a_id": "S1",
+           "source_b_id": "S3",
+           "conflict_description": "A single positive trial versus a meta-analysis of nine trials finding no effect."
+          }
+         ],
+         "leaning": "genuinely_split",
+         "adjudication_note": "The 2026 update [S4] suggests the effect depends on age, which explains the split between the trial and the meta-analysis.",
+         "adjudication_source_ids": [
+          "S1",
+          "S3",
+          "S4"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1800,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c4",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00030",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "DISPUTED",
+         "verdict_basis": "evidence_split",
+         "checkability": "checkable",
+         "confidence": 0.62,
+         "reasoning": "Credible sources disagree: a trial [S1] and a 2026 update [S4] report fewer colds, while a meta-analysis of nine trials [S3] finds no effect.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S1",
+          "S3",
+          "S4"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c5",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00031",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z 2040 carbon neutrality projections",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00032",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "energy.example.gov",
+          "research.example.edu"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c5",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00033",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S2",
+          "S3"
+         ],
+         "counter_evidence_found": false,
+         "coverage_notes": "Sources describe a target and projections; the outcome lies in the future."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c5",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00034",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 8.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "a target, not an outcome"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 7.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "a projection range"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 7.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "assesses policy, not the outcome"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c5",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00035",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "UNVERIFIABLE",
+         "verdict_basis": "not_checkable",
+         "checkability": "future_prediction",
+         "confidence": 0.7,
+         "reasoning": "This is a forecast about 2040. Sources confirm a legal target [S1] and projections [S2], but no evidence can establish a future outcome.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S1",
+          "S2"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "cross_claim_auditor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00036",
+        "name": "submit_cross_conflicts",
+        "arguments": {
+         "pairs": [
+          {
+           "source_a": "c1:S1",
+           "source_b": "c2:S4",
+           "conflict_description": "The ministry reports a 41 percent wind share for 2025; a news report puts it at about 35 percent.",
+           "severity": 0.6
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2100,
+       "output_tokens": 150,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    }
+   ]
+  },
+  {
+   "name": "auto-reresearch",
+   "text": "Lake Q in Country Z is the deepest freshwater lake in the region.",
+   "steps": [
+    {
+     "match_agent": "claim_extractor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00037",
+        "name": "submit_claims",
+        "arguments": {
+         "claims": [
+          {
+           "text": "Lake Q in Country Z is the deepest freshwater lake in the region.",
+           "type": "scientific",
+           "verbatim_span": "is the deepest freshwater lake in the region",
+           "literal_core": "Lake Q in Country Z is the deepest freshwater lake in the region",
+           "implied_conclusion": null,
+           "checkability_hint": "checkable"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 900,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00038",
+        "name": "web_search",
+        "arguments": {
+         "query": "Lake Q depth comparison regional lakes",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00039",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "blog.example.net"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00040",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1"
+         ],
+         "counter_evidence_found": false,
+         "coverage_notes": "Only one low-credibility survey was found."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00041",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 7.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "A hobbyist sonar survey suggested Lake Q is the deepest lake in the region.",
+           "rationale": "unofficial sonar survey"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00042",
+        "name": "web_search",
+        "arguments": {
+         "query": "Lake Q official bathymetry survey",
+         "purpose": "official",
+         "max_results": 8
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00043",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1"
+         ],
+         "counter_evidence_found": false,
+         "coverage_notes": "No authoritative bathymetry source exists for Lake Q."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00044",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 7.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "A hobbyist sonar survey suggested Lake Q is the deepest lake in the region.",
+           "rationale": "unofficial sonar survey"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    }
+   ]
+  },
+  {
+   "name": "demo-verified",
+   "text": "Country Z generated 41 percent of its electricity from wind power in 2025.",
+   "steps": [
+    {
+     "match_agent": "claim_extractor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00045",
+        "name": "submit_claims",
+        "arguments": {
+         "claims": [
+          {
+           "text": "Country Z generated 41 percent of its electricity from wind power in 2025.",
+           "type": "economic",
+           "verbatim_span": "generated 41 percent of its electricity from wind power",
+           "literal_core": "Country Z generated 41 percent of its electricity from wind power in 2025",
+           "implied_conclusion": null,
+           "checkability_hint": "checkable"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 900,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00046",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z wind share of generation vs installed capacity",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00047",
+        "name": "fetch_page",
+        "arguments": {
+         "source_id": "S1"
+        }
+       },
+       {
+        "id": "call_00048",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "energy.example.gov",
+          "journal.example.ac.uk",
+          "research.example.edu",
+          "stats.example.gov"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00049",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S2",
+          "S3",
+          "S4",
+          "S5"
+         ],
+         "counter_evidence_found": false,
+         "coverage_notes": "Direct, official and counter searches all report 41 percent for 2025; a context search separated generation share from capacity share."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00050",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Wind turbines generated 41 percent of Country Z's electricity in 2025, the energy ministry reported.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "wind made up about 41 percent of the power mix",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 8.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In 2025 wind accounted for 41 percent of electricity generated in Country Z.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 7.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Curtailment reduced wind output in some months, but the annual share still reached 41 percent.",
+           "rationale": "qualifies months, confirms the annual share"
+          },
+          {
+           "source_id": "S5",
+           "relevance_score": 5.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "about capacity, not generation"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00051",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Wind turbines generated 41 percent of Country Z's electricity in 2025, the energy ministry reported.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Wind power supplied 41 percent of national electricity generation in 2025.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 8.5,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In 2025 wind accounted for 41 percent of electricity generated in Country Z.",
+           "rationale": "addresses the claim directly"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 7.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Curtailment reduced wind output in some months, but the annual share still reached 41 percent.",
+           "rationale": "qualifies months, confirms the annual share"
+          },
+          {
+           "source_id": "S5",
+           "relevance_score": 5.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "about capacity, not generation"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00052",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "VERIFIED",
+         "verdict_basis": "evidence_supports",
+         "checkability": "checkable",
+         "confidence": 0.88,
+         "reasoning": "The energy ministry [S1], the statistics office [S2] and an international review [S3] independently report that wind supplied 41 percent of 2025 generation.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S1",
+          "S2",
+          "S3"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    }
+   ]
+  },
+  {
+   "name": "demo-misleading",
+   "text": "Country Z has the largest solar capacity in its region, which proves its grid is the cleanest.",
+   "steps": [
+    {
+     "match_agent": "claim_extractor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00053",
+        "name": "submit_claims",
+        "arguments": {
+         "claims": [
+          {
+           "text": "Country Z has the largest solar capacity in its region, which proves its grid is the cleanest.",
+           "type": "scientific",
+           "verbatim_span": "has the largest solar capacity in its region",
+           "literal_core": "Country Z has the largest solar capacity in its region",
+           "implied_conclusion": "Country Z's electricity grid is the cleanest in its region",
+           "checkability_hint": "checkable"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 900,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00054",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z grid carbon intensity fuel mix",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00055",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "energy.example.gov",
+          "journal.example.ac.uk",
+          "news.example.com",
+          "research.example.edu"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00056",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S2",
+          "S3",
+          "S5",
+          "S4"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "The capacity ranking is confirmed; a context search on grid carbon intensity shows the conclusion does not follow."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00057",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "NEUTRAL",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Country Z has the largest installed solar capacity in the region at 48 gigawatts.",
+           "rationale": "confirms the capacity fact, silent on cleanliness"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 8.0,
+           "stance": "NEUTRAL",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Country Z leads the region in solar capacity, ahead of its two neighbours.",
+           "rationale": "confirms the ranking"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 8.5,
+           "stance": "CONTRADICTING",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "Country Z still generates most of its electricity from coal, so its grid carbon intensity is above the regional average.",
+           "rationale": "grid is coal-heavy: the conclusion fails"
+          },
+          {
+           "source_id": "S5",
+           "relevance_score": 6.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "explains why capacity is not cleanliness"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 3.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "about wind, not solar"
+          }
+         ],
+         "context": {
+          "present": true,
+          "archetype": "unsupported_implication",
+          "severity": 0.8,
+          "missing_context": "Context missing: solar capacity says nothing about the rest of the fuel mix; Country Z still generates most of its electricity from coal (S3).",
+          "grounding_source_ids": [
+           "S3",
+           "S5"
+          ]
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00058",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "MISLEADING_CONTEXT",
+         "verdict_basis": "true_but_incomplete",
+         "checkability": "checkable",
+         "confidence": 0.8,
+         "reasoning": "The literal fact holds: [S1] and [S2] confirm the largest solar capacity. The conclusion does not: [S3] shows a coal-heavy grid with above-average carbon intensity.",
+         "missing_context": "Most of Country Z's electricity still comes from coal, so its grid is not the cleanest despite the solar capacity.",
+         "key_source_ids": [
+          "S1",
+          "S2",
+          "S3"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    }
+   ]
+  },
+  {
+   "name": "demo-false",
+   "text": "Country Z banned all coal plants in 2020.",
+   "steps": [
+    {
+     "match_agent": "claim_extractor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00059",
+        "name": "submit_claims",
+        "arguments": {
+         "claims": [
+          {
+           "text": "Country Z banned all coal plants in 2020.",
+           "type": "political",
+           "verbatim_span": "banned all coal plants in 2020",
+           "literal_core": "Country Z banned all coal plants in 2020",
+           "implied_conclusion": null,
+           "checkability_hint": "checkable"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 900,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00060",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z coal plants still operating 2025",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00061",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "blog.example.net",
+          "energy.example.gov",
+          "stats.example.gov"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00062",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S3",
+          "S4",
+          "S2"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "The 2020 law set a 2035 phase-out, and the plant registry lists coal plants operating in 2025. Only a blog post repeats the claim."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00063",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Eleven coal plants were still operating in Country Z at the end of 2025.",
+           "rationale": "coal plants operated after 2020"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 9.5,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "The 2020 act set a phase-out of coal power by 2035; it did not ban existing plants.",
+           "rationale": "the act phases out, it does not ban"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 8.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Country Z committed in 2020 to close its coal plants gradually by 2035.",
+           "rationale": "gradual closure by 2035"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 6.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "Country Z banned all coal plants in 2020, according to this post.",
+           "rationale": "unsourced blog repeating the claim"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00064",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "FALSE",
+         "verdict_basis": "evidence_refutes",
+         "checkability": "checkable",
+         "confidence": 0.86,
+         "reasoning": "The 2020 act [S3] set a phase-out by 2035 rather than a ban, and the official registry [S1] lists coal plants operating in 2025. Only an unsourced blog [S2] agrees.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S3",
+          "S1"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    }
+   ]
+  },
+  {
+   "name": "demo-disputed",
+   "text": "A daily dose of vitamin Q reduces winter colds.",
+   "steps": [
+    {
+     "match_agent": "claim_extractor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00065",
+        "name": "submit_claims",
+        "arguments": {
+         "claims": [
+          {
+           "text": "A daily dose of vitamin Q reduces winter colds.",
+           "type": "medical",
+           "verbatim_span": "A daily dose of vitamin Q reduces winter colds",
+           "literal_core": "A daily dose of vitamin Q reduces winter colds",
+           "implied_conclusion": null,
+           "checkability_hint": "checkable"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 900,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00066",
+        "name": "web_search",
+        "arguments": {
+         "query": "vitamin Q colds randomized trial population age",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00067",
+        "name": "fetch_page",
+        "arguments": {
+         "source_id": "S3"
+        }
+       },
+       {
+        "id": "call_00068",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "health.example.gov",
+          "journal.example.ac.uk",
+          "research.example.edu"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00069",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S3",
+          "S2"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "A positive trial and a negative meta-analysis disagree; agency guidance is neutral."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00070",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In a 2024 trial, adults taking vitamin Q daily had 22 percent fewer winter colds than the placebo group.",
+           "rationale": "fewer colds in the trial arm"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 9.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Pooling nine trials found no meaningful reduction in winter colds from daily vitamin Q.",
+           "rationale": "no effect across nine trials"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 6.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "no recommendation either way"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "conflict_auditor",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00071",
+        "name": "submit_conflict_audit",
+        "arguments": {
+         "intra_conflict": true,
+         "severity": 0.7,
+         "kind": "methodological",
+         "conflict_pairs": [
+          {
+           "source_a_id": "S1",
+           "source_b_id": "S3",
+           "conflict_description": "A single positive trial versus a meta-analysis of nine trials finding no effect."
+          }
+         ],
+         "leaning": "genuinely_split",
+         "adjudication_note": "The trial and the meta-analysis measure different populations; neither settles the question.",
+         "adjudication_source_ids": [
+          "S1",
+          "S3"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1800,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00072",
+        "name": "request_more_research",
+        "arguments": {
+         "target": "recency",
+         "missing": "No source newer than 2025 tests whether the trial result was replicated.",
+         "suggested_queries": [
+          "vitamin Q colds trial 2026"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00073",
+        "name": "web_search",
+        "arguments": {
+         "query": "vitamin Q colds trial 2026",
+         "purpose": "followup",
+         "max_results": 8
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00074",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S3",
+          "S2",
+          "S4"
+         ],
+         "counter_evidence_found": true,
+         "coverage_notes": "Round 2 found a 2026 update showing the effect varies with age."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00075",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 9.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "In a 2024 trial, adults taking vitamin Q daily had 22 percent fewer winter colds than the placebo group.",
+           "rationale": "fewer colds in the trial arm"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 9.0,
+           "stance": "CONTRADICTING",
+           "core_stance": "CONTRADICTING",
+           "evidence_quote": "Pooling nine trials found no meaningful reduction in winter colds from daily vitamin Q.",
+           "rationale": "no effect across nine trials"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 6.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "no recommendation either way"
+          },
+          {
+           "source_id": "S4",
+           "relevance_score": 8.0,
+           "stance": "SUPPORTING",
+           "core_stance": "SUPPORTING",
+           "evidence_quote": "A 2026 trial in older adults found fewer colds with vitamin Q, while trials in younger adults found none.",
+           "rationale": "effect only in older adults"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "conflict_auditor",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00076",
+        "name": "submit_conflict_audit",
+        "arguments": {
+         "intra_conflict": true,
+         "severity": 0.7,
+         "kind": "methodological",
+         "conflict_pairs": [
+          {
+           "source_a_id": "S1",
+           "source_b_id": "S3",
+           "conflict_description": "A single positive trial versus a meta-analysis of nine trials finding no effect."
+          }
+         ],
+         "leaning": "genuinely_split",
+         "adjudication_note": "The 2026 update [S4] suggests the effect depends on age, which explains the split between the trial and the meta-analysis.",
+         "adjudication_source_ids": [
+          "S1",
+          "S3",
+          "S4"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1800,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00077",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "DISPUTED",
+         "verdict_basis": "evidence_split",
+         "checkability": "checkable",
+         "confidence": 0.62,
+         "reasoning": "Credible sources disagree: a trial [S1] and a 2026 update [S4] report fewer colds, while a meta-analysis of nine trials [S3] finds no effect.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S1",
+          "S3",
+          "S4"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    }
+   ]
+  },
+  {
+   "name": "demo-unverifiable",
+   "text": "Country Z will be carbon neutral by 2040.",
+   "steps": [
+    {
+     "match_agent": "claim_extractor",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00078",
+        "name": "submit_claims",
+        "arguments": {
+         "claims": [
+          {
+           "text": "Country Z will be carbon neutral by 2040.",
+           "type": "political",
+           "verbatim_span": "will be carbon neutral by 2040",
+           "literal_core": "Country Z will be carbon neutral by 2040",
+           "implied_conclusion": null,
+           "checkability_hint": "future_prediction"
+          }
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 900,
+       "output_tokens": 260,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00079",
+        "name": "web_search",
+        "arguments": {
+         "query": "Country Z 2040 carbon neutrality projections",
+         "purpose": "context",
+         "max_results": 8
+        }
+       },
+       {
+        "id": "call_00080",
+        "name": "lookup_source_credibility",
+        "arguments": {
+         "domains": [
+          "agency.example.int",
+          "energy.example.gov",
+          "research.example.edu"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "researcher",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00081",
+        "name": "submit_evidence",
+        "arguments": {
+         "selected_source_ids": [
+          "S1",
+          "S2",
+          "S3"
+         ],
+         "counter_evidence_found": false,
+         "coverage_notes": "Sources describe a target and projections; the outcome lies in the future."
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 1400,
+       "output_tokens": 120,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "evidence_analyst",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00082",
+        "name": "submit_assessment",
+        "arguments": {
+         "assessments": [
+          {
+           "source_id": "S1",
+           "relevance_score": 8.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "a target, not an outcome"
+          },
+          {
+           "source_id": "S2",
+           "relevance_score": 7.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "a projection range"
+          },
+          {
+           "source_id": "S3",
+           "relevance_score": 7.0,
+           "stance": "NEUTRAL",
+           "core_stance": "NEUTRAL",
+           "evidence_quote": "",
+           "rationale": "assesses policy, not the outcome"
+          }
+         ],
+         "context": {
+          "present": false,
+          "archetype": null,
+          "severity": 0.0,
+          "missing_context": null,
+          "grounding_source_ids": []
+         }
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2600,
+       "output_tokens": 480,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    },
+    {
+     "match_agent": "verdict_judge",
+     "match_claim_id": "c1",
+     "response": {
+      "tool_calls": [
+       {
+        "id": "call_00083",
+        "name": "submit_verdict",
+        "arguments": {
+         "verdict": "UNVERIFIABLE",
+         "verdict_basis": "not_checkable",
+         "checkability": "future_prediction",
+         "confidence": 0.7,
+         "reasoning": "This is a forecast about 2040. Sources confirm a legal target [S1] and projections [S2], but no evidence can establish a future outcome.",
+         "missing_context": null,
+         "key_source_ids": [
+          "S1",
+          "S2"
+         ]
+        }
+       }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+       "input_tokens": 2400,
+       "output_tokens": 320,
+       "cache_read_tokens": 0,
+       "cache_write_tokens": 0
+      },
+      "provider": "scripted",
+      "model": "scripted-1",
+      "latency_ms": 0,
+      "forced_choice_downgraded": false
+     },
+     "delay_s": 0.0
+    }
+   ]
+  }
+ ]
+}

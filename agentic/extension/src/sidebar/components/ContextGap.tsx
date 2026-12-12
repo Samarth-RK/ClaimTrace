@@ -1,5 +1,7 @@
-// DESIGN §9, §17.1 — graded context-gap view: severity bar, archetype, grounded label, and
-// for MISLEADING_CONTEXT the literal-vs-implied contrast (what is true vs what is missing).
+// DESIGN Â§9, Â§17.1 â€” graded context-gap view: severity bar, archetype, grounded label, and
+// for MISLEADING_CONTEXT the literal-vs-implied contrast. Since amendment wp7.5 the verdict
+// carries `literal_core` and `implied_conclusion`, which are quoted directly; the core-stance
+// metrics add how the sources treat the literal statement.
 import type { ClaimVerdict } from "../types";
 import { ARCHETYPE_LABEL } from "./labels";
 import { pct } from "../resultState";
@@ -8,7 +10,7 @@ export function severityBand(severity: number): "low" | "medium" | "high" {
   return severity >= 0.7 ? "high" : severity >= 0.3 ? "medium" : "low";
 }
 
-// DESIGN �9.1 � the literal core's standing, from the core-stance metrics.
+// DESIGN §9.1 — the literal core's standing, from the core-stance metrics.
 export function literalCoreText(verdict: ClaimVerdict): string {
   const m = verdict.metrics;
   if (!m) return "The literal statement was checked against the sources below.";
@@ -27,7 +29,8 @@ export function ContextGap({ verdict }: { verdict: ClaimVerdict }) {
 
   const severity = ctx?.severity ?? 0;
   const band = severityBand(severity);
-  const literalText = literalCoreText(verdict);
+  const literalStanding = literalCoreText(verdict);
+  const implied = verdict.implied_conclusion;
 
   return (
     <section className="ct-context" data-severity={band} aria-label="Missing context">
@@ -36,15 +39,26 @@ export function ContextGap({ verdict }: { verdict: ClaimVerdict }) {
         <dl className="ct-literal-implied">
           <div>
             <dt>Literally stated</dt>
-            <dd>{literalText}</dd>
+            <dd>
+              {verdict.literal_core && <q className="ct-li-quote">{verdict.literal_core}</q>}
+              <span className="ct-literal-standing">{literalStanding}</span>
+            </dd>
           </div>
           <div>
             <dt>What it implies</dt>
-            <dd>{statement ?? "The framing suggests more than the evidence shows."}</dd>
+            <dd>
+              {implied ? (
+                <q className="ct-li-quote">{implied}</q>
+              ) : (
+                (statement ?? "The framing suggests more than the evidence shows.")
+              )}
+            </dd>
           </div>
         </dl>
       )}
-      {!misleading && statement && <p className="ct-context-text">{statement}</p>}
+      {(misleading ? Boolean(implied) && statement : statement) && (
+        <p className="ct-context-text">{statement}</p>
+      )}
       {ctx && ctx.present && (
         <div className="ct-context-meta">
           {ctx.archetype && <span className="ct-chip">{ARCHETYPE_LABEL[ctx.archetype]}</span>}

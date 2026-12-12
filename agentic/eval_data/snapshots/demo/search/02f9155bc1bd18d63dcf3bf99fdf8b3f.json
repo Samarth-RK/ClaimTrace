@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "journal.example.ac.uk",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Shares of generation differ from shares of installed capacity, which for wind was 33 percent.",
+   "title": "Capacity factors in northern grids",
+   "url": "https://journal.example.ac.uk/capacity-factors"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z wind share of generation vs installed capacity"
+}

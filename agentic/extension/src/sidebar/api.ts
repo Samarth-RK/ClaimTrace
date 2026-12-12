@@ -30,6 +30,8 @@ export const STATUS_BY_CODE: Record<RequestErrorCode, number> = {
   service_busy: 503,
   not_ready: 503,
   internal_error: 500,
+  not_found: 404,
+  unauthorized: 401,
 };
 
 const SERVER_CODES = new Set<string>(Object.keys(STATUS_BY_CODE));

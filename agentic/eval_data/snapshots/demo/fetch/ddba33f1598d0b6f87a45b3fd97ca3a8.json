@@ -1,0 +1,5 @@
+{
+ "status": "ok",
+ "url": "https://agency.example.int/grid-intensity",
+ "window": "Grid carbon intensity in the region. Country Z still generates most of its electricity from coal, so its grid carbon intensity is above the regional average. The figures were published with the full methodology and a table of annual values; the agency notes that revisions are possible when late data arrive."
+}

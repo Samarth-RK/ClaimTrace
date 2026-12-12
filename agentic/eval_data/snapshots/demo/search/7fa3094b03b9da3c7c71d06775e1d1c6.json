@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "energy.example.gov",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "The government has set a legal target of carbon neutrality by 2040.",
+   "title": "National climate plan",
+   "url": "https://energy.example.gov/net-zero-plan"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z will be carbon neutral by 2040."
+}

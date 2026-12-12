@@ -45,6 +45,9 @@ def build_default_deps(settings: Settings) -> Deps:
 # DESIGN §10.1 — close everything build_default_deps opened
 async def aclose_deps(deps: Deps) -> None:
     await deps.search.aclose()
+    fetcher_close = getattr(deps.fetcher, "aclose", None)  # its own DNS-pinned client (§0 wp7.3)
+    if fetcher_close is not None:
+        await fetcher_close()
     await deps.registry.aclose()
     if deps.http is not None:
         await deps.http.aclose()

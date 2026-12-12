@@ -86,7 +86,9 @@ export type RequestErrorCode =
   | "llm_unavailable"
   | "service_busy"
   | "not_ready"
-  | "internal_error";
+  | "internal_error"
+  | "not_found"
+  | "unauthorized";
 
 export type AgentName =
   | "claim_extractor"
@@ -447,6 +449,10 @@ export interface ClaimVerdict {
   confidence_source: "calibrated_llm" | "deterministic" | "none";
   judge_reasoning: string | null;
   missing_context: string | null;
+  /** DESIGN §9, §0 wp7.5 — the checkable literal statement (from the Claim). */
+  literal_core: string | null;
+  /** DESIGN §9, §0 wp7.5 — the conclusion the text invites beyond the literal fact. */
+  implied_conclusion: string | null;
   metrics: EvidenceMetrics | null;
   context: ContextAssessment | null;
   intra_conflict: IntraConflictResult | null;

@@ -399,11 +399,15 @@ async def ready(request: Request) -> JSONResponse:  # DESIGN §14.5
     checks = ReadyChecks(config=not problems, llm=llm_problem is None, search=search_ok)
     reason: str | None = None
     if problems:
-        reason = f"config: {problems[0]}"
+        # DESIGN §14.5, §0 wp7.8 — first problem in full, plus how many more the log lists
+        more = f" (+{len(problems) - 1} more config problem(s) in the config_problem log lines)"
+        reason = f"config: {problems[0]}" + (more if len(problems) > 1 else "")
     elif llm_problem is not None:
         reason = f"llm: {llm_problem}"
     elif not search_ok:
-        reason = "search: no search backend key is set and SNAPSHOT_MODE!=replay"
+        reason = (
+            "search: no usable search backend key (SERPER/TAVILY/BRAVE_API_KEY) and SNAPSHOT_MODE!=replay"
+        )
     ok = reason is None
     body = ReadyResponse(
         status="ready" if ok else "not_ready", version=__version__, checks=checks, reason=reason
@@ -419,7 +423,5 @@ async def metrics(request: Request) -> Response:  # DESIGN §14.1 — bearer MET
         supplied = request.headers.get("authorization", "")
         expected = f"Bearer {token.get_secret_value()}"
         if not secrets.compare_digest(supplied.encode(), expected.encode()):
-            return envelope_response(
-                RequestErrorCode.FORBIDDEN_ORIGIN, _rid(request), detail="Not authorized.", status=401
-            )
+            return envelope_response(RequestErrorCode.UNAUTHORIZED, _rid(request))
     return Response(ctx.metrics.render(), media_type=CONTENT_TYPE)

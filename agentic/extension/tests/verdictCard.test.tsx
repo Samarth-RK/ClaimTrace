@@ -42,6 +42,21 @@ describe("UT-UI-04 VerdictCard", () => {
     expect(within(ctx).getByText(/The literal statement holds: 67%/)).toBeInTheDocument();
     expect(within(ctx).getByText("What it implies")).toBeInTheDocument();
     expect(within(ctx).getByText(v.missing_context!)).toBeInTheDocument();
+    // amendment wp7.5: literal_core / implied_conclusion are quoted directly
+    expect(within(ctx).getByText(v.literal_core!)).toBeInTheDocument();
+    expect(within(ctx).getByText(v.implied_conclusion!)).toBeInTheDocument();
+  });
+
+  it("ut_ui_04_misleading_without_implied_conclusion_falls_back_to_missing_context", () => {
+    const v = byVerdict("MISLEADING_CONTEXT");
+    v.implied_conclusion = null;
+    v.literal_core = null;
+    render(<VerdictCard verdict={v} index={2} />);
+    const ctx = screen.getByRole("region", { name: "Missing context" });
+    const implies = within(ctx).getByText("What it implies").parentElement!;
+    expect(within(implies).getByText(v.missing_context!)).toBeInTheDocument();
+    expect(within(ctx).getAllByText(v.missing_context!)).toHaveLength(1);
+    expect(within(ctx).getByText(/The literal statement holds: 67%/)).toBeInTheDocument();
   });
 
   it("ut_ui_04_no_rule_badge_when_no_advisory", () => {

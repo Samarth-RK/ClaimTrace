@@ -8,8 +8,7 @@
 > **Companions:** `LEARNINGS.md` (why each decision exists, cited `L-xx` below) and
 > `BUILD_PLAN.md` (who builds what).
 > **Project root:** `agentic/` (self-contained; nothing outside it is modified by the build,
-> except the CI workflow which is delivered at `agentic/ci/agentic-ci.yml` for a human to copy
-> to `.github/workflows/agentic-ci.yml`).
+> except the CI workflow at the repo root `.github/workflows/agentic-ci.yml`, amendment wp7.9).
 
 ## 0. Amendment log
 
@@ -21,9 +20,59 @@
 | 2.0-draft+wp1.3 | 2026-12-11 | **WP1:** forced-tool-choice and server-fallback model lists are configuration: new `ANTHROPIC_NO_FORCED_TOOL_CHOICE_MODELS` (csv of model-id prefixes) and `ANTHROPIC_SERVER_FALLBACK_MODELS` (csv of ids), defaults = the §5.4 lists. `OpenAICompatProvider` also does the §5.4 400-`tool_choice` flip + one auto retry. | Model quirks must not be hardcoded (D-11, R4). |
 | 2.0-draft+wp1.4 | 2026-12-11 | **WP1:** §6.5 runtime refinements: (a) if a pinned (`mode=tool`) final turn returns `forced_choice_downgraded=True` without an accepted terminal call, that forced attempt is refunded once, so the next forced turn runs `auto` + FINAL_INSTRUCTION; (b) the `tool_calls >= max_tool_calls` forcing condition applies only when the spec has non-terminal tools (the extractor has `max_tool_calls=0`); (c) on forced turns, a terminal tool other than `final_tool` gets an error result; (d) forcing caused by `max_nudges` maps to `VALIDATION_EXHAUSTED`; (e) `AnthropicProvider` merges consecutive `UserMessage`s into one wire user message (tool_results first). | Graceful degradation when the API rejects a pinned choice at call time; without (b) the extractor would be forced on turn 1. |
 | 2.0-draft+wp1.5 | 2026-12-11 | **WP1 additive API (no contract removed):** `AgentContext.round: int = 1` (copied into `AgentStartedData.round`); `models.common.StrictModel` base; `Settings.provider_kind/model_for/anthropic_effort/agent_tier_map/search_backend_list`; `config.PROVIDER_KINDS/search_keys_present/raise_for_problems`; `ProviderLimiter` (RPM bucket + semaphore shared per (kind, model) by the registry, L-26); provider ctors accept `limiter=`, `sleep=`; `ProviderRegistry.check()/set_provider()`; `ScriptedProvider.add_steps()/remaining`; `TraceEmitter(..., now=)`, `.add_sink()`, `.sink_errors`, `.request_id`; `RequestBudget(..., clock=)`, `.emit_warnings(trace)`; `runtime.loop.failure_flag`; `pricing.UNPRICED_MODELS/is_priced`. | Seams for WP3/WP4 and deterministic tests. |
+| 2.0-draft+wp2-1 | 2026-12-12 | **WP2** (§11.2, §8.2; `docs/amendments/WP2.md`): `ResearchScratch.degradations` (+`add_degradation`) carries `search_fallback_used`/`search_partial`/`snapshot_miss` from seed searches and tools into `ledger.to_bundle(degradations=…)`; test seams `now=` on `make_web_search_tool`/`run_seed_searches`; `EvidenceLedger.ids_first_found_by(purpose)`. | `run_seed_searches` returns `None`, so F5/F6/F26 flags needed a carrier. |
+| 2.0-draft+wp2-2 | 2026-12-12 | **WP2** (§12.1; `docs/amendments/WP2.md`): Credibility suffix walk goes down to two labels, never a bare TLD (`service.nhs.uk`→`nhs.uk` 9.0, `dept.gov.uk`→`gov.uk` 9.0). | With the registrable stop, `x.nhs.uk` fell to unknown 4.5. |
+| 2.0-draft+wp2-3 | 2026-12-12 | **WP2** (§12.1; `docs/amendments/WP2.md`): `registrable_domain` SLD set adds v1 extras (`sch, plc, me, ltd, gob, gouv`) and `mil`; the TLD heuristic matches against `"." + registrable_domain(host)`. | Keeps `.gob.`/`.gouv.` rules; stops `cdc.gov.evil.com` matching `.gov.`. |
+| 2.0-draft+wp2-4 | 2026-12-12 | **WP2** (§12.1; `docs/amendments/WP2.md`): Tier labels fixed (`tier1_official` … `tier6_social`, `wprsp_*`, `unknown`); `CredibilityResult.matched` = table key, `pattern:<suffix>`, `tld:<ends\|contains>` or `unknown`. | v1 had dict names, not labels. |
+| 2.0-draft+wp2-5 | 2026-12-12 | **WP2** (§12.4; `docs/amendments/WP2.md`): Metric scores rounded to 3 dp; a context with `grounded=True` over the assessed candidates counts as grounded even if its source missed the top-5. | v1 parity; §9.4 "top or assessed ids". |
+| 2.0-draft+wp2-6 | 2026-12-12 | **WP2** (§12.7; `docs/amendments/WP2.md`): `content_is_useful` adds `BOT_PAGE_MARKERS`; with < 2 claim keywords all must be present. `normalize_for_match` applies NFKC first; `strip_html` drops `noscript/template/svg`. | The cited v1 marker list did not exist. |
+| 2.0-draft+wp2-7 | 2026-12-12 | **WP2** (§12.7; `docs/amendments/WP2.md`): The "`\w+est` after *the*" superlative rule ignores non-superlatives (`interest`, `test`, `west`, `forest`, `protest`, …). | "the interest rate" was a false positive. |
+| 2.0-draft+wp2-8 | 2026-12-12 | **WP2** (§11.4; `docs/amendments/WP2.md`): Disallowed content type → `BLOCKED`; URL shape (`deterministic.urls.check_url_shape`) checked before DNS. DNS-rebinding residual risk recorded — **closed by wp7.3**. | Documented SSRF residual risk. |
+| 2.0-draft+wp2-9 | 2026-12-12 | **WP2** (§11.1; `docs/amendments/WP2.md`): `parse_published_date` accepts relative/ordinal forms; replay search returns `(hits, SNAPSHOT, True)` / `([], SNAPSHOT, False)`; `SearchService.primary_backend`; snapshot keys `search/<32 hex>`, `fetch/<32 hex>`; seed searches and prefetch emit `tool_call`/`tool_result` (`seed-1..3`, `prefetch-S<n>`). | Clarifications. |
+| 2.0-draft+wp2-10 | 2026-12-12 | **WP2** (§19; `docs/amendments/WP2.md`): Proposed `allow_indirect_imports` on `agents-no-search-impl` — **not adopted; see wp7.2**. | Contract counts indirect imports. |
+| 2.0-draft+wp3-a1 | 2026-12-12 | **WP3** (§8.0, §19; `docs/amendments/WP3.md`): Agents get research tools by injection: `AgentEnv.tools`, built by `orchestrator/deps.py::build_research_tools(deps)`; `agents/env.py` types search/fetch through Protocols `SearchServiceLike`/`PageFetcherLike`. Decision in wp7.2. | The strict contract forbids indirect imports of `search`. |
+| 2.0-draft+wp3-a2 | 2026-12-12 | **WP3** (§10.1; `docs/amendments/WP3.md`): `Deps.http: httpx.AsyncClient \| None` (closed by `aclose_deps`) and `Deps.clock`; `build_default_deps(settings)`, `aclose_deps(deps)`. | Seams for the service and deterministic tests. |
+| 2.0-draft+wp3-a3 | 2026-12-12 | **WP3** (§8.6; `docs/amendments/WP3.md`): `JudgeInput.windows: dict[str,str]`, `JudgeInput.research_note`; `run_judge` returns `AgentResult[JudgeDecision \| ResearchRequest \| None]`. | Judge needs the windows; F25 note. |
+| 2.0-draft+wp3-a4 | 2026-12-12 | **WP3** (§8.x final turn; `docs/amendments/WP3.md`): Final-turn relaxations per agent (drop/neutralise instead of reject, recorded as `final turn:` warnings; judge H1–H4 still hard → UNVERIFIABLE + `llm_validation_error`); `coerced:` warnings do not raise `consistency_warning`. | DESIGN left final-turn handling open. |
+| 2.0-draft+wp3-a5 | 2026-12-12 | **WP3** (§13.3; `docs/amendments/WP3.md`): `frozen_bundle_key = sha256(normalize_for_match(text))[:16]`; frozen claims skip seed/researcher/prefetch/re-research and the auditor gets 0 searches/fetches. | Matches §13.3 (answers WP6 A-2). |
+| 2.0-draft+wp3-a6 | 2026-12-12 | **WP3** (§10.1, §13.3; `docs/amendments/WP3.md`): `run_verification(..., bundle_sink=)` called once per non-frozen claim after judgement with the final bundle; sink errors swallowed. | Answers WP6 A-1. |
+| 2.0-draft+wp3-a7 | 2026-12-12 | **WP3** (§10; `docs/amendments/WP3.md`): One `CLAIM_HARD_TIMEOUT_S` deadline per claim (capped at the request deadline); prefetch over every selected id; auto re-research uses `target="authoritative"`; `TraceSummary.tool_calls` counts non-skipped `tool_result`s; `ExtractionOutcome.consistency_warnings`; extractor-failure → request-error map. | Orchestrator details left open. |
+| 2.0-draft+wp3-a8 | 2026-12-12 | **WP3** (§10, §11.2; `docs/amendments/WP3.md`): Researcher passes `scratch.degradations` to `to_bundle`; orchestrator merges seed and auditor degradations; `counter_evidence_found` from `ids_first_found_by(COUNTER)`; `source_error` when every query has `backend=None` and nothing registered. | WP2-1 integration. |
+| 2.0-draft+wp4-a1 | 2026-12-12 | **WP4** (§14.4; `docs/amendments/WP4.md`): 404/405 and bad `/metrics` token returned envelopes with the closest existing codes — **superseded by wp7.1**. | CT-04: no `{"detail"}` body anywhere. |
+| 2.0-draft+wp4-a2 | 2026-12-12 | **WP4** (§14.5; `docs/amendments/WP4.md`): A 503 `/ready` carries a `ReadyResponse` (not an envelope); `reason` prefixed `config:`/`llm:`/`search:`; the `llm` check is computed once per app. | Probe body is more useful; no SDK clients per probe. |
+| 2.0-draft+wp4-a3 | 2026-12-12 | **WP4** (§14.7; `docs/amendments/WP4.md`): Verify order: body limit → JSON → `VerifyRequest` → `request_received` log → rate limit → cache → in-flight follow → run gate. | Invalid bodies do not consume quota. |
+| 2.0-draft+wp4-a4 | 2026-12-12 | **WP4** (§14.4; `docs/amendments/WP4.md`): `Retry-After` header whenever `retry_after_seconds` is set (429 and 503s). | Header and field always agree. |
+| 2.0-draft+wp4-a5 | 2026-12-12 | **WP4** (§14.6; `docs/amendments/WP4.md`): In-flight followers get the leader's outcome (even uncacheable) as `cache_hit=true` with their own `request_id`; abandoned leaders → followers run themselves. | Double-click dedup without stranded followers. |
+| 2.0-draft+wp4-a6 | 2026-12-12 | **WP4** (§14.1; `docs/amendments/WP4.md`): Client `X-Request-ID` honoured only if `^[A-Za-z0-9._-]{8,64}$`; origin check on `/api/*` only. | Header injection; probes work from anywhere. |
+| 2.0-draft+wp4-a7 | 2026-12-12 | **WP4** (§16.1; `docs/amendments/WP4.md`): `httpx`/`httpcore`/`uvicorn.access` loggers at WARNING; `access_log=False` / `--no-access-log`. Moved into `configure_logging` by wp7.4. | URLs and raw IPs in those lines. |
+| 2.0-draft+wp4-a8 | 2026-12-12 | **WP4** (§14.3; `docs/amendments/WP4.md`): Disconnect before the stream starts releases the gate slot and abandons the in-flight entry; `request_finished` status 499. | No leaked gate slots. |
+| 2.0-draft+wp4-a9 | 2026-12-12 | **WP4** (§16.2; `docs/amendments/WP4.md`): `claimtrace_llm_calls_total.outcome` = `stop_reason`; search-backend counter derived from `ClaimVerdict.queries`; `ServiceMetrics.record_run`, one registry per app. | Label values were open. |
+| 2.0-draft+wp5-c1 | 2026-12-12 | **WP5** (§17.1; `docs/amendments/WP5.md`): The sidebar calls the backend (`sidebar/api.ts`); the background worker only routes; the server sees `Origin: chrome-extension://<id>`. | §17.1 placement. |
+| 2.0-draft+wp5-c2 | 2026-12-12 | **WP5** (§17; `docs/amendments/WP5.md`): Backend URL precedence: Options page (`chrome.storage.sync.apiBase`) → `VITE_API_BASE` → `http://localhost:8000`. | Runtime override, no new permissions. |
+| 2.0-draft+wp5-c3 | 2026-12-12 | **WP5** (§17; `docs/amendments/WP5.md`): Manifest adds `action` and `options_ui` (no new permissions); no `content_scripts` (on-demand injection); Esc closes the sidebar. | UX within DESIGN latitude. |
+| 2.0-draft+wp5-q1q2 | 2026-12-12 | **WP5** (§14; `docs/amendments/WP5.md`): Wire completeness (no `exclude_none`/`exclude_defaults`) and the `error` frame = `ErrorEnvelope` — confirmed by WP4 and locked by E2E-01/02 (`assert_wire_complete`). | TS types assume every field present. |
+| 2.0-draft+wp5-q3 | 2026-12-12 | **WP5** (§7.4; `docs/amendments/WP5.md`): Literal vs implied for MISLEADING_CONTEXT — **done in wp7.5**. | UI quotes them directly. |
+| 2.0-draft+wp5-q4 | 2026-12-12 | **WP5** (§8.2; `docs/amendments/WP5.md`): Domain in the `fetch_page` trace preview — **done in wp7.6**. | Chips labelled immediately. |
+| 2.0-draft+wp6-a1 | 2026-12-12 | **WP6** (§10.1, §13.3; `docs/amendments/WP6.md`): `bundle_sink` seam requested — landed as wp3-a6; `eval run --freeze-bundles` works. | Eval must capture bundles. |
+| 2.0-draft+wp6-a2 | 2026-12-12 | **WP6** (§13.3; `docs/amendments/WP6.md`): Bundle key length: resolved to `[:16]` (wp3-a5); `BUNDLE_KEY_CHARS = 16`; `FrozenBundles` still accepts 64-char keys. | Spec and code now agree. |
+| 2.0-draft+wp6-a3 | 2026-12-12 | **WP6** (§13.6; `docs/amendments/WP6.md`): Keep-rule tie: KEEP requires `0 < mean_B − mean_A` as well (identical zero-spread runs → INCONCLUSIVE). | Literal reading kept no-change runs. |
+| 2.0-draft+wp6-a4 | 2026-12-12 | **WP6** (BUILD_PLAN §3/§4, §18.6; `docs/amendments/WP6.md`): WP6 tests live in `tests/unit/eval/**` (verify: `pytest tests/unit/eval -q`). | Assignment asked for that path. |
+| 2.0-draft+wp6-a5 | 2026-12-12 | **WP6** (§13.4; `docs/amendments/WP6.md`): Additive eval CLI: `run --resume`, `--max-consecutive-failures` (3), `--claim-interval-s`, `--out`, `--baseline`, `report --baseline`, `compare --json`, `golden stats`, `golden contamination`; runs with retryable failures are INCOMPLETE until resumed. | L-07, L-24. |
+| 2.0-draft+wp6-a6 | 2026-12-12 | **WP6** (§13.4; `docs/amendments/WP6.md`): `results.jsonl` rows are a superset (error, tool_calls, tokens split, split, claim_type, match info, snapshot_lookups, bundle_hit, per_agent). | Analysis needs them. |
+| 2.0-draft+wp6-a7 | 2026-12-12 | **WP6** (§13.2; `docs/amendments/WP6.md`): `claims_extra.json` ships empty; v1 extras listed in `eval_data/golden/TODO_candidates.json` (not loadable) with a promotion procedure. | No invented ground truth. |
+| 2.0-draft+wp7.1 | 2026-12-12 | **WP7** (§7.1, §14.4; WP7): `RequestErrorCode.NOT_FOUND` (404 unknown route, 405 wrong method — status kept) and `UNAUTHORIZED` (401, bad `/metrics` bearer); extension types/messages updated (not retryable). | Closes wp4-a1's request. |
+| 2.0-draft+wp7.2 | 2026-12-12 | **WP7** (§19; WP7): `agents-no-search-impl` stays STRICT (indirect imports counted); tool injection (wp3-a1) is the design. The §19 note that `agents/env.py` may import search types is withdrawn. `.importlinter` is pure ASCII (portable to UTF-8 CI runners). | Keeps agents provably free of search/fetch implementations. |
+| 2.0-draft+wp7.3 | 2026-12-12 | **WP7** (§11.4; WP7): SSRF DNS-rebinding closed: `PinnedTransport` (httpcore network backend) connects only to the IP validated for each hop, keeping the hostname for Host/SNI/cert checks; unpinned hosts, non-public pins and unix sockets are refused; each redirect is re-validated and re-pinned; env proxies ignored. `build_page_fetcher` owns its pinned client (`PageFetcher.aclose`, called by `aclose_deps`). | Closes wp2-8. |
+| 2.0-draft+wp7.4 | 2026-12-12 | **WP7** (§16.1; WP7): `configure_logging` installs `logging_setup.scrub_text` on message, args and extras (secrets, then URLs → `scheme://host[/redacted]` without userinfo, then IPv4/IPv6 → `[ip]`) and quiets `httpx, httpcore, uvicorn.access, hpack, openai, anthropic` to WARNING. LOG-01 re-run on the real pipeline (E2E). | Defence in depth over per-call discipline. |
+| 2.0-draft+wp7.5 | 2026-12-12 | **WP7** (§7.4, §17; WP7): `ClaimVerdict.literal_core: str \| None (≤500)` and `implied_conclusion: str \| None (≤300)`, copied from the claim by `build_claim_verdict`; schema + TS types + sidebar ("Literally stated" / "What it implies" quotes). | WP5 Q3; additive. |
+| 2.0-draft+wp7.6 | 2026-12-12 | **WP7** (§6.2, §8.2; WP7): `Tool.trace_preview: Callable[[Mapping, scratch], Mapping] \| None` adds keys to `tool_call.args_preview` (never overrides; errors ignored); `fetch_page` adds `domain`. | WP5 Q4. |
+| 2.0-draft+wp7.7 | 2026-12-12 | **WP7** (§5.7, §15.2, §18.7; WP7): Offline demo: script format `claimtrace-demo-script/1` (`DemoScriptedProvider`, routed by the extractor's user text; unknown text → `no_claims`) in `eval_data/demo/script.json`, snapshots `eval_data/snapshots/demo`, texts `demo_texts.json`, golden `golden_demo.json`; generated by `scripts/build_demo.py`. Covers all five verdicts, judge- and auto-re-research, intra- and cross-claim conflicts, a fetch degradation and a self-correction. | No-key demo and E2E fixture. |
+| 2.0-draft+wp7.8 | 2026-12-12 | **WP7** (§14.5, §15.3; WP7): A secret still containing `REPLACE_ME` counts as unset; problems name the variable, the tier that needs it and the fix; `/ready` reason adds "(+N more …)"; `python -m claimtrace_agent` prints the problems before serving. `scripts/smoke_live.py` makes one tiny live call per model/backend + one verification, never printing keys. | Live-key readiness. |
+| 2.0-draft+wp7.9 | 2026-12-12 | **WP7** (header, §4, §20.3; WP7): CI is delivered directly at the repo root `.github/workflows/agentic-ci.yml` (no `agentic/ci/`). | WP7 was allowed to create it. |
 
 Rule: any behaviour change lands as (1) a row here, (2) the section edit, (3) the code, in that
-order. Prompt changes bump `PROMPT_VERSION` (§8.0).
+order. Prompt changes bump `PROMPT_VERSION` (§8.0). The per-WP amendment files in
+`docs/amendments/` are kept as history; the rows above (folded by WP7) are authoritative.
 
 ---
 
@@ -146,7 +195,7 @@ agentic/
 ├─ Dockerfile                             WP4
 ├─ render.yaml                            WP4
 ├─ README.md                              WP7
-├─ ci/agentic-ci.yml                      WP7  to be copied to repo-root .github/workflows/
+├─ scripts/{build_demo,smoke_live}.py     WP7  demo generator (§0 wp7.7), live-key smoke test (wp7.8)
 ├─ docs/{LEARNINGS,DESIGN,BUILD_PLAN}.md  planner
 ├─ src/claimtrace_agent/
 │  ├─ __init__.py                         WP1  __version__ = "2.0.0"
@@ -536,6 +585,7 @@ class Tool(Generic[ArgsT]):
     deterministic: bool = False       # pure/no-LLM (for trace + docs)
     max_calls: int | None = None      # per agent run; exceeding → is_error result, not executed
     timeout_s: float = 15.0
+    trace_preview: Callable[[Mapping[str, Any], Any], Mapping[str, Any]] | None = None  # (args, scratch) → extra args_preview keys (wp7.6)
     def spec(self) -> ToolSpec: ...   # ToolSpec(name, description, input_schema=to_tool_schema(args_model), strict=True)
 
 def to_tool_schema(model: type[BaseModel]) -> dict[str, Any]:
@@ -858,6 +908,8 @@ class RequestErrorCode(StrEnum):
     LLM_UNAVAILABLE = "llm_unavailable"             # 503 (extraction-stage provider failure)
     SERVICE_BUSY = "service_busy"                   # 503 (concurrency gate timeout)
     NOT_READY = "not_ready"                         # 503
+    NOT_FOUND = "not_found"                         # 404 / 405 routing errors (wp7.1)
+    UNAUTHORIZED = "unauthorized"                   # 401 bad /metrics token (wp7.1)
     INTERNAL_ERROR = "internal_error"               # 500
 
 class AgentName(StrEnum):
@@ -1240,6 +1292,8 @@ class ClaimVerdict(BaseModel):
     confidence_source: Literal["calibrated_llm", "deterministic", "none"]
     judge_reasoning: str | None = None
     missing_context: str | None = None                   # judge's statement (MISLEADING)
+    literal_core: str | None = Field(default=None, max_length=500)       # claim.literal_core (wp7.5)
+    implied_conclusion: str | None = Field(default=None, max_length=300) # claim.implied_conclusion (wp7.5)
     metrics: EvidenceMetrics | None = None
     context: ContextAssessment | None = None
     intra_conflict: IntraConflictResult | None = None
@@ -1994,6 +2048,10 @@ redirects ≤ 3 each re-checked → timeout `FETCH_TIMEOUT_S (4)` → stream at 
 `FETCH_MAX_BYTES (1_500_000)` → content-type must start with `text/html`, `text/plain` or
 `application/xhtml` → `strip_html(body[:80_000])` → `extract_relevant_window(text, claim_text,
 CONTENT_WINDOW_CHARS)` → `content_is_useful(window, claim_keywords)` else `NOT_USEFUL`.
+**DNS pinning (wp7.3):** `build_page_fetcher` uses `build_pinned_client(settings)`, whose
+`PinnedTransport` connects each hop only to the IP that `check_url_allowed` validated for it (a
+context-local host→IP pin), keeping the hostname for the Host header, SNI and certificate checks;
+there is no second DNS lookup to rebind, and env proxies are ignored (`trust_env=False`).
 User-Agent: `ClaimTrace/2.0 (+fact-checking research)`. Returns `(OK, window)` or
 `(FAILED|BLOCKED|NOT_USEFUL|SNAPSHOT_MISS, None)`. Never raises.
 `prefetch_windows` runs fetches concurrently (≤ 6 at a time) within `FETCH_STAGE_BUDGET_S (6)`;
@@ -2268,7 +2326,7 @@ The report contains, in order:
 ### 13.6 Compare and keep-rule (`eval/compare.py`)
 - `compare A B` prints the delta of every metric in §13.5.
 - It also prints per-claim changes (fixed / broken / flipped), and a **keep-rule** suggestion:
-  - **KEEP** when `mean_B − mean_A ≥ max(std_A, std_B)` and no verdict class loses more than 1 claim on average;
+  - **KEEP** when `0 < mean_B − mean_A` and `mean_B − mean_A ≥ max(std_A, std_B)` (wp6-a3) and no verdict class loses more than 1 claim on average;
   - **REVERT** when `mean_B < mean_A − max(std_A, std_B)`;
   - **INCONCLUSIVE** otherwise, with the recommendation "run more N or use level-2 snapshot".
 - With N = 1 for either side, the result is always INCONCLUSIVE (L-01).
@@ -2393,6 +2451,8 @@ Every non-2xx JSON response is an `ErrorEnvelope`. Status map (`service/errors.p
 | service_busy | 503 | "Server is busy. Try again shortly." | 10 |
 | not_ready | 503 | "Service not ready." | 10 |
 | internal_error | 500 | "Unexpected server error." | — |
+| not_found | 404 / 405 | "Not found: no such route." / "Not found: method not allowed on this route." | — |
+| unauthorized | 401 | "Not authorized." (`/metrics` with a missing/wrong bearer token) | — |
 
 FastAPI's `RequestValidationError`, a body over 8 KB, and an unparseable JSON body all map to
 `validation_error`. The default `{"detail": …}` shape must never be emitted; CT-04 locks this.
@@ -2405,7 +2465,9 @@ FastAPI's `RequestValidationError`, a body over 8 KB, and an unparseable JSON bo
   - `llm`: the provider for every tier can be constructed and has a key, or is scripted/cassette;
   - `search`: at least one backend has a key, or `SNAPSHOT_MODE=replay`.
 - No network probes are made.
-- The response is 200 `ready`, or 503 `not_ready` with the first failing check in `reason`.
+- The response is 200 `ready`, or 503 `not_ready` with the first failing check in `reason`
+  (a `ReadyResponse`, wp4-a2). Config reasons name the variable and the fix, and append
+  "(+N more config problem(s) …)" when there are several (wp7.8).
 
 ### 14.6 Result cache (`service/cache.py`)
 - Key: `sha256(normalize_for_match(highlighted_text) + "|" + normalize_host(source_url) + "|" + settings_fingerprint())`.
@@ -2543,13 +2605,20 @@ providers and backends).
 - **groq**: `LLM_PROVIDER_FAST=LLM_PROVIDER_SMART=openai_compat`, both models set to
   `llama-3.3-70b-versatile`, `LLM_RPM_LIMIT=30`, `CLAIM_CONCURRENCY=2`.
 - **budget**: every `AGENT_TIER_*=fast`.
-- **offline demo**: `LLM_PROVIDER_*=scripted`, `SCRIPTED_FIXTURE_PATH=eval_data/demo/script.json`,
-  `SNAPSHOT_MODE=replay`, `SNAPSHOT_SET=demo`. This needs no keys.
+- **offline demo** (wp7.7): `LLM_PROVIDER_*=scripted`, `SCRIPTED_FIXTURE_PATH=eval_data/demo/script.json`,
+  `SNAPSHOT_MODE=replay`, `SNAPSHOT_SET=demo` (`SNAPSHOT_DIR=eval_data/snapshots`). This needs no
+  keys; it answers the texts in `eval_data/demo/demo_texts.json` and returns `no_claims` for others.
+- **openai-compatible** (OpenAI, OpenRouter, Ollama): `openai_compat` tiers with
+  `OPENAI_COMPAT_BASE_URL` set; listed in `.env.example`.
+- `scripts/smoke_live.py` checks a filled-in `.env` with one tiny real call per model and search
+  backend plus one verification (wp7.8).
 
 ### 15.3 Startup validation (`config.startup_validation(settings) -> list[str]`, L-41)
 It returns a list of problems; the app factory logs them, and when `ENV=prod` it raises
 `ConfigError`. The checks:
-- each used provider kind has its key (scripted and cassette-replay excepted);
+- each used provider kind has its key (scripted and cassette-replay excepted); a value still
+  containing `REPLACE_ME` counts as unset, and messages name the variable, the tier and the fix
+  (wp7.8);
 - at least one search backend key exists, or `SNAPSHOT_MODE=replay`;
 - `ALLOWED_EXTENSION_ORIGIN` is not the placeholder, and `IP_HASH_SALT` is set (prod only);
 - every timeout is > 0;
@@ -2568,6 +2637,10 @@ It returns a list of problems; the app factory logs them, and when `ENV=prod` it
 - **Logs may contain**: request_id, `text_sha256`, `text_len`, source host, claim ids, agent
   names, tool names, domains, counts, durations, token usage, error kinds, and exception class
   names.
+- `configure_logging` (wp7.4) runs `scrub_text` over every message, arg and extra: secrets, then
+  URLs reduced to `scheme://host[/redacted]` (userinfo dropped), then IPv4/IPv6 → `[ip]`; it sets
+  `httpx, httpcore, uvicorn.access, hpack, openai, anthropic` to WARNING. LOG-01 also runs
+  against the real pipeline in the offline E2E suite.
 - `logging_setup.py` installs a JSON formatter, and a `RedactionFilter` that masks:
   - `sk-ant-…`, `gsk_…`, `sk-…` and `tvly-…` patterns, plus 32+ char hex/base64 runs after
     `key=` or `token=`;
@@ -2895,7 +2968,7 @@ v1 behaviours are kept:
 | UT-UI-07 | aborting closes the stream (AbortController) |
 | UT-UI-08 | manifest has no `host_permissions` |
 
-### 18.6 Eval (WP6) — `tests/eval/`
+### 18.6 Eval (WP6) — `tests/unit/eval/` (wp6-a4)
 
 | ID | Test |
 |---|---|
@@ -3001,9 +3074,10 @@ Notes:
   and `errors`.
 - `search/fetch.py` may import `deterministic` (urls, text), which is lower and therefore allowed.
 - `tools` may import `search`, `evidence`, `deterministic`, `runtime` and `tracing`.
-- `agents/env.py` may import `search` types (`SearchService`, `PageFetcher`) for annotations
-  only. These are allowed by the layers contract, and the last contract only bans the concrete
-  backends.
+- `agents-no-search-impl` is strict (it counts indirect imports). Agents therefore never import
+  `tools/` or `search/`: research tools are injected through `AgentEnv.tools`
+  (`orchestrator/deps.py::build_research_tools`), and `agents/env.py` types search and fetch through
+  the structural Protocols `SearchServiceLike`/`PageFetcherLike` (wp3-a1, wp7.2).
 - `providers` imports `config` and `models` only. `__main__` is outside the contracts.
 
 ---
@@ -3035,7 +3109,7 @@ pytest -m "not slow" -q
 cd extension && npm ci && npx tsc --noEmit && npx eslint src && npx vitest run && npm run build
 ```
 
-### 20.3 CI (`ci/agentic-ci.yml`, to be copied to `.github/workflows/agentic-ci.yml`)
+### 20.3 CI (repo root `.github/workflows/agentic-ci.yml`, wp7.9)
 - Trigger: `push` and `pull_request` with `paths: ["agentic/**", ".github/workflows/agentic-ci.yml"]`.
 - Jobs run with `defaults.run.working-directory: agentic`.
 - `python` job: matrix 3.11 and 3.12. It installs `-e .[dev]` and runs ruff, ruff format,

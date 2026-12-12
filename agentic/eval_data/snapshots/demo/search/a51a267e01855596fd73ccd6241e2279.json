@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "agency.example.int",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Country Z committed in 2020 to close its coal plants gradually by 2035.",
+   "title": "Coal in Country Z",
+   "url": "https://agency.example.int/coal-review"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z banned all coal plants in 2020. criticism OR conflicting evidence OR debate"
+}

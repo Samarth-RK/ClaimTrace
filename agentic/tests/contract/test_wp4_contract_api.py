@@ -176,6 +176,19 @@ async def test_ct_04_never_bare_detail(
     ErrorEnvelope.model_validate(body)
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [("GET", "/nope", 404), ("GET", "/api/verify", 405), ("POST", "/health", 405)],
+)
+async def test_ct_04_routing_errors_are_not_found(
+    client: httpx.AsyncClient, method: str, path: str, status: int
+) -> None:
+    # DESIGN §0 wp7.1 — 404/405 use the not_found code and keep their HTTP status
+    resp = await client.request(method, path)
+    body = assert_envelope(resp, status, "not_found")
+    assert body["retry_after_seconds"] is None
+
+
 async def test_ct_04_runner_exception_is_internal_error(
     make_app: AppFactory, client_for: ClientFactory, svc: ModuleType
 ) -> None:

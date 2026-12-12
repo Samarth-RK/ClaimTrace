@@ -8,8 +8,9 @@ Tool handlers require `ToolContext.scratch` to be a `ResearchScratch` (checkpoin
 import asyncio
 import json
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -246,7 +247,18 @@ def make_fetch_page_tool(fetcher: PageFetcher, settings: Settings) -> Tool[Fetch
         args_model=FetchPageArgs,
         handler=handler,
         timeout_s=settings.fetch_timeout_s + 2.0,
+        trace_preview=_fetch_trace_preview,
     )
+
+
+# DESIGN §7.3, §0 wp7.6 (WP5 Q4) — label agent fetch chips with the ledger domain immediately
+def _fetch_trace_preview(args: Mapping[str, Any], scratch: Any) -> dict[str, Any]:
+    sid = args.get("source_id")
+    ledger = getattr(scratch, "ledger", None)
+    if not isinstance(sid, str) or ledger is None:
+        return {}
+    src = ledger.get(sid)
+    return {"domain": src.domain} if src is not None else {}
 
 
 # ---------------------------------------------------------------------------

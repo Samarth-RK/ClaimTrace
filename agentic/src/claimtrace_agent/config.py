@@ -255,6 +255,27 @@ def _kind_problem(var: str, kind: str) -> str | None:
     return f"{var}={kind!r} is not one of {sorted(PROVIDER_KINDS)}"
 
 
+# DESIGN §15.3, §0 wp7.8 — a secret still holding the `.env.example` placeholder counts as unset
+PLACEHOLDER_MARKER = "REPLACE_ME"
+
+
+def is_placeholder(secret: SecretStr | None) -> bool:
+    return secret is not None and PLACEHOLDER_MARKER in secret.get_secret_value().upper()
+
+
+def _key_set(secret: SecretStr | None) -> bool:
+    return secret is not None and not is_placeholder(secret)
+
+
+def _key_problem(var: str, secret: SecretStr | None, why: str, fix: str) -> str | None:
+    # DESIGN §15.3, §0 wp7.8 — actionable text: which variable, why it is needed, how to fix it
+    if secret is None:
+        return f"{var} is not set but {why}. {fix}"
+    if is_placeholder(secret):
+        return f"{var} still holds the .env.example placeholder but {why}. {fix}"
+    return None
+
+
 # DESIGN §15.3 (L-41) — returns problems; the app factory logs them and raises in prod
 def startup_validation(settings: Settings) -> list[str]:
     problems: list[str] = []
@@ -268,12 +289,37 @@ def startup_validation(settings: Settings) -> list[str]:
         else:
             used_kinds.add(kind)
     if not replaying:
-        if "anthropic" in used_kinds and settings.anthropic_api_key is None:
-            problems.append("ANTHROPIC_API_KEY is required when a tier uses the anthropic provider")
-        if "openai_compat" in used_kinds and settings.openai_compat_api_key is None:
-            problems.append(
-                "OPENAI_COMPAT_API_KEY (or GROQ_API_KEY) is required when a tier uses openai_compat"
+        tiers = {
+            kind: "/".join(
+                var
+                for tier, var in (
+                    (ModelTier.FAST, "LLM_PROVIDER_FAST"),
+                    (ModelTier.SMART, "LLM_PROVIDER_SMART"),
+                )
+                if settings.provider_kind(tier) == kind
             )
+            for kind in used_kinds
+        }
+        if "anthropic" in used_kinds:
+            problem = _key_problem(
+                "ANTHROPIC_API_KEY",
+                settings.anthropic_api_key,
+                f"{tiers['anthropic']}=anthropic",
+                "Set it to a key from the Anthropic Console, or switch both tiers to openai_compat "
+                "(groq profile in .env.example) or to scripted (offline demo profile).",
+            )
+            if problem:
+                problems.append(problem)
+        if "openai_compat" in used_kinds:
+            problem = _key_problem(
+                "OPENAI_COMPAT_API_KEY (or GROQ_API_KEY)",
+                settings.openai_compat_api_key,
+                f"{tiers['openai_compat']}=openai_compat",
+                f"Set the key for OPENAI_COMPAT_BASE_URL={settings.openai_compat_base_url} "
+                "(Groq, OpenAI or OpenRouter key; any non-empty value for a local Ollama).",
+            )
+            if problem:
+                problems.append(problem)
     if "scripted" in used_kinds:
         path = settings.scripted_fixture_path
         if path is None:
@@ -288,8 +334,22 @@ def startup_validation(settings: Settings) -> list[str]:
         problems.append(f"SEARCH_BACKENDS contains unknown backends: {unknown_backends}")
     if settings.snapshot_mode != "replay" and not search_keys_present(settings):
         problems.append(
-            "no search backend key is set (SERPER/TAVILY/BRAVE_API_KEY) and SNAPSHOT_MODE!=replay"
+            "no usable search backend key: set at least one of SERPER_API_KEY, TAVILY_API_KEY or "
+            f"BRAVE_API_KEY for a backend listed in SEARCH_BACKENDS={','.join(settings.search_backend_list)} "
+            "(placeholders do not count), or use SNAPSHOT_MODE=replay with a recorded snapshot set"
         )
+    else:
+        for name, var in (
+            ("serper", "SERPER_API_KEY"),
+            ("tavily", "TAVILY_API_KEY"),
+            ("brave", "BRAVE_API_KEY"),
+        ):
+            secret = getattr(settings, f"{name}_api_key")
+            if name in settings.search_backend_list and is_placeholder(secret):
+                problems.append(
+                    f"{var} still holds the .env.example placeholder; set a real key or leave it empty "
+                    "to skip that backend"
+                )
 
     if settings.env == "prod":
         if settings.allowed_extension_origin.strip() in ("", ORIGIN_PLACEHOLDER):
@@ -322,7 +382,7 @@ def search_keys_present(settings: Settings) -> bool:
         "tavily": settings.tavily_api_key,
         "brave": settings.brave_api_key,
     }
-    return any(keys.get(b) is not None for b in settings.search_backend_list)
+    return any(_key_set(keys.get(b)) for b in settings.search_backend_list)
 
 
 # DESIGN §15.3 — convenience for the app factory: raise ConfigError in prod when problems exist

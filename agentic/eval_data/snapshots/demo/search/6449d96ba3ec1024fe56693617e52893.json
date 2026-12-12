@@ -1,0 +1,6 @@
+{
+ "backend": "serper",
+ "hits": [],
+ "max_results": 8,
+ "query": "Lake Q in Country Z is the deepest freshwater lake in the region. criticism OR conflicting evidence OR debate"
+}

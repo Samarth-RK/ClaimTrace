@@ -48,6 +48,8 @@ select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# demo data tables (scenario text, quotes, page windows) are clearer unwrapped
+"scripts/build_demo.py" = ["E501"]
 # pydantic models subclass StrictModel; mutable defaults are copied per instance by pydantic
 "src/claimtrace_agent/models/**" = ["RUF012"]
 
@@ -79,4 +81,5 @@ markers = [
     "security: security tests",
     "eval: eval harness tests",
     "slow: slow tests (excluded from the default verify run)",
+    "e2e: offline end-to-end tests (WP7, DESIGN §18.7)",
 ]

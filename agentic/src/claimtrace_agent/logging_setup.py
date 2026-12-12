@@ -26,6 +26,17 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 _KEY_VALUE_PATTERN = re.compile(r"((?:key|token)=)([A-Za-z0-9+/=_\-]{32,})", re.IGNORECASE)
 
+# DESIGN §16.1, §0 wp7.4 — full URLs and raw IPs never reach a log line. A URL keeps its scheme
+# and host (hosts may be logged); path, query and userinfo are dropped. IPv4 (with an optional
+# port) and bracketed IPv6 literals become "[ip]".
+_URL_PATTERN = re.compile(r"\b([a-z][a-z0-9+.\-]*)://([^\s/?#'\"<>]+)([^\s'\"<>]*)", re.IGNORECASE)
+_IPV4_PATTERN = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\w.])")
+_IPV6_BRACKET_PATTERN = re.compile(r"\[[0-9a-fA-F:.%]{2,}\](?::\d{1,5})?")
+IP_PLACEHOLDER = "[ip]"
+
+# DESIGN §16.1, §0 wp7.4 — third-party loggers whose INFO lines carry URLs or client IPs
+QUIET_LOGGERS: tuple[str, ...] = ("httpx", "httpcore", "uvicorn.access", "hpack", "openai", "anthropic")
+
 # Standard LogRecord attributes (anything else on a record came from `extra=`)
 _STANDARD_ATTRS: frozenset[str] = frozenset(
     vars(logging.LogRecord("x", logging.INFO, "x", 0, "x", None, None)).keys()
@@ -39,10 +50,24 @@ def mask_secrets(value: str) -> str:
     return _KEY_VALUE_PATTERN.sub(lambda m: m.group(1) + REDACTED, value)
 
 
+def _url_sub(match: re.Match[str]) -> str:
+    host = match.group(2).rsplit("@", 1)[-1]  # drop userinfo
+    host = _IPV4_PATTERN.sub(IP_PLACEHOLDER, _IPV6_BRACKET_PATTERN.sub(IP_PLACEHOLDER, host))
+    rest = "/" + REDACTED if match.group(3) not in ("", "/") else ""
+    return f"{match.group(1)}://{host}{rest}"
+
+
+# DESIGN §16.1, §0 wp7.4 — secrets, then URLs (host kept), then raw IPs
+def scrub_text(value: str) -> str:
+    value = _URL_PATTERN.sub(_url_sub, mask_secrets(value))
+    value = _IPV6_BRACKET_PATTERN.sub(IP_PLACEHOLDER, value)
+    return _IPV4_PATTERN.sub(IP_PLACEHOLDER, value)
+
+
 def _scrub(value: Any) -> Any:
     # DESIGN §16.1 — recursive masking of strings inside args/extras
     if isinstance(value, str):
-        return mask_secrets(value)
+        return scrub_text(value)
     if isinstance(value, dict):
         return {k: (REDACTED if k in REDACTED_ATTRIBUTES else _scrub(v)) for k, v in value.items()}
     if isinstance(value, list | tuple):
@@ -63,7 +88,7 @@ class RedactionFilter(logging.Filter):  # DESIGN §16.1
             rendered = record.getMessage()
         except Exception:  # malformed format args: keep the template only
             rendered = str(record.msg)
-        record.msg = mask_secrets(rendered)
+        record.msg = scrub_text(rendered)
         record.args = None
         for key, value in list(record.__dict__.items()):
             if key not in _STANDARD_ATTRS and key not in REDACTED_ATTRIBUTES:
@@ -101,6 +126,11 @@ def configure_logging(settings: Settings) -> None:
     handler._claimtrace = True  # type: ignore[attr-defined]
     root.addHandler(handler)
     root.setLevel(settings.log_level.upper())
+    # DESIGN §16.1, §0 wp7.4 — httpx/httpcore INFO lines carry full request URLs (Brave puts the
+    # query in the URL); uvicorn access lines carry raw client IPs. Moved here from create_app so
+    # every entry point (service, eval CLI, smoke script) gets it.
+    for noisy in QUIET_LOGGERS:
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 # DESIGN §4.1 — (sha256 hex, len)

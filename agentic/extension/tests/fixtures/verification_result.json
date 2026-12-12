@@ -95,6 +95,8 @@
    "confidence_source": "calibrated_llm",
    "judge_reasoning": "Judge reasoning for c1: the cited sources S1 and S2 show this.",
    "missing_context": null,
+   "literal_core": "Country Z produces more solar power than any other nation",
+   "implied_conclusion": null,
    "metrics": {
     "claim_id": "c1",
     "source_count": 3,
@@ -257,6 +259,8 @@
    "confidence_source": "calibrated_llm",
    "judge_reasoning": "Judge reasoning for c2: the cited sources S1 and S2 show this.",
    "missing_context": "Context missing: Total solar output does not measure grid cleanliness; Country Z's grid is majority coal (S4).",
+   "literal_core": "Country Z has the world's largest solar output",
+   "implied_conclusion": "Country Z's electricity grid is the cleanest in the world",
    "metrics": {
     "claim_id": "c2",
     "source_count": 3,

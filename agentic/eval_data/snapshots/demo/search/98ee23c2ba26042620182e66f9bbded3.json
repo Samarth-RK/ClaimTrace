@@ -1,0 +1,25 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "energy.example.gov",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Wind turbines generated 41 percent of Country Z's electricity in 2025, the energy ministry reported.",
+   "title": "Electricity generation by source, 2025",
+   "url": "https://energy.example.gov/wind-2025"
+  },
+  {
+   "backend": "serper",
+   "domain": "stats.example.gov",
+   "position": 2,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Wind power supplied 41 percent of national electricity generation in 2025.",
+   "title": "Annual energy balance",
+   "url": "https://stats.example.gov/energy-balance"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z generated 41 percent of its electricity from wind power in 2025."
+}

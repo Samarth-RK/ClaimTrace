@@ -240,6 +240,10 @@ class ClaimVerdict(StrictModel):  # DESIGN §7.4
     confidence_source: Literal["calibrated_llm", "deterministic", "none"]
     judge_reasoning: str | None = None
     missing_context: str | None = None
+    # DESIGN §9, §0 wp7.5 (WP5 Q3) — copied from the Claim so the UI can quote "literally stated"
+    # vs "what it implies" for MISLEADING_CONTEXT without re-deriving them
+    literal_core: str | None = Field(default=None, max_length=500)
+    implied_conclusion: str | None = Field(default=None, max_length=300)
     metrics: EvidenceMetrics | None = None
     context: ContextAssessment | None = None
     intra_conflict: IntraConflictResult | None = None

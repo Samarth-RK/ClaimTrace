@@ -1,6 +1,6 @@
 """Tools (DESIGN §6.2): Tool, ToolContext, ToolOutput, ToolValidationError."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Generic, TypeVar
 
@@ -54,6 +54,9 @@ class Tool(Generic[ArgsT]):  # DESIGN §6.2
     deterministic: bool = False
     max_calls: int | None = None
     timeout_s: float = 15.0
+    # DESIGN §7.3, §0 wp7.6 — optional extra `args_preview` keys for the tool_call trace event,
+    # computed from (raw arguments, scratch). Must return bounded, log-safe values; errors ignored.
+    trace_preview: Callable[[Mapping[str, Any], Any], Mapping[str, Any]] | None = None
 
     # DESIGN §6.2 — ToolSpec(name, description, input_schema=to_tool_schema(args_model), strict=True)
     def spec(self) -> ToolSpec:

@@ -52,6 +52,15 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, { message: string; canRetry: b
     message: "Verification failed because of an unexpected server error. Please try again.",
     canRetry: true,
   },
+  not_found: {
+    message:
+      "The backend URL does not point at a ClaimTrace server. Check the backend URL in the extension options.",
+    canRetry: false,
+  },
+  unauthorized: {
+    message: "The ClaimTrace server refused the request as unauthorized.",
+    canRetry: false,
+  },
   network_error: {
     message:
       "Could not reach the ClaimTrace server. Check your connection and the backend URL in the extension options.",

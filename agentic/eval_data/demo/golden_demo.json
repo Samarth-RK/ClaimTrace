@@ -1,0 +1,47 @@
+[
+ {
+  "id": "demo-verified",
+  "claim_text": "Country Z generated 41 percent of its electricity from wind power in 2025.",
+  "type": "economic",
+  "expected_verdict": "VERIFIED",
+  "source_of_truth_url": null,
+  "split": "holdout",
+  "notes": "offline demo (invented); not part of any evaluation set"
+ },
+ {
+  "id": "demo-misleading",
+  "claim_text": "Country Z has the largest solar capacity in its region, which proves its grid is the cleanest.",
+  "type": "scientific",
+  "expected_verdict": "MISLEADING_CONTEXT",
+  "source_of_truth_url": null,
+  "split": "dev",
+  "notes": "offline demo (invented); not part of any evaluation set"
+ },
+ {
+  "id": "demo-false",
+  "claim_text": "Country Z banned all coal plants in 2020.",
+  "type": "political",
+  "expected_verdict": "FALSE",
+  "source_of_truth_url": null,
+  "split": "dev",
+  "notes": "offline demo (invented); not part of any evaluation set"
+ },
+ {
+  "id": "demo-disputed",
+  "claim_text": "A daily dose of vitamin Q reduces winter colds.",
+  "type": "medical",
+  "expected_verdict": "DISPUTED",
+  "source_of_truth_url": null,
+  "split": "dev",
+  "notes": "offline demo (invented); not part of any evaluation set"
+ },
+ {
+  "id": "demo-unverifiable",
+  "claim_text": "Country Z will be carbon neutral by 2040.",
+  "type": "political",
+  "expected_verdict": "UNVERIFIABLE",
+  "source_of_truth_url": null,
+  "split": "dev",
+  "notes": "offline demo (invented); not part of any evaluation set"
+ }
+]

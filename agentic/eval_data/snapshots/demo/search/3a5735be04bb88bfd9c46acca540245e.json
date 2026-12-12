@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "agency.example.int",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Country Z still generates most of its electricity from coal, so its grid carbon intensity is above the regional average.",
+   "title": "Grid carbon intensity in the region",
+   "url": "https://agency.example.int/grid-intensity"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z has the largest solar capacity in its region, which proves its grid is official statistics"
+}

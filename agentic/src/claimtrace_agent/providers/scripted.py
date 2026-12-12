@@ -13,11 +13,19 @@ matchers (agent, claim_id) match `request.metadata`. Example:
 
 JSON fixtures (`from_fixture`) hold the same list; an `error` is written as
 `{"kind": "unavailable", "message": "boom", "status": 503}`.
+
+Demo scripts (DESIGN §15.2 offline demo, §0 wp7.7): a fixture that is a JSON object
+`{"format": "claimtrace-demo-script/1", "demos": [{"name", "text", "steps": [...]}, ...]}` loads
+as a `DemoScriptedProvider`. Each request (by `metadata.request_id`) is bound to the demo whose
+`text` appears in the extractor's input (longest match wins) and gets a fresh copy of that demo's
+steps, so a long-running demo server can serve the same texts repeatedly and concurrently. Text
+that matches no demo gets an empty extraction (→ `no_claims`).
 """
 
 import asyncio
 import itertools
 import json
+from collections import OrderedDict
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -25,7 +33,14 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, field_serializer, field_validator, model_validator
 
 from claimtrace_agent.models.common import AgentName
-from claimtrace_agent.models.llm import ChatRequest, ChatResponse, StopReason, ToolCall, Usage
+from claimtrace_agent.models.llm import (
+    ChatRequest,
+    ChatResponse,
+    StopReason,
+    ToolCall,
+    Usage,
+    UserMessage,
+)
 from claimtrace_agent.providers.base import ProviderCapabilities, ProviderError, ProviderErrorKind
 
 SCRIPTED_MODEL = "scripted-1"
@@ -152,13 +167,108 @@ class ScriptedProvider:  # DESIGN §5.7
     async def aclose(self) -> None:
         return None
 
-    # DESIGN §5.7 — JSON list of ScriptStep
+    # DESIGN §5.7 — JSON list of ScriptStep, or a demo-script object (§0 wp7.7)
     @classmethod
     def from_fixture(cls, path: Path) -> "ScriptedProvider":
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and raw.get("format") == DEMO_FORMAT:
+            return DemoScriptedProvider.from_demo_dict(raw)
         if not isinstance(raw, list):
-            raise ValueError("scripted fixture must be a JSON list of ScriptStep objects")
+            raise ValueError(
+                f"scripted fixture must be a JSON list of ScriptStep objects or a {DEMO_FORMAT!r} object"
+            )
         return cls([ScriptStep.model_validate(item) for item in raw])
+
+
+DEMO_FORMAT = "claimtrace-demo-script/1"
+_MAX_TRACKED_REQUESTS = 256
+
+
+class DemoScript(BaseModel):  # DESIGN §15.2, §0 wp7.7
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    text: str
+    steps: list[ScriptStep]
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def _request_text(request: ChatRequest) -> str:
+    parts: list[str] = []
+    for message in request.messages:
+        if isinstance(message, UserMessage) and message.content:
+            parts.append(message.content)
+    return "\n".join(parts)
+
+
+class DemoScriptedProvider(ScriptedProvider):  # DESIGN §15.2, §0 wp7.7
+    """Replays one demo script per request: reusable, concurrency-safe, no network."""
+
+    def __init__(self, demos: list[DemoScript], *, model: str = SCRIPTED_MODEL) -> None:
+        super().__init__([], model=model)
+        # longest text first, so a demo whose text contains another demo's text wins
+        self.demos = sorted(demos, key=lambda d: len(d.text), reverse=True)
+        self._runs: OrderedDict[str, tuple[list[ScriptStep], list[bool]]] = OrderedDict()
+
+    @classmethod
+    def from_demo_dict(cls, raw: dict[str, Any]) -> "DemoScriptedProvider":
+        return cls([DemoScript.model_validate(d) for d in raw.get("demos", [])])
+
+    def demo_for(self, text: str) -> DemoScript | None:
+        haystack = _norm(text)
+        for demo in self.demos:
+            if _norm(demo.text) in haystack:
+                return demo
+        return None
+
+    def _bind(self, request: ChatRequest) -> tuple[list[ScriptStep], list[bool]] | None:
+        rid = request.metadata.request_id
+        run = self._runs.get(rid)
+        if run is not None:
+            return run
+        if request.metadata.agent != AgentName.CLAIM_EXTRACTOR:
+            return None
+        demo = self.demo_for(_request_text(request))
+        steps = list(demo.steps) if demo is not None else []
+        run = (steps, [False] * len(steps))
+        self._runs[rid] = run
+        while len(self._runs) > _MAX_TRACKED_REQUESTS:
+            self._runs.popitem(last=False)
+        return run
+
+    # DESIGN §5.7 — same matching rules as ScriptedProvider, per request
+    async def complete(self, request: ChatRequest) -> ChatResponse:
+        self.requests.append(request.model_copy(deep=True))
+        if len(self.requests) > _MAX_TRACKED_REQUESTS * 8:
+            del self.requests[: len(self.requests) // 2]
+        run = self._bind(request)
+        step: ScriptStep | None = None
+        if run is not None:
+            steps, consumed = run
+            for i, candidate in enumerate(steps):
+                if not consumed[i] and candidate.matches(request):
+                    consumed[i] = True
+                    step = candidate
+                    break
+        if step is None:
+            if request.metadata.agent == AgentName.CLAIM_EXTRACTOR:
+                # unknown text: nothing checkable in the offline demo
+                return tool_call_response("submit_claims", {"claims": []})
+            raise ProviderError(
+                ProviderErrorKind.UNAVAILABLE,
+                "the offline demo script has no step for this request",
+                provider="scripted",
+                model=self.model,
+            )
+        if step.delay_s > 0:
+            await asyncio.sleep(step.delay_s)
+        if step.error is not None:
+            raise step.error
+        assert step.response is not None  # noqa: S101 — guaranteed by ScriptStep validator
+        return step.response.model_copy(deep=True)
 
 
 # ---- helpers (module-level, DESIGN §5.7) ----

@@ -260,7 +260,7 @@ cd extension && npm ci && npx tsc --noEmit && npx eslint src && npx vitest run &
 - `src/claimtrace_agent/eval/{__main__,golden,runner,freeze,stats,report,compare}.py`
 - `eval_data/golden/{claims_v1.json,claims_extra.json,README.md}`,
   `eval_data/snapshots/README.md`, `eval_data/cassettes/.gitkeep`
-- `tests/eval/**`, `tests/fixtures/eval/**`
+- `tests/unit/eval/**`, `tests/fixtures/eval/**` (DESIGN §0 wp6-a4)
 
 **Provides:**
 - the eval CLI (§13.4);
@@ -285,8 +285,8 @@ cd extension && npm ci && npx tsc --noEmit && npx eslint src && npx vitest run &
 
 **Verify:**
 ```
-ruff check src/claimtrace_agent/eval tests/eval && mypy src && lint-imports --config .importlinter
-pytest tests/eval -q
+ruff check src/claimtrace_agent/eval tests/unit/eval && mypy src && lint-imports --config .importlinter
+pytest tests/unit/eval -q
 python -m claimtrace_agent.eval --help
 ```
 
@@ -296,7 +296,8 @@ python -m claimtrace_agent.eval --help
 
 **Owns:**
 - `tests/integration/e2e_offline/**`
-- `ci/agentic-ci.yml`
+- `.github/workflows/agentic-ci.yml` at the repository root (DESIGN §0 wp7.9)
+- `scripts/build_demo.py`, `scripts/smoke_live.py`
 - `README.md`
 - `eval_data/demo/**` (scripted-provider demo script, 5-claim demo text, expected results)
 - `eval_data/snapshots/demo/**` (search and fetch snapshots for the demo)
@@ -327,9 +328,9 @@ pytest -q
 cd extension && npm ci && npx vitest run && npm run build
 ```
 
-**Hand-off note:** CI must live at the repository root. WP7 delivers `agentic/ci/agentic-ci.yml`,
-and a human copies it to `.github/workflows/agentic-ci.yml`, because work packages may not
-write outside `agentic/`.
+**Hand-off note:** CI lives at the repository root. WP7 was allowed to write
+`.github/workflows/agentic-ci.yml` directly (path-filtered to `agentic/**`), so there is no
+`agentic/ci/` copy (DESIGN §0 wp7.9).
 
 ## 4. File-ownership index (quick lookup)
 
@@ -344,12 +345,12 @@ write outside `agentic/`.
 | `src/claimtrace_agent/__main__.py`, `service/*.py` (non-init), `Dockerfile`, `render.yaml` | WP4 |
 | `extension/**` | WP5 |
 | `src/claimtrace_agent/eval/*.py` (non-init), `eval_data/{golden,cassettes}/**`, `eval_data/snapshots/README.md` | WP6 |
-| `eval_data/demo/**`, `eval_data/snapshots/demo/**`, `ci/**`, `README.md`, `tests/integration/e2e_offline/**` | WP7 |
+| `eval_data/demo/**`, `eval_data/snapshots/demo/**`, `scripts/**`, repo-root `.github/workflows/agentic-ci.yml`, `README.md`, `tests/integration/e2e_offline/**` | WP7 |
 | `tests/conftest.py`, `tests/unit/core/**`, `tests/fixtures/schema/**` | WP1 |
 | `tests/unit/{deterministic,search,tools}/**`, `tests/fixtures/search/**` | WP2 |
 | `tests/unit/agents/**`, `tests/integration/orchestrator/**`, `tests/fixtures/scripts/**` | WP3 |
 | `tests/{contract,security,unit/service}/**`, `tests/fixtures/contract/**` | WP4 |
-| `tests/eval/**`, `tests/fixtures/eval/**` | WP6 |
+| `tests/unit/eval/**`, `tests/fixtures/eval/**` | WP6 |
 | `docs/**` | planner (amendments only) |
 
 A WP may add `conftest.py` files only inside directories it owns. A shared helper needed by

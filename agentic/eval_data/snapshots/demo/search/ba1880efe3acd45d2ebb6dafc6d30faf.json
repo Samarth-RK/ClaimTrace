@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "research.example.edu",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Projections show Country Z could reach carbon neutrality between 2040 and 2048 depending on policy.",
+   "title": "Emissions outlook 2040",
+   "url": "https://research.example.edu/emissions-outlook"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z will be carbon neutral by 2040. official statistics"
+}

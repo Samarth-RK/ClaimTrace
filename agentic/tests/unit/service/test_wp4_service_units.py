@@ -334,6 +334,7 @@ async def test_ut_svc_04_metrics_token_protection(make_app: AppFactory, client_f
         wrong = await c.get("/metrics", headers={"Authorization": "Bearer nope"})
         assert wrong.status_code == 401
         ErrorEnvelope.model_validate(wrong.json())
+        assert wrong.json()["error"] == "unauthorized"  # DESIGN §0 wp7.1
         ok = await c.get("/metrics", headers={"Authorization": "Bearer metrics-secret-token"})
         assert ok.status_code == 200
         assert "claimtrace_requests_total" in ok.text

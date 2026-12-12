@@ -3,16 +3,20 @@
 v1: C:/Claude/ClaimTrace/app/agents/evidence_retrieval.py (_fetch_page_content,
 _augment_sources). CHANGED: SSRF protection (L-33): scheme/port/userinfo policy, every resolved
 IP must be public, manual redirects (≤ 3) re-checked at each hop, byte cap, content-type check.
-Known limit: the IP check and httpx's own connection resolve DNS separately (TOCTOU / DNS
-rebinding window); see amendment WP2-8.
+DNS-rebinding window (amendment WP2-8) closed by WP7 (DESIGN §0 wp7.3): `build_page_fetcher` gives
+the fetcher its own client whose transport connects only to the IP this module validated for the
+current hop (`PinnedNetworkBackend`). The URL is unchanged, so the Host header, TLS SNI and
+certificate verification still use the hostname.
 """
 
 import asyncio
 import socket
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from contextvars import ContextVar
 from typing import Literal
 from urllib.parse import urljoin
 
+import httpcore
 import httpx
 
 from claimtrace_agent.config import Settings
@@ -22,7 +26,12 @@ from claimtrace_agent.deterministic.text import (
     extract_relevant_window,
     strip_html,
 )
-from claimtrace_agent.deterministic.urls import check_url_allowed, check_url_shape, literal_ip_host
+from claimtrace_agent.deterministic.urls import (
+    check_url_allowed,
+    check_url_shape,
+    is_public_ip,
+    literal_ip_host,
+)
 from claimtrace_agent.errors import FetchBlocked
 from claimtrace_agent.models.common import FetchStatus
 from claimtrace_agent.search.snapshot import SnapshotStore
@@ -53,6 +62,94 @@ class _Failed(Exception):
     """Internal: fetch failed (status, network, redirects)."""
 
 
+class _Redirect(Exception):
+    """Internal: a 3xx hop with this Location (re-validated by the caller)."""
+
+    def __init__(self, location: str) -> None:
+        super().__init__("redirect")
+        self.location = location
+
+
+# DESIGN §11.4, §0 wp7.3 — host (IDNA, lower-case) → the IP validated for the current hop. Set by
+# PageFetcher around each request; read by PinnedNetworkBackend in the same task.
+_PINNED_IPS: ContextVar[Mapping[str, str] | None] = ContextVar("claimtrace_pinned_ips", default=None)
+
+
+class PinnedNetworkBackend(httpcore.AsyncNetworkBackend):  # DESIGN §11.4, §0 wp7.3
+    """Connects to the pre-validated IP for a host instead of resolving DNS again.
+
+    A host with no pin for the current task is refused, and so is a pin that is not a public IP,
+    so this transport can never reach an address PageFetcher did not check. TLS (SNI and the
+    certificate check) still uses the hostname: httpcore passes the URL host to `start_tls`.
+    """
+
+    def __init__(self, inner: httpcore.AsyncNetworkBackend | None = None) -> None:
+        self._inner = inner or httpcore.AnyIOBackend()
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,  # noqa: ASYNC109 — httpcore interface
+        local_address: str | None = None,
+        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        pins = _PINNED_IPS.get()
+        ip = pins.get(host.lower()) if pins is not None else None
+        if ip is None:
+            raise httpcore.ConnectError("refused: host was not validated for this request")
+        if not is_public_ip(ip):
+            raise httpcore.ConnectError("refused: pinned address is not public")
+        return await self._inner.connect_tcp(
+            ip, port, timeout=timeout, local_address=local_address, socket_options=socket_options
+        )
+
+    async def connect_unix_socket(
+        self,
+        path: str,
+        timeout: float | None = None,  # noqa: ASYNC109 — httpcore interface
+        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        raise httpcore.ConnectError("refused: unix sockets are not allowed")
+
+    async def sleep(self, seconds: float) -> None:
+        await self._inner.sleep(seconds)
+
+
+class PinnedTransport(httpx.AsyncHTTPTransport):  # DESIGN §11.4, §0 wp7.3
+    """httpx transport whose connection pool uses PinnedNetworkBackend (no proxies, no env)."""
+
+    def __init__(self, *, inner: httpcore.AsyncNetworkBackend | None = None) -> None:
+        super().__init__(trust_env=False)
+        old = self._pool  # httpx builds a plain pool (no proxy); rebuild it with our backend
+        assert isinstance(old, httpcore.AsyncConnectionPool)  # noqa: S101
+        self.network_backend = PinnedNetworkBackend(inner)
+        self._pool = httpcore.AsyncConnectionPool(
+            ssl_context=old._ssl_context,  # httpx's verified (certifi) context
+            max_connections=old._max_connections,
+            max_keepalive_connections=old._max_keepalive_connections,
+            keepalive_expiry=old._keepalive_expiry,
+            network_backend=self.network_backend,
+        )
+
+
+# DESIGN §11.4, §0 wp7.3 — the fetcher's own client: pinned transport, trust_env off (no proxy).
+def build_pinned_client(
+    settings: Settings, *, inner: httpcore.AsyncNetworkBackend | None = None
+) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=PinnedTransport(inner=inner),
+        timeout=httpx.Timeout(settings.fetch_timeout_s),
+        follow_redirects=False,
+        trust_env=False,
+    )
+
+
+def _pin_key(url: str) -> str:
+    # httpcore hands the backend the URL's raw (IDNA-encoded) host, without IPv6 brackets.
+    return httpx.URL(url).raw_host.decode("ascii").lower()
+
+
 class PageFetcher:  # DESIGN §11.4
     # DESIGN §11.4 — resolver injectable for tests
     def __init__(
@@ -63,6 +160,7 @@ class PageFetcher:  # DESIGN §11.4
         snapshot: SnapshotStore | None,
         mode: FetchMode,
         resolver: Resolver | None = None,
+        owns_http: bool = False,
     ) -> None:
         if mode != "off" and snapshot is None:
             raise ValueError(f"snapshot mode {mode!r} needs a SnapshotStore")
@@ -71,6 +169,12 @@ class PageFetcher:  # DESIGN §11.4
         self.snapshot = snapshot
         self.mode: FetchMode = mode
         self._resolver: Resolver = resolver or system_resolver
+        self._owns_http = owns_http
+
+    # DESIGN §10.1 — close the client this fetcher owns (build_page_fetcher's pinned client)
+    async def aclose(self) -> None:
+        if self._owns_http:
+            await self._http.aclose()
 
     # DESIGN §11.4 — (OK, window) or (FAILED|BLOCKED|NOT_USEFUL|SNAPSHOT_MISS, None). Never raises
     # (CancelledError excepted).
@@ -108,58 +212,69 @@ class PageFetcher:  # DESIGN §11.4
             return FetchStatus.NOT_USEFUL, None
         return FetchStatus.OK, window
 
-    async def _check(self, url: str) -> None:
+    async def _check(self, url: str) -> str:
         # DESIGN §11.4 / §12.8 — literal-IP hosts checked directly, others resolved first.
+        # Returns the validated IP the connection is pinned to (§0 wp7.3).
         check_url_shape(url)
         literal = literal_ip_host(url)
         if literal is not None:
             check_url_allowed(url, [literal])
-            return
+            return literal
         host = httpx.URL(url).host
         try:
             ips = await self._resolver(host)
         except (OSError, UnicodeError) as exc:
             raise _Failed("dns") from exc
         check_url_allowed(url, ips)
+        return ips[0]
 
     async def _get_body(self, url: str) -> str:
         current = url
         for _hop in range(MAX_REDIRECTS + 1):
-            await self._check(current)
-            async with self._http.stream(
-                "GET",
-                current,
-                headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1"},
-                follow_redirects=False,
-            ) as resp:
-                if resp.status_code in _REDIRECT_CODES:
-                    location = resp.headers.get("location")
-                    if not location:
-                        raise _Failed("redirect without location")
-                    current = urljoin(current, location)
-                    continue
-                if resp.status_code != 200:
-                    raise _Failed(f"HTTP {resp.status_code}")
-                ctype = resp.headers.get("content-type", "").lower().strip()
-                if not ctype.startswith(ALLOWED_CONTENT_TYPES):
-                    raise FetchBlocked("content-type not allowed")
-                chunks: list[bytes] = []
-                size = 0
-                cap = self._settings.fetch_max_bytes
-                async for chunk in resp.aiter_bytes():
-                    room = cap - size
-                    if room <= 0:
-                        break
-                    chunks.append(chunk[:room])
-                    size += min(len(chunk), room)
-                    if size >= cap:
-                        break
-                encoding = resp.charset_encoding or "utf-8"
-                try:
-                    return b"".join(chunks).decode(encoding, errors="replace")
-                except LookupError:
-                    return b"".join(chunks).decode("utf-8", errors="replace")
+            pinned_ip = await self._check(current)
+            token = _PINNED_IPS.set({_pin_key(current): pinned_ip})
+            try:
+                return await self._request(current)
+            except _Redirect as redirect:
+                current = urljoin(current, redirect.location)
+            finally:
+                _PINNED_IPS.reset(token)
         raise _Failed("too many redirects")
+
+    async def _request(self, current: str) -> str:
+        # one hop; raises _Redirect for a 3xx with a Location
+        async with self._http.stream(
+            "GET",
+            current,
+            headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1"},
+            follow_redirects=False,
+        ) as resp:
+            if resp.status_code in _REDIRECT_CODES:
+                location = resp.headers.get("location")
+                if not location:
+                    raise _Failed("redirect without location")
+                raise _Redirect(location)
+            if resp.status_code != 200:
+                raise _Failed(f"HTTP {resp.status_code}")
+            ctype = resp.headers.get("content-type", "").lower().strip()
+            if not ctype.startswith(ALLOWED_CONTENT_TYPES):
+                raise FetchBlocked("content-type not allowed")
+            chunks: list[bytes] = []
+            size = 0
+            cap = self._settings.fetch_max_bytes
+            async for chunk in resp.aiter_bytes():
+                room = cap - size
+                if room <= 0:
+                    break
+                chunks.append(chunk[:room])
+                size += min(len(chunk), room)
+                if size >= cap:
+                    break
+            encoding = resp.charset_encoding or "utf-8"
+            try:
+                return b"".join(chunks).decode(encoding, errors="replace")
+            except LookupError:
+                return b"".join(chunks).decode("utf-8", errors="replace")
 
 
 def _from_snapshot(stored: dict[str, object]) -> tuple[FetchStatus, str | None]:
@@ -173,8 +288,17 @@ def _from_snapshot(stored: dict[str, object]) -> tuple[FetchStatus, str | None]:
 
 
 # DESIGN §4.1 — PageFetcher from settings; snapshot store shared layout with SearchService.
+# §0 wp7.3: the fetcher gets its own DNS-pinned client (closed by PageFetcher.aclose); the shared
+# `http` client (search backends) is not used for page fetches.
 def build_page_fetcher(settings: Settings, http: httpx.AsyncClient) -> PageFetcher:
+    del http  # kept for the §4.1 signature; page fetches never use the shared client
     snapshot = None
     if settings.snapshot_mode != "off":
         snapshot = SnapshotStore(settings.snapshot_dir / settings.snapshot_set)
-    return PageFetcher(http, settings, snapshot=snapshot, mode=settings.snapshot_mode)
+    return PageFetcher(
+        build_pinned_client(settings),
+        settings,
+        snapshot=snapshot,
+        mode=settings.snapshot_mode,
+        owns_http=True,
+    )

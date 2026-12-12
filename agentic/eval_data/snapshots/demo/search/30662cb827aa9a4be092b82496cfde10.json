@@ -1,0 +1,16 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "journal.example.ac.uk",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "A large solar fleet does not by itself make a grid clean; the fuel mix of the remaining generation matters.",
+   "title": "Capacity is not emissions",
+   "url": "https://journal.example.ac.uk/capacity-vs-emissions"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z grid carbon intensity fuel mix"
+}

@@ -1,0 +1,25 @@
+{
+ "backend": "serper",
+ "hits": [
+  {
+   "backend": "serper",
+   "domain": "energy.example.gov",
+   "position": 1,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Country Z has the largest installed solar capacity in the region at 48 gigawatts.",
+   "title": "Installed solar capacity by country",
+   "url": "https://energy.example.gov/solar-capacity"
+  },
+  {
+   "backend": "serper",
+   "domain": "research.example.edu",
+   "position": 2,
+   "published_at": "2026-10-15T00:00:00+00:00",
+   "snippet": "Country Z leads the region in solar capacity, ahead of its two neighbours.",
+   "title": "Regional solar rankings",
+   "url": "https://research.example.edu/regional-solar"
+  }
+ ],
+ "max_results": 8,
+ "query": "Country Z has the largest solar capacity in its region, which proves its grid is the cleanest."
+}
