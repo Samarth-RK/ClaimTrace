@@ -1,0 +1,8 @@
+{
+  "query": "country z unemployment",
+  "results": [
+    {"title": "Labour market overview", "url": "https://www.ons.gov.uk/labour?fbclid=abc", "content": "Labour market overview with unemployment estimates for the quarter.", "published_date": "2026-11-20T08:00:00Z", "score": 0.9},
+    {"title": "Bad date", "url": "https://news.example.org/story", "content": "Coverage of the unemployment figures and the political response.", "published_date": "not a date"},
+    {"title": "Empty", "url": "https://empty.example.org/", "content": ""}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "search",
+  "web": {
+    "results": [
+      {"title": "Unemployment data", "url": "https://www.bls.gov/cps/", "description": "Official <strong>unemployment</strong> data from the household survey.", "page_age": "2026-12-01T00:00:00", "age": "December 1, 2026"},
+      {"title": "Week-old story", "url": "https://apnews.com/article/jobs", "description": "Jobless claims fell last week according to labour department data.", "age": "1 week ago"}
+    ]
+  }
+}

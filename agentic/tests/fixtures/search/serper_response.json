@@ -1,0 +1,10 @@
+{
+  "searchParameters": {"q": "country z unemployment", "num": 8},
+  "organic": [
+    {"title": "Country Z unemployment falls to 4.1%", "link": "https://www.stats.example.gov/release?utm_source=feed&id=42", "snippet": "The national statistics office reported unemployment of 4.1 percent in March.", "date": "3 days ago", "position": 1},
+    {"title": "Too short", "link": "https://short.example.com/a", "snippet": "tiny", "position": 2},
+    {"title": "Non-http result", "link": "ftp://files.example.com/report.pdf", "snippet": "A report on unemployment trends in Country Z over a decade.", "position": 3},
+    {"title": "Analysis: what the jobs numbers mean", "link": "https://www.reuters.com/markets/jobs-analysis", "snippet": "Economists caution that the participation rate also fell during the period.", "date": "Mar 5, 2024", "position": 4},
+    {"title": "Jobs blog", "link": "https://someone.substack.com/p/jobs", "snippet": "A blogger argues the official unemployment figures are misleading.", "position": 5}
+  ]
+}
